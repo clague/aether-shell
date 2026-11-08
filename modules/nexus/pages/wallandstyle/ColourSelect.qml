@@ -96,14 +96,6 @@ PageBase {
 
     readonly property string modeLabel: Colours.light ? Tr.tr("Light") : Tr.tr("Dark")
 
-    function activeByText(items: var, text: string): var {
-        for (let i = 0; i < items.length; i++) {
-            if (items[i].text === text)
-                return items[i];
-        }
-        return null;
-    }
-
     title: Tr.tr("Colours")
     isSubPage: true
 
@@ -205,7 +197,13 @@ PageBase {
             label: Tr.tr("Colour Scheme")
             subtext: Tr.tr("Base palette. Dynamic is computed from the wallpaper")
             menuItems: schemeItems.instances
-            active: root.activeByText(menuItems, Colours.scheme)
+            active: {
+                for (let i = 0; i < menuItems.length; i++) {
+                    if (menuItems[i].text === Colours.scheme)
+                        return menuItems[i];
+                }
+                return null;
+            }
             fallbackText: Colours.scheme
         }
 
@@ -216,7 +214,13 @@ PageBase {
             menuItems: variantItems.instances
             active: {
                 const match = root.variantData.find(v => v.name === Colours.variant);
-                return match ? root.activeByText(menuItems, match.label) : null;
+                if (!match)
+                    return null;
+                for (let i = 0; i < menuItems.length; i++) {
+                    if (menuItems[i].text === match.label)
+                        return menuItems[i];
+                }
+                return null;
             }
             fallbackText: Colours.variant
         }
@@ -226,7 +230,13 @@ PageBase {
             subtext: root.flavours.length <= 1 ? Tr.tr("This scheme ships a single flavour") : Tr.tr("The scheme's own presets")
             disabled: root.flavours.length <= 1
             menuItems: flavourItems.instances
-            active: root.activeByText(menuItems, Colours.flavour)
+            active: {
+                for (let i = 0; i < menuItems.length; i++) {
+                    if (menuItems[i].text === Colours.flavour)
+                        return menuItems[i];
+                }
+                return null;
+            }
             fallbackText: Colours.flavour
         }
 
@@ -236,7 +246,13 @@ PageBase {
             subtext: root.modes.length <= 1 ? Tr.tr("This flavour ships a single mode") : root.autoDerived ? Tr.tr("Smart colour scheme picks this from the wallpaper") : Tr.tr("Light or dark")
             disabled: root.modes.length <= 1 || root.autoDerived
             menuItems: modeItems.instances
-            active: root.activeByText(menuItems, root.modeLabel)
+            active: {
+                for (let i = 0; i < menuItems.length; i++) {
+                    if (menuItems[i].text === root.modeLabel)
+                        return menuItems[i];
+                }
+                return null;
+            }
             fallbackText: root.modeLabel
         }
     }
