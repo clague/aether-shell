@@ -50,6 +50,14 @@ PageBase {
         }
     ]
 
+    // `aether scheme list` gives one entry per scheme + flavour, with the modes that scheme
+    // actually ships. Every selector below is driven by it, so a row is greyed exactly when the
+    // choice cannot take effect: catppuccin latte has no dark mode, and only dynamic has
+    // variants.
+    //
+    // The loops stay inside these bindings on purpose. A helper function called from a binding
+    // was evaluated once, before `Schemes.list` arrived, and never again -- every row then
+    // claimed the scheme had a single option.
     readonly property var schemeNames: {
         const names = [];
         for (const entry of Schemes.list) {
@@ -59,8 +67,27 @@ PageBase {
         return names.sort((a, b) => String(a).localeCompare(String(b)));
     }
 
-    readonly property var flavours: root.flavoursOf(Colours.scheme)
-    readonly property var modes: root.modesOf(Colours.scheme, Colours.flavour)
+    readonly property var flavours: {
+        const out = [];
+        for (const entry of Schemes.list) {
+            if (entry.name === Colours.scheme && !out.includes(entry.flavour))
+                out.push(entry.flavour);
+        }
+        return out;
+    }
+
+    readonly property var modes: {
+        const out = [];
+        for (const entry of Schemes.list) {
+            if (entry.name !== Colours.scheme || entry.flavour !== Colours.flavour)
+                continue;
+            for (const mode of entry.modes ?? []) {
+                if (!out.includes(mode))
+                    out.push(mode);
+            }
+        }
+        return out;
+    }
 
     readonly property bool isDynamic: Colours.scheme === "dynamic"
     // Smart colour scheme re-derives the variant and the mode from the wallpaper on every
@@ -68,27 +95,6 @@ PageBase {
     readonly property bool autoDerived: GlobalConfig.services.smartScheme && root.isDynamic
 
     readonly property string modeLabel: Colours.light ? Tr.tr("Light") : Tr.tr("Dark")
-
-    // `aether scheme list` gives one entry per scheme + flavour, with the modes that scheme
-    // actually ships. Every selector below is driven by it, so one is greyed exactly when the
-    // choice cannot take effect: catppuccin latte has no dark mode, and only dynamic has
-    // variants.
-    function flavoursOf(name: string): list<string> {
-        const out = [];
-        for (const entry of Schemes.list) {
-            if (entry.name === name && !out.includes(entry.flavour))
-                out.push(entry.flavour);
-        }
-        return out;
-    }
-
-    function modesOf(name: string, flavour: string): list<string> {
-        for (const entry of Schemes.list) {
-            if (entry.name === name && entry.flavour === flavour)
-                return entry.modes ?? [];
-        }
-        return [];
-    }
 
     function activeByText(items: var, text: string): var {
         for (let i = 0; i < items.length; i++) {
@@ -118,7 +124,7 @@ PageBase {
                 text: modelData
                 onClicked: {
                     // Keep the current flavour when the new scheme has it, else take the first
-                    // one it does have, so the two selects can never disagree.
+                    // one it does have, so the two rows can never disagree.
                     const target = String(modelData);
                     const same = Schemes.list.find(e => e.name === target && e.flavour === Colours.flavour);
                     const first = Schemes.list.find(e => e.name === target);
