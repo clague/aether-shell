@@ -19,6 +19,10 @@ Row {
     property bool menuOnTop
     property string fallbackIcon
     property string fallbackText
+    // A caller that knows the applied value sets this. `active` is assigned by the menu when
+    // an entry is clicked, which breaks any binding on it -- the row then showed the clicked
+    // entry forever instead of the value in effect.
+    property string labelText: ""
     property real minLeftWidth
 
     property alias menuItems: menu.items
@@ -80,7 +84,7 @@ Row {
                 Layout.alignment: Qt.AlignVCenter
                 Layout.preferredWidth: implicitWidth
                 animate: true
-                text: root.active?.activeText ?? root.fallbackText
+                text: root.labelText || (root.active?.activeText ?? root.fallbackText)
                 color: root.disabled ? root.disabledTextColour : root.textColour
                 clip: true
 

@@ -95,6 +95,13 @@ PageBase {
     readonly property bool autoDerived: GlobalConfig.services.smartScheme && root.isDynamic
 
     readonly property string modeLabel: Colours.light ? Tr.tr("Light") : Tr.tr("Dark")
+    readonly property string variantLabel: {
+        for (const variant of root.variantData) {
+            if (variant.name === Colours.variant)
+                return variant.label;
+        }
+        return Colours.variant;
+    }
 
     title: Tr.tr("Colours")
     isSubPage: true
@@ -197,6 +204,7 @@ PageBase {
             label: Tr.tr("Colour Scheme")
             subtext: Tr.tr("Base palette. Dynamic is computed from the wallpaper")
             menuItems: schemeItems.instances
+            valueText: Colours.scheme
             active: {
                 for (let i = 0; i < menuItems.length; i++) {
                     if (menuItems[i].text === Colours.scheme)
@@ -212,6 +220,7 @@ PageBase {
             subtext: !root.isDynamic ? Tr.tr("Only the dynamic scheme has variants") : root.autoDerived ? Tr.tr("Smart colour scheme picks this from the wallpaper") : Tr.tr("How the palette is spread from the seed colour")
             disabled: !root.isDynamic || root.autoDerived
             menuItems: variantItems.instances
+            valueText: root.variantLabel
             active: {
                 let label = "";
                 for (const variant of root.variantData) {
@@ -236,6 +245,7 @@ PageBase {
             subtext: root.flavours.length <= 1 ? Tr.tr("This scheme ships a single flavour") : Tr.tr("The scheme's own presets")
             disabled: root.flavours.length <= 1
             menuItems: flavourItems.instances
+            valueText: Colours.flavour
             active: {
                 for (let i = 0; i < menuItems.length; i++) {
                     if (menuItems[i].text === Colours.flavour)
@@ -252,6 +262,7 @@ PageBase {
             subtext: root.modes.length <= 1 ? Tr.tr("This flavour ships a single mode") : root.autoDerived ? Tr.tr("Smart colour scheme picks this from the wallpaper") : Tr.tr("Light or dark")
             disabled: root.modes.length <= 1 || root.autoDerived
             menuItems: modeItems.instances
+            valueText: root.modeLabel
             active: {
                 for (let i = 0; i < menuItems.length; i++) {
                     if (menuItems[i].text === root.modeLabel)
