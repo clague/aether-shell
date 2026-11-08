@@ -213,11 +213,17 @@ PageBase {
             disabled: !root.isDynamic || root.autoDerived
             menuItems: variantItems.instances
             active: {
-                const match = root.variantData.find(v => v.name === Colours.variant);
-                if (!match)
+                let label = "";
+                for (const variant of root.variantData) {
+                    if (variant.name === Colours.variant) {
+                        label = variant.label;
+                        break;
+                    }
+                }
+                if (!label)
                     return null;
                 for (let i = 0; i < menuItems.length; i++) {
-                    if (menuItems[i].text === match.label)
+                    if (menuItems[i].text === label)
                         return menuItems[i];
                 }
                 return null;

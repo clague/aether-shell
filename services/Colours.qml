@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Aether
 import Aether.Config
 import Aether.I18n
 import Aether.Images
@@ -33,6 +34,9 @@ Singleton {
     readonly property alias wallLuminance: analyser.luminance
 
     property bool cooldownPending
+    property string schemePath: `${Paths.state}/scheme.json`
+    // What was last loaded, so the poll below can tell a real change from a wake-up.
+    property string schemeBytes: ""
     property real lastBaseTransparency
 
     function getLuminance(c: color): real {
@@ -182,17 +186,37 @@ Singleton {
     }
 
     FileView {
-        path: `${Paths.state}/scheme.json`
+        id: schemeFile
+
+        path: root.schemePath
         watchChanges: true
         onFileChanged: reload()
 
         onLoaded: {
-            root.load(text(), false);
+            root.schemeBytes = text();
+            root.load(root.schemeBytes, false);
             // KDE applications read their colours from a .colors file named by the Qt platform
             // theme, not from the palette. The scheme is what owns that file, so it is written
             // here, when the scheme is applied -- not by whichever Qt application starts first.
-            schemeFileWriter.command = ["python3", Quickshell.shellPath("scripts/aether-colors.py"), path];
+            schemeFileWriter.command = ["python3", Quickshell.shellPath("scripts/aether-colors.py"), root.schemePath];
             schemeFileWriter.running = true;
+        }
+    }
+
+    // The CLI writes scheme.json atomically (temp file + rename), and the watcher stops
+    // delivering after that: the shell then keeps the old palette while the new scheme is
+    // already applied -- colours, borders and this list all disagree with `aether scheme get`.
+    // Reading 3 KB every second and a half cannot go stale, and only a changed file reloads.
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            if (!CUtils.fileExists(root.schemePath))
+                return;
+            const data = CUtils.readFile(root.schemePath);
+            if (data && data !== root.schemeBytes)
+                schemeFile.reload();
         }
     }
 

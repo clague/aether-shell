@@ -169,12 +169,96 @@ def apply_terms(sequences: str) -> None:
             os.close(fd)
 
 
+# The options hypr/variables.lua derives from the scheme. Hyprland reads those variables when
+# it loads the config, so writing scheme.current changes nothing on screen until a reload -- and
+# a full `hyprctl reload` re-runs every `exec_cmd` in the config (a second cliphist watcher, a
+# second mpris-proxy). Setting the options directly is what makes a new scheme visible now.
+# Keep the suffixes in step with hypr/variables.lua; the alpha of each is its own decision.
+_HYPR_SCHEME_OPTIONS = (
+    ("general:col.active_border", "primary", "e6"),
+    ("general:col.inactive_border", "onSurfaceVariant", "11"),
+    ("group:col.border_active", "primary", "e6"),
+    ("group:col.border_inactive", "onSurfaceVariant", "11"),
+    ("group:col.border_locked_active", "primary", "e6"),
+    ("group:col.border_locked_inactive", "onSurfaceVariant", "11"),
+    ("group:groupbar:col.active", "primary", "d4"),
+    ("group:groupbar:col.inactive", "outline", "d4"),
+    ("group:groupbar:col.locked_active", "primary", "d4"),
+    ("group:groupbar:col.locked_inactive", "secondary", "d4"),
+    ("group:groupbar:text_color", "onPrimary", ""),
+    ("misc:background_color", "surfaceContainer", ""),
+    ("decoration:shadow:color", "inversePrimary", "10"),
+)
+
+
 @log_exception
 def apply_hypr(colours: dict[str, str]) -> None:
     # State, not ~/.config/hypr: the compositor's package.path includes the state dir, so the
     # generated colours stay out of the dotfiles (D11). Lua only -- `hyprland.lua` is the only
     # config this tree ships, and a conf-format file here would be a syntax error at login.
     atomic_write(hypr_scheme_path, gen_lua(colours))
+
+    # Outside a session there is nothing to talk to; the file above is all a login needs.
+    if not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        return
+
+    if (config_dir / "hypr" / "hyprland.lua").is_file():
+        apply_hypr_lua(colours)
+        return
+
+    # hyprlang config: one keyword per option. A Lua config has no `keyword` command at all --
+    # it answers "unknown request" -- so the two paths cannot be merged.
+    for option, name, alpha in _HYPR_SCHEME_OPTIONS:
+        colour = colours.get(name)
+        if not colour:
+            continue
+        value = f"rgba({colour}{alpha})" if alpha else f"rgb({colour})"
+        subprocess.run(
+            ["hyprctl", "keyword", option, value],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+
+
+def apply_hypr_lua(colours: dict[str, str]) -> None:
+    """Push the scheme's options into a running Lua-config Hyprland.
+
+    `hl.config` is the same call the config makes at load, so this re-applies exactly the
+    values `hypr/variables.lua` derives. One eval, not one process per option.
+    """
+    try:
+        primary = colours["primary"]
+        on_surface_variant = colours["onSurfaceVariant"]
+        on_primary = colours["onPrimary"]
+        outline = colours["outline"]
+        secondary = colours["secondary"]
+        surface_container = colours["surfaceContainer"]
+        inverse_primary = colours["inversePrimary"]
+    except KeyError:
+        return
+
+    lua = (
+        "hl.config({"
+        f' general = {{ col = {{ active_border = "rgba({primary}e6)",'
+        f' inactive_border = "rgba({on_surface_variant}11)" }} }},'
+        f' group = {{ col = {{ border_active = "rgba({primary}e6)",'
+        f' border_inactive = "rgba({on_surface_variant}11)",'
+        f' border_locked_active = "rgba({primary}e6)",'
+        f' border_locked_inactive = "rgba({on_surface_variant}11)" }},'
+        f' groupbar = {{ text_color = "rgb({on_primary})",'
+        f' col = {{ active = "rgba({primary}d4)", inactive = "rgba({outline}d4)",'
+        f' locked_active = "rgba({primary}d4)", locked_inactive = "rgba({secondary}d4)" }} }} }},'
+        f' misc = {{ background_color = "rgb({surface_container})" }},'
+        f' decoration = {{ shadow = {{ color = "rgba({inverse_primary}10)" }} }}'
+        " })"
+    )
+    subprocess.run(
+        ["hyprctl", "eval", lua],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
 
 
 @log_exception
