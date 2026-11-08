@@ -50,6 +50,54 @@ PageBase {
         }
     ]
 
+    readonly property var schemeNames: {
+        const names = [];
+        for (const entry of Schemes.list) {
+            if (!names.includes(entry.name))
+                names.push(entry.name);
+        }
+        return names.sort((a, b) => String(a).localeCompare(String(b)));
+    }
+
+    readonly property var flavours: root.flavoursOf(Colours.scheme)
+    readonly property var modes: root.modesOf(Colours.scheme, Colours.flavour)
+
+    readonly property bool isDynamic: Colours.scheme === "dynamic"
+    // Smart colour scheme re-derives the variant and the mode from the wallpaper on every
+    // change, so both are read-only while it is on.
+    readonly property bool autoDerived: GlobalConfig.services.smartScheme && root.isDynamic
+
+    readonly property string modeLabel: Colours.light ? Tr.tr("Light") : Tr.tr("Dark")
+
+    // `aether scheme list` gives one entry per scheme + flavour, with the modes that scheme
+    // actually ships. Every selector below is driven by it, so one is greyed exactly when the
+    // choice cannot take effect: catppuccin latte has no dark mode, and only dynamic has
+    // variants.
+    function flavoursOf(name: string): list<string> {
+        const out = [];
+        for (const entry of Schemes.list) {
+            if (entry.name === name && !out.includes(entry.flavour))
+                out.push(entry.flavour);
+        }
+        return out;
+    }
+
+    function modesOf(name: string, flavour: string): list<string> {
+        for (const entry of Schemes.list) {
+            if (entry.name === name && entry.flavour === flavour)
+                return entry.modes ?? [];
+        }
+        return [];
+    }
+
+    function activeByText(items: var, text: string): var {
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].text === text)
+                return items[i];
+        }
+        return null;
+    }
+
     title: Tr.tr("Colours")
     isSubPage: true
 
@@ -62,15 +110,35 @@ PageBase {
         Variants {
             id: schemeItems
 
-            model: Schemes.list
+            model: root.schemeNames
 
             MenuItem {
                 required property var modelData
 
-                text: `${modelData.name} ${modelData.flavour}`
+                text: modelData
                 onClicked: {
-                    Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-n", modelData.name, "-f", modelData.flavour]);
+                    // Keep the current flavour when the new scheme has it, else take the first
+                    // one it does have, so the two selects can never disagree.
+                    const target = String(modelData);
+                    const same = Schemes.list.find(e => e.name === target && e.flavour === Colours.flavour);
+                    const first = Schemes.list.find(e => e.name === target);
+                    const flavour = same ? Colours.flavour : first ? first.flavour : "";
+                    if (flavour)
+                        Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-n", target, "-f", flavour]);
                 }
+            }
+        }
+
+        Variants {
+            id: flavourItems
+
+            model: root.flavours
+
+            MenuItem {
+                required property var modelData
+
+                text: modelData
+                onClicked: Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-f", modelData])
             }
         }
 
@@ -83,9 +151,20 @@ PageBase {
                 required property var modelData
 
                 text: modelData.label
-                onClicked: {
-                    Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-v", modelData.name]);
-                }
+                onClicked: Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-v", modelData.name])
+            }
+        }
+
+        Variants {
+            id: modeItems
+
+            model: root.modes
+
+            MenuItem {
+                required property var modelData
+
+                text: modelData === "light" ? Tr.tr("Light") : Tr.tr("Dark")
+                onClicked: Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "scheme", "set", "-m", modelData])
             }
         }
 
@@ -105,50 +184,47 @@ PageBase {
         }
 
         SectionHeader {
-            text: Tr.tr("Scheme Settings")
+            text: Tr.tr("Scheme")
         }
 
         SelectRow {
             first: true
             label: Tr.tr("Colour Scheme")
-            subtext: Tr.tr("Select your base colour scheme style")
+            subtext: Tr.tr("Base palette. Dynamic is computed from the wallpaper")
             menuItems: schemeItems.instances
+            active: root.activeByText(menuItems, Colours.scheme)
+            fallbackText: Colours.scheme
+        }
+
+        SelectRow {
+            label: Tr.tr("Variant")
+            subtext: !root.isDynamic ? Tr.tr("Only the dynamic scheme has variants") : root.autoDerived ? Tr.tr("Smart colour scheme picks this from the wallpaper") : Tr.tr("How the palette is spread from the seed colour")
+            disabled: !root.isDynamic || root.autoDerived
+            menuItems: variantItems.instances
             active: {
-                const current = Colours.scheme + " " + Colours.flavour;
-                const list = menuItems;
-                for (let i = 0; i < list.length; i++) {
-                    if (list[i].text === current)
-                        return list[i];
-                }
-                return null;
+                const match = root.variantData.find(v => v.name === Colours.variant);
+                return match ? root.activeByText(menuItems, match.label) : null;
             }
-            fallbackText: Colours.scheme + " " + Colours.flavour
+            fallbackText: Colours.variant
+        }
+
+        SelectRow {
+            label: Tr.tr("Flavour")
+            subtext: root.flavours.length <= 1 ? Tr.tr("This scheme ships a single flavour") : Tr.tr("The scheme's own presets")
+            disabled: root.flavours.length <= 1
+            menuItems: flavourItems.instances
+            active: root.activeByText(menuItems, Colours.flavour)
+            fallbackText: Colours.flavour
         }
 
         SelectRow {
             last: true
-            label: Tr.tr("Scheme Variant")
-            subtext: Tr.tr("Select the color distribution algorithm")
-            menuItems: variantItems.instances
-            active: {
-                const current = Colours.variant;
-                let match = null;
-                for (let i = 0; i < root.variantData.length; i++) {
-                    if (root.variantData[i].name === current) {
-                        match = root.variantData[i];
-                        break;
-                    }
-                }
-                if (!match)
-                    return null;
-                const list = menuItems;
-                for (let i = 0; i < list.length; i++) {
-                    if (list[i].text === match.label)
-                        return list[i];
-                }
-                return null;
-            }
-            fallbackText: Colours.variant
+            label: Tr.tr("Mode")
+            subtext: root.modes.length <= 1 ? Tr.tr("This flavour ships a single mode") : root.autoDerived ? Tr.tr("Smart colour scheme picks this from the wallpaper") : Tr.tr("Light or dark")
+            disabled: root.modes.length <= 1 || root.autoDerived
+            menuItems: modeItems.instances
+            active: root.activeByText(menuItems, root.modeLabel)
+            fallbackText: root.modeLabel
         }
     }
 }

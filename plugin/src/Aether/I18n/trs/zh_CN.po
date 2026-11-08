@@ -9355,3 +9355,43 @@ msgstr "尚未安装 Aether 的 Hyprland 配置"
 #: modules/
 msgid "The pages below write hypr-vars.lua, and only Aether's hyprland.lua reads it. Run `aether hypr install` once; it backs up ~/.config/hypr and links the config in place."
 msgstr "下面的页面写入 hypr-vars.lua，而只有 Aether 的 hyprland.lua 会读取它。运行一次 `aether hypr install`：它会备份 ~/.config/hypr，再把配置链接进去。"
+
+#: modules/
+msgid "Base palette. Dynamic is computed from the wallpaper"
+msgstr "基础色板。Dynamic 由壁纸计算得出"
+#: modules/
+msgid "Dark"
+msgstr "深色"
+#: modules/
+msgid "Flavour"
+msgstr "风味"
+#: modules/
+msgid "How the palette is spread from the seed colour"
+msgstr "从种子色展开整套色板的方式"
+#: modules/
+msgid "Light"
+msgstr "浅色"
+#: modules/
+msgid "Light or dark"
+msgstr "浅色或深色"
+#: modules/
+msgid "Mode"
+msgstr "模式"
+#: modules/
+msgid "Only the dynamic scheme has variants"
+msgstr "只有 dynamic 方案有变体"
+#: modules/
+msgid "Scheme"
+msgstr "方案"
+#: modules/
+msgid "Smart colour scheme picks this from the wallpaper"
+msgstr "智能配色方案会根据壁纸自动选择"
+#: modules/
+msgid "The scheme's own presets"
+msgstr "该方案自带的几套预设"
+#: modules/
+msgid "This flavour ships a single mode"
+msgstr "这个风味只有一种模式"
+#: modules/
+msgid "This scheme ships a single flavour"
+msgstr "这个方案只有一种风味"

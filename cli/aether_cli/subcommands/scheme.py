@@ -155,7 +155,9 @@ class List:
                         s._mode = modes[0]
                     try:
                         s._update_colours()
-                        schemes[scheme][flavour] = s.colours
+                        # `modes` lets the settings page grey out a selector a scheme cannot
+                        # honour (catppuccin latte is light-only, mocha dark-only).
+                        schemes[scheme][flavour] = {"modes": modes, "colours": s.colours}
                     except ValueError:
                         pass
 

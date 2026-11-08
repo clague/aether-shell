@@ -120,6 +120,11 @@ case "$("$AETHER" wallpaper -p "$WALL" -N)" in
     *) echo "FAIL: wallpaper -p did not print a scheme" >&2; exit 1 ;;
 esac
 
+# The settings page greys a selector from this: catppuccin ships a light-only and a dark-only
+# flavour, so the mode list has to come from the scheme data rather than a guess.
+modes=$("$AETHER" scheme list | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps([d["catppuccin"]["latte"]["modes"], d["catppuccin"]["mocha"]["modes"]]))')
+check "scheme list reports the modes per flavour" '[["light"], ["dark"]]' "$modes"
+
 [ -n "$("$AETHER" --version)" ]
 checks=$((checks + 1))
 

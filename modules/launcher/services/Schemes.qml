@@ -44,10 +44,11 @@ Searcher {
         stdout: StdioCollector {
             onStreamFinished: {
                 const schemeData = JSON.parse(text);
-                const list = Object.entries(schemeData).map(([name, f]) => Object.entries(f).map(([flavour, colours]) => ({
+                const list = Object.entries(schemeData).map(([name, f]) => Object.entries(f).map(([flavour, entry]) => ({
                                 name,
                                 flavour,
-                                colours
+                                modes: entry.modes ?? [],
+                                colours: entry.colours ?? {}
                             })));
 
                 const flat = [];
@@ -78,6 +79,7 @@ Searcher {
         required property var modelData
         readonly property string name: modelData.name
         readonly property string flavour: modelData.flavour
+        readonly property var modes: modelData.modes
         readonly property var colours: modelData.colours
 
         function onClicked(list: AppList): void {
