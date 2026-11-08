@@ -186,7 +186,14 @@ PageBase {
             text: Tr.tr("Smart colour scheme")
             subtext: Tr.tr("Derive theme mode and variant from the wallpaper")
             checked: GlobalConfig.services.smartScheme
-            onToggled: GlobalConfig.services.smartScheme = checked
+            onToggled: {
+                GlobalConfig.services.smartScheme = checked;
+                // Smart mode derives the variant and the mode from the wallpaper, and only
+                // applying a wallpaper does that. Re-apply the current one so the switch does
+                // something now instead of at the next wallpaper change.
+                if (Wallpapers.actualCurrent)
+                    Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "wallpaper", "-f", Wallpapers.actualCurrent, ...(checked ? [] : ["--no-smart"])]);
+            }
         }
 
         SectionHeader {

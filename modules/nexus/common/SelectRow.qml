@@ -31,10 +31,6 @@ ConnectedRect {
     Layout.fillWidth: true
     enabled: !disabled
     implicitHeight: rowLayout.implicitHeight + rowLayout.anchors.margins * 2
-
-    // A disabled row used to look exactly like an enabled one, so the only way to find out was
-    // to click it and watch nothing happen.
-    opacity: disabled ? 0.45 : 1
     clip: false
     z: splitButton.expanded ? 1 : 0
 
@@ -68,6 +64,17 @@ ConnectedRect {
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
+
+            // A disabled row used to look exactly like an enabled one. The title fades; the
+            // button keeps its own disabled colours, because the value it shows is the whole
+            // point of looking at the row.
+            opacity: root.disabled ? 0.6 : 1
+
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: 120
+                }
+            }
 
             RowLayout {
                 Layout.fillWidth: true
@@ -111,14 +118,9 @@ ConnectedRect {
             }
 
             type: SplitButton.Tonal
+            disabled: root.disabled
             stateLayer.onClicked: splitButton.expanded = !splitButton.expanded
             menu.onItemSelected: item => root.selected(item)
-        }
-    }
-
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 120
         }
     }
 }
