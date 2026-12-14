@@ -9,7 +9,6 @@ import Aether.Services
 import Aether.State
 import qs.components
 import qs.services
-import qs.daemons
 
 Item {
     id: root

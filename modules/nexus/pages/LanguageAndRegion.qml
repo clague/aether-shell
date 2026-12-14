@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Aether
 import Aether.Config
 import Aether.I18n
 import qs.components

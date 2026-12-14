@@ -11,7 +11,6 @@ import Aether.Images
 import Aether.State
 import qs.services
 import qs.utils
-import qs.daemons
 
 Singleton {
     id: root

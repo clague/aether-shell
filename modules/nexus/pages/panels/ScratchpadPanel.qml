@@ -103,7 +103,7 @@ PageBase {
                     }
 
                     IconTextButton {
-                        type: ButtonBase.Outlined
+                        type: ButtonBase.Text
 
                         icon: "refresh"
 

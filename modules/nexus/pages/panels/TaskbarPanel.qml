@@ -11,22 +11,22 @@ PageBase {
 
     readonly property list<MenuItem> positionItems: [
         MenuItem {
-            property string value: "top"
+            property string barPosition: "top"
 
             text: Tr.tr("Top")
         },
         MenuItem {
-            property string value: "bottom"
+            property string barPosition: "bottom"
 
             text: Tr.tr("Bottom")
         },
         MenuItem {
-            property string value: "left"
+            property string barPosition: "left"
 
             text: Tr.tr("Left")
         },
         MenuItem {
-            property string value: "right"
+            property string barPosition: "right"
 
             text: Tr.tr("Right")
         }
@@ -67,14 +67,14 @@ PageBase {
             propertyName: "position"
             active: {
                 for (let i = 0; i < root.positionItems.length; i++) {
-                    if (root.positionItems[i].value === root.targetConfig.bar.position)
+                    if (root.positionItems[i].barPosition === root.targetConfig.bar.position)
                         return root.positionItems[i];
                 }
                 return root.positionItems[0];
             }
             menuItems: root.positionItems
             onSelected: item => {
-                root.targetConfig.bar.position = item.value; // qmllint disable missing-property
+                root.targetConfig.bar.position = item.barPosition; // qmllint disable missing-property
             }
         }
 

@@ -76,20 +76,20 @@ Item {
 
         var match;
         while ((match = itemRegex.exec(xmlString)) !== null) {
-            var itemContent = match[1];
+            let itemContent = match[1];
 
-            var titleMatch = titleRegex.exec(itemContent);
-            var linkMatch = linkRegex.exec(itemContent);
-            var dateMatch = dateRegex.exec(itemContent);
+            let titleMatch = titleRegex.exec(itemContent);
+            let linkMatch = linkRegex.exec(itemContent);
+            let dateMatch = dateRegex.exec(itemContent);
 
             if (titleMatch && linkMatch && dateMatch) {
                 // Remove CDATA if present or unescape basic HTML entities
-                var title = titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#039;/g, "'");
-                var dateStr = dateMatch[1];
+                let title = titleMatch[1].replace(/<!\[CDATA\[(.*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&#039;/g, "'");
+                let dateStr = dateMatch[1];
 
                 // Format date nicely
-                var dateObj = new Date(dateStr);
-                var formattedDate = dateObj.toLocaleDateString();
+                let dateObj = new Date(dateStr);
+                let formattedDate = dateObj.toLocaleDateString();
                 if (formattedDate === "Invalid Date")
                     formattedDate = dateStr;
 

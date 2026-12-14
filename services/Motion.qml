@@ -3,7 +3,6 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import Aether
 import Aether.Config
 import qs.services
 import qs.utils

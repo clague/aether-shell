@@ -152,14 +152,14 @@ Item {
                 ConfirmButton {
                     text: Tr.tr("Cancel")
                     colour: Colours.tPalette.m3surfaceContainerHighest
-                    onColour: Colours.palette.m3onSurfaceVariant // qmllint disable confusing-expression-statement
+                    labelColour: Colours.palette.m3onSurfaceVariant
                     onClicked: root.cancel()
                 }
 
                 ConfirmButton {
                     text: Tr.tr("Shut Down")
                     colour: Colours.palette.m3error
-                    onColour: Colours.palette.m3onError // qmllint disable confusing-expression-statement
+                    labelColour: Colours.palette.m3onError
                     onClicked: root.accept()
                 }
             }
@@ -171,7 +171,7 @@ Item {
 
         required property string text
         required property color colour
-        required property color onColour
+        required property color labelColour
 
         signal clicked
 
@@ -190,7 +190,7 @@ Item {
 
             anchors.centerIn: parent
             text: button.text
-            color: button.onColour
+            color: button.labelColour
             font: AppFonts.pinned(Tokens.font.label.builders.large, "label", "large").build()
         }
     }

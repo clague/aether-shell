@@ -151,7 +151,7 @@ PageBase {
                             id: routeBtn
 
                             type: ButtonBase.Tonal
-                            icon: streamCard.targetSinkNode ? (streamCard.targetSinkNode.properties?.["device.api"] === "bluez5" ? "headphones" : (streamCard.targetSinkNode.name === Audio.combinedModuleName ? "cable" : "speaker")) : "alt_route"
+                            icon: streamCard.targetSinkNode ? (streamCard.targetSinkNode.properties["device.api"] === "bluez5" ? "headphones" : (streamCard.targetSinkNode.name === Audio.combinedModuleName ? "cable" : "speaker")) : "alt_route"
                             text: streamCard.targetSinkName
                             onClicked: streamCard.showRouting = !streamCard.showRouting
                         }
@@ -238,7 +238,7 @@ PageBase {
                                 ...Audio.sinks.filter(s => s).map(s => ({
                                             id: s.id,
                                             name: s.description || s.name,
-                                            isBt: s.properties?.["device.api"] === "bluez5",
+                                            isBt: s.properties["device.api"] === "bluez5",
                                             isComb: s.name === Audio.combinedModuleName,
                                             node: s
                                         }))]

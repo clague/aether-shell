@@ -6,7 +6,6 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Aether.Config
 import Aether.State
-import qs.components
 import qs.components.containers
 import qs.services
 import qs.utils
@@ -67,7 +66,7 @@ StyledWindow {
             const extractDir = path.replace(".zip", "/");
             if (!extractor.running && !extractedPaths.includes(path)) {
                 extractedPaths.push(path);
-                extractor.arguments = ["-o", "-d", extractDir, path];
+                extractor.command = ["unzip", "-o", "-d", extractDir, path];
                 extractor.running = true;
             }
             return extractDir;

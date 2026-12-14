@@ -49,7 +49,7 @@ VerticalFadeFlickable {
     function focusPageRow(page: int): bool {
         for (let i = 0; i < list.count; i++) {
             const row = list.itemAt(i);
-            if (row && row.modelData && row.modelData.originalIndex === page) {
+            if (row && row.modelData && row.modelData.originalIndex === page) { // qmllint disable missing-property
                 row.forceActiveFocus(Qt.TabFocusReason);
                 return true;
             }

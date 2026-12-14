@@ -8,7 +8,6 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import M3Shapes
-import Aether.Blobs
 import Aether.Config
 import Aether.I18n
 import qs.components
@@ -121,7 +120,7 @@ Item {
     property var modelSignatures: ({})
 
     readonly property bool modelsLoading: {
-        for (var key in modelFetchState) {
+        for (let key in modelFetchState) {
             if (modelFetchState[key] === "loading")
                 return true;
         }
@@ -135,7 +134,7 @@ Item {
     property string modelQuery: ""
 
     readonly property string activeProviderIcon: {
-        for (var i = 0; i < providerList.length; i++) {
+        for (let i = 0; i < providerList.length; i++) {
             if (providerList[i].id === activeProvider)
                 return providerList[i].icon;
         }
@@ -157,15 +156,15 @@ Item {
 
         var order = ["ollama", "openclaw", "openrouter"];
         var byId = {};
-        for (var p = 0; p < providerList.length; p++)
+        for (let p = 0; p < providerList.length; p++)
             byId[providerList[p].id] = providerList[p];
-        for (var i = 0; i < order.length; i++) {
-            var pid = order[i];
+        for (let i = 0; i < order.length; i++) {
+            let pid = order[i];
             if (!byId[pid])
                 continue;
-            var models = modelsByProvider[pid] || fallbackModelsFor[pid] || [];
-            var entries = [];
-            for (var m = 0; m < models.length; m++)
+            let models = modelsByProvider[pid] || fallbackModelsFor[pid] || [];
+            let entries = [];
+            for (let m = 0; m < models.length; m++)
                 entries.push({
                     "name": models[m],
                     "lower": models[m].toLowerCase(),
@@ -184,13 +183,13 @@ Item {
     readonly property var recentEntries: {
         var raw = GlobalConfig.ai.recentModels || [];
         var out = [];
-        for (var i = 0; i < raw.length && out.length < 5; i++) {
-            var sep = raw[i].indexOf("|");
+        for (let i = 0; i < raw.length && out.length < 5; i++) {
+            let sep = raw[i].indexOf("|");
             if (sep === -1)
                 continue;
-            var pid = raw[i].substring(0, sep);
-            var name = raw[i].substring(sep + 1);
-            var enabled = pid === "ollama" ? GlobalConfig.ai.enableOllama !== false : pid === "openrouter" ? GlobalConfig.ai.enableOpenRouter === true : pid === "openclaw" ? GlobalConfig.ai.enableOpenClaw === true : pid === "custom" ? GlobalConfig.ai.enableCustom === true && GlobalConfig.ai.customUrl !== "" : false;
+            let pid = raw[i].substring(0, sep);
+            let name = raw[i].substring(sep + 1);
+            let enabled = pid === "ollama" ? GlobalConfig.ai.enableOllama !== false : pid === "openrouter" ? GlobalConfig.ai.enableOpenRouter === true : pid === "openclaw" ? GlobalConfig.ai.enableOpenClaw === true : pid === "custom" ? GlobalConfig.ai.enableCustom === true && GlobalConfig.ai.customUrl !== "" : false;
             if (!enabled || !name)
                 continue;
             out.push({
@@ -207,14 +206,14 @@ Item {
     readonly property var visibleSections: {
         var query = modelQuery.toLowerCase();
         var secs = [];
-        for (var s = 0; s < orderedSections.length; s++) {
-            var srcSec = orderedSections[s];
-            var rows;
+        for (let s = 0; s < orderedSections.length; s++) {
+            let srcSec = orderedSections[s];
+            let rows;
             if (!query) {
                 rows = srcSec.models;
             } else {
                 rows = [];
-                for (var m = 0; m < srcSec.models.length; m++) {
+                for (let m = 0; m < srcSec.models.length; m++) {
                     if (srcSec.models[m].lower.indexOf(query) !== -1)
                         rows.push(srcSec.models[m]);
                 }
@@ -231,14 +230,14 @@ Item {
 
     readonly property int searchResultCount: {
         var n = 0;
-        for (var s = 0; s < visibleSections.length; s++)
+        for (let s = 0; s < visibleSections.length; s++)
             n += visibleSections[s].models.length;
         return n;
     }
 
     readonly property int totalModelCount: {
         var n = 0;
-        for (var s = 0; s < orderedSections.length; s++) {
+        for (let s = 0; s < orderedSections.length; s++) {
             if (orderedSections[s].id === "recent")
                 continue;
             n += orderedSections[s].models.length;
@@ -303,7 +302,7 @@ Item {
     }
 
     function providerIconForId(providerId) {
-        for (var i = 0; i < providerList.length; i++) {
+        for (let i = 0; i < providerList.length; i++) {
             if (providerList[i].id === providerId)
                 return providerList[i].icon;
         }
@@ -314,7 +313,7 @@ Item {
         var entry = providerId + "|" + model;
         var raw = GlobalConfig.ai.recentModels || [];
         var list = [];
-        for (var i = 0; i < raw.length; i++) {
+        for (let i = 0; i < raw.length; i++) {
             if (raw[i] !== entry)
                 list.push(raw[i]);
         }
@@ -327,7 +326,7 @@ Item {
     function runAgentArgv(argv, type) {
         var processQml = "import QtQuick\n" + "import Quickshell.Io\n" + "Process {\n" + "    id: proc\n" + "    command: " + JSON.stringify(argv) + "\n" + "    property string outStr: \"\"\n" + "    property string errStr: \"\"\n" + "    property bool hasExited: false\n" + "    property int exitCode: 0\n" + "    property bool outFinished: false\n" + "    property bool errFinished: false\n" + "    function checkDone() {\n" + "        if (hasExited && outFinished && errFinished) {\n" + "            root.handleAgentProcessResult(" + JSON.stringify(type) + ", proc.outStr, proc.errStr, " + JSON.stringify(argv.join(" ")) + ", proc.exitCode);\n" + "            proc.destroy();\n" + "        }\n" + "    }\n" + "    stdout: StdioCollector { onStreamFinished: { proc.outStr = text || \"\"; proc.outFinished = true; proc.checkDone(); } }\n" + "    stderr: StdioCollector { onStreamFinished: { proc.errStr = text || \"\"; proc.errFinished = true; proc.checkDone(); } }\n" + "    onExited: code => { proc.exitCode = code; proc.hasExited = true; proc.checkDone(); }\n" + "}";
         var obj = Qt.createQmlObject(processQml, root, "agentProcess");
-        obj.running = true;
+        obj.running = true; // qmllint disable missing-property
     }
 
     function recordToolResult(toolName, text) {
@@ -340,13 +339,13 @@ Item {
 
     function handleAgentProcessResult(type, stdout, stderr, cmd, exitCode = 0) {
         if (type.startsWith("exec_")) {
-            var toolName = type.substring(5);
-            var outText = stdout.trim();
-            var errText = stderr.trim();
+            let toolName = type.substring(5);
+            let outText = stdout.trim();
+            let errText = stderr.trim();
             if (!outText && !errText) {
                 outText = "(Command completed with no output. If it was a background task, it has been launched successfully.)";
             }
-            var resultText;
+            let resultText;
             if (exitCode !== 0) {
                 resultText = "TOOL FAILED with exit code " + exitCode + ". Do not retry this call.\nCommand executed: " + cmd + "\nOutput: " + outText + "\nError: " + errText;
             } else {
@@ -360,9 +359,9 @@ Item {
 
     function checkToolsFinished() {
         if (runningToolsCount <= 0) {
-            var combined = "";
-            for (var i = 0; i < toolResultOrder.length; i++) {
-                var tn = toolResultOrder[i];
+            let combined = "";
+            for (let i = 0; i < toolResultOrder.length; i++) {
+                let tn = toolResultOrder[i];
                 combined += "Tool: " + tn + "\nResult: " + toolResultMap[tn] + "\n\n";
             }
             sendPrompt(combined.trim(), true, "multi_tool");
@@ -371,7 +370,7 @@ Item {
 
     function fetchModels() {
         var list = providerList;
-        for (var i = 0; i < list.length; i++)
+        for (let i = 0; i < list.length; i++)
             fetchProviderModels(list[i].id);
     }
 
@@ -432,7 +431,7 @@ Item {
 
         var xhr = new XMLHttpRequest();
         xhr.open("GET", requestUrl, true);
-        for (var header in headers)
+        for (let header in headers)
             xhr.setRequestHeader(header, headers[header]);
         // Without a timeout a blackholed endpoint leaves the picker loading forever.
         xhr.timeout = 10000;
@@ -501,10 +500,10 @@ Item {
         currentChatId = id;
         chatHistory.clear();
         var found = false;
-        for (var i = 0; i < allChatSessions.length; i++) {
+        for (let i = 0; i < allChatSessions.length; i++) {
             if (allChatSessions[i].id === id) {
-                var msgs = allChatSessions[i].messages;
-                for (var j = 0; j < msgs.length; j++) {
+                let msgs = allChatSessions[i].messages;
+                for (let j = 0; j < msgs.length; j++) {
                     // Strictly sanitize incoming JSON data before ListModel append
                     chatHistory.append({
                         "isUser": msgs[j].isUser === true,
@@ -548,20 +547,20 @@ Item {
 
     function syncHistoryModel() {
         historySessionsModel.clear();
-        for (var i = 0; i < allChatSessions.length; i++) {
-            var s = allChatSessions[i];
-            var msgs = Array.isArray(s.messages) ? s.messages : [];
-            var preview = "";
-            for (var m = msgs.length - 1; m >= 0; m--) {
-                var t = (msgs[m].text || "").replace(/\s+/g, " ").trim();
+        for (let i = 0; i < allChatSessions.length; i++) {
+            let s = allChatSessions[i];
+            let msgs = Array.isArray(s.messages) ? s.messages : [];
+            let preview = "";
+            for (let m = msgs.length - 1; m >= 0; m--) {
+                let t = (msgs[m].text || "").replace(/\s+/g, " ").trim();
                 if (t) {
                     preview = t;
                     break;
                 }
             }
             if (!preview) {
-                for (var n = 0; n < msgs.length; n++) {
-                    var th = (msgs[n].thoughtText || "").replace(/\s+/g, " ").trim();
+                for (let n = 0; n < msgs.length; n++) {
+                    let th = (msgs[n].thoughtText || "").replace(/\s+/g, " ").trim();
                     if (th) {
                         preview = "…" + th.substring(0, 60);
                         break;
@@ -625,7 +624,7 @@ Item {
 
         var targetId = "";
         if (lastChatId) {
-            for (var i = 0; i < allChatSessions.length; i++) {
+            for (let i = 0; i < allChatSessions.length; i++) {
                 if (allChatSessions[i].id === lastChatId) {
                     targetId = lastChatId;
                     break;
@@ -644,7 +643,7 @@ Item {
     function migrateLegacyHistory() {
         var legacy = [];
         try {
-            var jsonStr = GlobalConfig.ai.ollamaHistoryJson;
+            let jsonStr = GlobalConfig.ai.ollamaHistoryJson;
             if (jsonStr)
                 legacy = JSON.parse(jsonStr);
         } catch (e) {
@@ -670,8 +669,8 @@ Item {
 
     function saveHistory() {
         var msgs = [];
-        for (var i = 0; i < chatHistory.count; i++) {
-            var msg = chatHistory.get(i);
+        for (let i = 0; i < chatHistory.count; i++) {
+            let msg = chatHistory.get(i);
             msgs.push({
                 "isUser": msg.isUser === true,
                 "text": msg.text || "",
@@ -685,9 +684,9 @@ Item {
 
         var now = Date.now();
         var found = false;
-        for (var j = 0; j < allChatSessions.length; j++) {
+        for (let j = 0; j < allChatSessions.length; j++) {
             if (allChatSessions[j].id === currentChatId) {
-                var sess = allChatSessions[j];
+                let sess = allChatSessions[j];
                 sess.messages = msgs;
                 sess.updatedAt = now;
                 sess.provider = activeProvider;
@@ -699,8 +698,8 @@ Item {
                 allChatSessions.unshift(sess);
 
                 if (msgs.length > 1 && (sess.title === "Legacy Chat" || sess.title === "New Chat" || sess.title.indexOf("New Chat") === 0 || !sess.title)) {
-                    var firstUser = null;
-                    for (var k = 0; k < msgs.length; k++) {
+                    let firstUser = null;
+                    for (let k = 0; k < msgs.length; k++) {
                         if (msgs[k].isUser) {
                             firstUser = msgs[k];
                             break;
@@ -716,8 +715,8 @@ Item {
         }
 
         if (!found) {
-            var firstUserMsg = null;
-            for (var m = 0; m < msgs.length; m++) {
+            let firstUserMsg = null;
+            for (let m = 0; m < msgs.length; m++) {
                 if (msgs[m].isUser) {
                     firstUserMsg = msgs[m];
                     break;
@@ -751,7 +750,7 @@ Item {
 
     function deleteChat(id) {
         var idx = -1;
-        for (var i = 0; i < allChatSessions.length; i++) {
+        for (let i = 0; i < allChatSessions.length; i++) {
             if (allChatSessions[i].id === id) {
                 idx = i;
                 break;
@@ -797,9 +796,9 @@ Item {
         xhr.onreadystatechange = () => {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
                 try {
-                    var parsed = JSON.parse(xhr.responseText);
+                    let parsed = JSON.parse(xhr.responseText);
                     if (parsed.response) {
-                        var title = parsed.response.trim().replace(/^"|"$/g, '').replace(/\n/g, ' ');
+                        let title = parsed.response.trim().replace(/^"|"$/g, '').replace(/\n/g, ' ');
                         if (title.length > 40)
                             title = title.substring(0, 40) + "...";
                         if (title.length > 0) {
@@ -827,18 +826,18 @@ Item {
         xhr.setRequestHeader("Content-Type", "application/json");
 
         var headers = AiEndpoints.authHeaders(provider, GlobalConfig.ai);
-        for (var header in headers)
+        for (let header in headers)
             xhr.setRequestHeader(header, headers[header]);
 
         xhr.onreadystatechange = () => {
             if (xhr.readyState === XMLHttpRequest.DONE && xhr.status === 200) {
                 try {
-                    var parsed = JSON.parse(xhr.responseText);
-                    var content = "";
+                    let parsed = JSON.parse(xhr.responseText);
+                    let content = "";
                     if (parsed.choices && parsed.choices.length > 0 && parsed.choices[0].message) {
                         content = parsed.choices[0].message.content || "";
                     }
-                    var title = content.trim().replace(/^"|"$/g, '').replace(/\n/g, ' ');
+                    let title = content.trim().replace(/^"|"$/g, '').replace(/\n/g, ' ');
                     if (title.length > 40)
                         title = title.substring(0, 40) + "...";
                     if (title.length > 0) {
@@ -873,7 +872,7 @@ Item {
         if (!title || !chatId)
             return;
 
-        for (var i = 0; i < allChatSessions.length; i++) {
+        for (let i = 0; i < allChatSessions.length; i++) {
             if (allChatSessions[i].id === chatId) {
                 allChatSessions[i].title = title;
                 break;
@@ -964,19 +963,19 @@ Item {
             }
 
             if (parsed.error) {
-                var streamErrMsg = parsed.error.message || (typeof parsed.error === "string" ? parsed.error : JSON.stringify(parsed.error));
+                let streamErrMsg = parsed.error.message || (typeof parsed.error === "string" ? parsed.error : JSON.stringify(parsed.error));
                 accumulatedContentText += (accumulatedContentText ? "\n\n" : "") + "*[" + streamErrMsg + "]*";
                 return true;
             }
 
             if (parsed.message) {
                 // Ollama format
-                var chunkReasoning = parsed.message.thinking || parsed.message.reasoning || parsed.message.reasoning_content || "";
+                let chunkReasoning = parsed.message.thinking || parsed.message.reasoning || parsed.message.reasoning_content || "";
                 if (chunkReasoning) {
                     accumulatedThoughtText += chunkReasoning;
                 }
 
-                var chunkContent = parsed.message.content || "";
+                let chunkContent = parsed.message.content || "";
                 if (chunkContent) {
                     accumulatedContentText += chunkContent;
                 }
@@ -986,23 +985,23 @@ Item {
                 }
             } else if (parsed.choices && parsed.choices.length > 0) {
                 // OpenAI-compatible format
-                var choice = parsed.choices[0];
-                var delta = choice.delta || choice.message || {};
+                let choice = parsed.choices[0];
+                let delta = choice.delta || choice.message || {};
 
-                var chunkReasoning2 = delta.reasoning || delta.reasoning_content || "";
+                let chunkReasoning2 = delta.reasoning || delta.reasoning_content || "";
                 if (chunkReasoning2) {
                     accumulatedThoughtText += chunkReasoning2;
                 }
 
-                var chunkContent2 = delta.content || "";
+                let chunkContent2 = delta.content || "";
                 if (chunkContent2) {
                     accumulatedContentText += chunkContent2;
                 }
 
                 if (delta.tool_calls) {
-                    for (var t = 0; t < delta.tool_calls.length; t++) {
-                        var tc = delta.tool_calls[t];
-                        var tcIdx = (tc.index !== undefined) ? tc.index : 0;
+                    for (let t = 0; t < delta.tool_calls.length; t++) {
+                        let tc = delta.tool_calls[t];
+                        let tcIdx = (tc.index !== undefined) ? tc.index : 0;
                         if (!openAiToolAccum[tcIdx]) {
                             openAiToolAccum[tcIdx] = {
                                 "id": tc.id || "",
@@ -1028,11 +1027,11 @@ Item {
         // shape Ollama emits (function.arguments as a parsed object).
         function finalizeToolCalls() {
             if (finalToolCalls === null && Object.keys(openAiToolAccum).length > 0) {
-                var calls = [];
-                var keys = Object.keys(openAiToolAccum).sort();
-                for (var k = 0; k < keys.length; k++) {
-                    var entry = openAiToolAccum[keys[k]];
-                    var argsObj = {};
+                let calls = [];
+                let keys = Object.keys(openAiToolAccum).sort();
+                for (let k = 0; k < keys.length; k++) {
+                    let entry = openAiToolAccum[keys[k]];
+                    let argsObj = {};
                     if (entry.args) {
                         try {
                             argsObj = JSON.parse(entry.args);
@@ -1058,8 +1057,8 @@ Item {
             var displayThought = accumulatedThoughtText;
 
             if (accumulatedThoughtText === "") {
-                var openThinkIdx = displayContent.indexOf("<think>");
-                var closeThinkIdx = displayContent.indexOf("</think>");
+                let openThinkIdx = displayContent.indexOf("<think>");
+                let closeThinkIdx = displayContent.indexOf("</think>");
 
                 if (openThinkIdx !== -1) {
                     if (closeThinkIdx !== -1) {
@@ -1084,8 +1083,8 @@ Item {
             listView.positionViewAtEnd();
         }
 
-        for (var i = chatHistory.count - 1; i >= 0; i--) {
-            var m = chatHistory.get(i);
+        for (let i = chatHistory.count - 1; i >= 0; i--) {
+            let m = chatHistory.get(i);
             if (!m.isUser && !m.isFinished && m.text === "") {
                 chatHistory.remove(i);
             }
@@ -1103,14 +1102,14 @@ Item {
         xhr.onreadystatechange = () => {
             if (xhr.readyState === 3 || xhr.readyState === XMLHttpRequest.DONE) {
                 if (xhr.status === 200) {
-                    var currentText = xhr.responseText;
-                    var unparsed = currentText.substring(processedTextLength);
-                    var lines = unparsed.split('\n');
+                    let currentText = xhr.responseText;
+                    let unparsed = currentText.substring(processedTextLength);
+                    let lines = unparsed.split('\n');
 
-                    var linesToProcess = (xhr.readyState === XMLHttpRequest.DONE) ? lines.length : lines.length - 1;
+                    let linesToProcess = (xhr.readyState === XMLHttpRequest.DONE) ? lines.length : lines.length - 1;
 
-                    for (var i = 0; i < linesToProcess; i++) {
-                        var line = lines[i].trim();
+                    for (let i = 0; i < linesToProcess; i++) {
+                        let line = lines[i].trim();
                         if (line === "") {
                             processedTextLength += lines[i].length + 1;
                             continue;
@@ -1131,18 +1130,18 @@ Item {
                         saveHistory();
 
                         if (finalToolCalls && finalToolCalls.length > 0) {
-                            var enableTools = GlobalConfig.ai.enableCelestialMode;
+                            let enableTools = GlobalConfig.ai.enableCelestialMode;
                             if (enableTools) {
                                 currentActionText = "Using tools...";
                                 toolResultMap = {};
                                 toolResultOrder = [];
                                 runningToolsCount = 0;
 
-                                var calls = [];
-                                for (var c = 0; c < finalToolCalls.length; c++) {
-                                    var fc = finalToolCalls[c];
-                                    var fcName = fc.function ? fc.function.name : "";
-                                    var fcArgs = fc.function ? fc.function.arguments : {};
+                                let calls = [];
+                                for (let c = 0; c < finalToolCalls.length; c++) {
+                                    let fc = finalToolCalls[c];
+                                    let fcName = fc.function ? fc.function.name : "";
+                                    let fcArgs = fc.function ? fc.function.arguments : {};
                                     if (typeof fcArgs === "string") {
                                         try {
                                             fcArgs = JSON.parse(fcArgs || "{}");
@@ -1172,15 +1171,15 @@ Item {
                                 }
 
                                 if (agentRounds > maxAgentRounds) {
-                                    for (var f = 0; f < calls.length; f++)
+                                    for (let f = 0; f < calls.length; f++)
                                         recordToolResult(calls[f].name, "Tool use limit reached. Do not call any more tools; answer the user directly now with the information you have.");
                                     checkToolsFinished();
                                     return;
                                 }
 
-                                for (var t = 0; t < calls.length; t++) {
-                                    var toolName = calls[t].name;
-                                    var args = calls[t].args;
+                                for (let t = 0; t < calls.length; t++) {
+                                    let toolName = calls[t].name;
+                                    let args = calls[t].args;
 
                                     if (toolName === "web_search" || toolName === "read_webpage" || toolName === "open_app" || toolName === "get_weather" || toolName === "aether_command") {
                                         runningToolsCount++;
@@ -1188,17 +1187,17 @@ Item {
 
                                     if (toolName === "web_search") {
                                         currentActionText = "Searching the web...";
-                                        var query = args.query;
-                                        var page = args.page || 1;
+                                        let query = args.query;
+                                        let page = args.page || 1;
                                         runAgentArgv(["env", "PYTHONIOENCODING=utf8", "python3", Quickshell.shellDir + "/assets/scripts/orion_search.py", "--mode", "search", "--query", String(query), "--page", String(page)], "exec_" + toolName);
                                     } else if (toolName === "read_webpage") {
                                         currentActionText = "Reading webpage...";
-                                        var url = args.url;
+                                        let url = args.url;
                                         runAgentArgv(["env", "PYTHONIOENCODING=utf8", "python3", Quickshell.shellDir + "/assets/scripts/orion_search.py", "--mode", "read", "--url", String(url)], "exec_" + toolName);
                                     } else if (toolName === "open_app") {
                                         currentActionText = "Opening app...";
-                                        var wanted = String(args.app_name || "").toLowerCase();
-                                        var entry = DesktopEntries.applications.values.find(e => (e.name || "").toLowerCase().includes(wanted));
+                                        let wanted = String(args.app_name || "").toLowerCase();
+                                        let entry = DesktopEntries.applications.values.find(e => (e.name || "").toLowerCase().includes(wanted));
                                         runningToolsCount--;
                                         if (!entry)
                                             recordToolResult("open_app", "No application matched: " + wanted);
@@ -1208,23 +1207,23 @@ Item {
                                         }
                                     } else if (toolName === "set_timer") {
                                         currentActionText = "Setting timer...";
-                                        var secs = args.seconds || 5;
-                                        var msg = args.message || "Timer finished";
+                                        let secs = args.seconds || 5;
+                                        let msg = args.message || "Timer finished";
                                         // JSON.stringify turns the message into a JS literal, so a quote in it
                                         // cannot end the generated string.
-                                        var timerQml = "import QtQuick; Timer { interval: " + (secs * 1000) + "; running: true; onTriggered: { root.runAgentArgv(" + JSON.stringify(["notify-send", "Orion Timer", String(msg)]) + ", \"timer_trigger\"); destroy(); } }";
+                                        let timerQml = "import QtQuick; Timer { interval: " + (secs * 1000) + "; running: true; onTriggered: { root.runAgentArgv(" + JSON.stringify(["notify-send", "Orion Timer", String(msg)]) + ", \"timer_trigger\"); destroy(); } }";
                                         Qt.createQmlObject(timerQml, root, "timer_" + Date.now());
                                         recordToolResult("set_timer", "Timer successfully set for " + secs + " seconds in the background.");
                                     } else if (toolName === "get_weather") {
                                         currentActionText = "Checking weather...";
-                                        var loc = args.location;
+                                        let loc = args.location;
                                         runAgentArgv(["curl", "-s", "wttr.in/" + encodeURIComponent(String(loc)) + "?0T"], "exec_" + toolName);
                                     } else if (toolName === "aether_command") {
                                         currentActionText = "Running aether...";
-                                        var subcmd = String(args.subcommand || "");
+                                        let subcmd = String(args.subcommand || "");
                                         // No "ipc": that target reaches every shell handler, including the askpass dialog,
                                         // which would hand a typed password to the model.
-                                        var allowed = ["shell", "scheme", "wallpaper", "screenshot", "record", "clipboard"];
+                                        let allowed = ["shell", "scheme", "wallpaper", "screenshot", "record", "clipboard"];
                                         if (allowed.indexOf(subcmd) === -1) {
                                             runningToolsCount--;
                                             recordToolResult("aether_command", "Unknown subcommand. Use one of: " + allowed.join(", "));
@@ -1261,18 +1260,18 @@ Item {
                             isStreaming = false;
                         }
                     } else {
-                        var errMsg = (xhr.status === 0) ? "Generation cancelled" : root.providerLabel + " request failed (status " + xhr.status + ").";
+                        let errMsg = (xhr.status === 0) ? "Generation cancelled" : root.providerLabel + " request failed (status " + xhr.status + ").";
                         if (xhr.status !== 0) {
                             try {
-                                var errParsed = JSON.parse(xhr.responseText);
+                                let errParsed = JSON.parse(xhr.responseText);
                                 if (errParsed.error) {
-                                    var errDetail = errParsed.error.message || (typeof errParsed.error === "string" ? errParsed.error : "");
+                                    let errDetail = errParsed.error.message || (typeof errParsed.error === "string" ? errParsed.error : "");
                                     if (errDetail)
                                         errMsg += " " + errDetail;
                                 }
                             } catch (e) {}
                         }
-                        var currentText = chatHistory.get(chatHistory.count - 1).text;
+                        let currentText = chatHistory.get(chatHistory.count - 1).text;
                         if (currentText.trim() === "") {
                             chatHistory.setProperty(chatHistory.count - 1, "text", errMsg);
                         } else {
@@ -1309,8 +1308,8 @@ Item {
         while (first < chatHistory.count - 1 && !chatHistory.get(first).isUser)
             first++;
 
-        for (var i = first; i < chatHistory.count; i++) {
-            var msg = chatHistory.get(i);
+        for (let i = first; i < chatHistory.count; i++) {
+            let msg = chatHistory.get(i);
             if (!msg.isUser && (!msg.text || msg.text.length === 0))
                 continue;
             messages.push({
@@ -1321,8 +1320,8 @@ Item {
 
         if (isSystemToolResult) {
             if (provider !== "ollama" && pendingToolCalls && pendingToolCalls.length > 0) {
-                var tcArr = [];
-                for (var p = 0; p < pendingToolCalls.length; p++) {
+                let tcArr = [];
+                for (let p = 0; p < pendingToolCalls.length; p++) {
                     tcArr.push({
                         "id": pendingToolCalls[p].id,
                         "type": "function",
@@ -1338,8 +1337,8 @@ Item {
                     "tool_calls": tcArr
                 });
 
-                for (var q = 0; q < pendingToolCalls.length; q++) {
-                    var pcName = pendingToolCalls[q].name;
+                for (let q = 0; q < pendingToolCalls.length; q++) {
+                    let pcName = pendingToolCalls[q].name;
                     messages.push({
                         "role": "tool",
                         "tool_call_id": pendingToolCalls[q].id,
@@ -1347,7 +1346,7 @@ Item {
                     });
                 }
             } else {
-                var toolMsg = {
+                let toolMsg = {
                     "role": "user",
                     "content": promptText
                 };
@@ -1494,7 +1493,7 @@ Item {
         xhr.setRequestHeader("Content-Type", "application/json");
 
         var headers = AiEndpoints.authHeaders(provider, GlobalConfig.ai);
-        for (var header in headers)
+        for (let header in headers)
             xhr.setRequestHeader(header, headers[header]);
 
         isStreaming = true;
@@ -2429,13 +2428,13 @@ Item {
 
                                         property string fullThought: bubbleLayout.delegateThought
 
-                                        property bool cursorVisible: true
+                                        property bool showCursor: true
 
                                         width: Math.min(implicitWidth, bubbleRect.maxBubbleWidth - Tokens.padding.medium * 2)
 
                                         textFormat: Text.MarkdownText
 
-                                        text: delegateItem.isFinished ? fullThought : fullThought + (cursorVisible ? "▌" : "")
+                                        text: delegateItem.isFinished ? fullThought : fullThought + (showCursor ? "▌" : "")
 
                                         color: Colours.palette.m3onSurfaceVariant
 
@@ -2460,7 +2459,7 @@ Item {
 
                                             interval: 400
 
-                                            onTriggered: thoughtContent.cursorVisible = !thoughtContent.cursorVisible
+                                            onTriggered: thoughtContent.showCursor = !thoughtContent.showCursor
                                         }
 
                                         Behavior on opacity {
@@ -2484,13 +2483,13 @@ Item {
 
                                     property string fullText: delegateItem.text !== undefined ? delegateItem.text : ""
 
-                                    property bool cursorVisible: true
+                                    property bool showCursor: true
 
                                     textFormat: Text.MarkdownText
 
                                     width: Math.min(implicitWidth, bubbleRect.maxBubbleWidth - Tokens.padding.medium * 2)
 
-                                    text: delegateItem.isFinished ? fullText : fullText + (cursorVisible ? "▌" : "")
+                                    text: delegateItem.isFinished ? fullText : fullText + (showCursor ? "▌" : "")
 
                                     color: delegateItem.isUser ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
 
@@ -2513,7 +2512,7 @@ Item {
 
                                         interval: 400
 
-                                        onTriggered: messageText.cursorVisible = !messageText.cursorVisible
+                                        onTriggered: messageText.showCursor = !messageText.showCursor
                                     }
 
                                     MouseArea {

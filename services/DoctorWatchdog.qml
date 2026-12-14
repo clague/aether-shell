@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import Aether
 import Aether.I18n
-import qs.services
 import qs.utils
 import qs.modules.nexus.common
 import qs.daemons

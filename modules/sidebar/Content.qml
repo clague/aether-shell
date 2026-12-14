@@ -1,9 +1,10 @@
+pragma ComponentBehavior: Bound
+
 import QtQuick
 import QtQuick.Layouts
 import Aether.Config
 import Aether.I18n
 import qs.components
-import qs.components.controls
 import qs.services
 
 Item {
@@ -57,19 +58,19 @@ Item {
 
     Connections {
         function onEnableOllamaChanged() {
-            checkTabs();
+            root.checkTabs();
         }
 
         function onEnableOpenRouterChanged() {
-            checkTabs();
+            root.checkTabs();
         }
 
         function onEnableOpenClawChanged() {
-            checkTabs();
+            root.checkTabs();
         }
 
         function onEnableCustomChanged() {
-            checkTabs();
+            root.checkTabs();
         }
 
         target: GlobalConfig.ai
@@ -77,7 +78,7 @@ Item {
 
     Connections {
         function onShowNewsChanged() {
-            checkTabs();
+            root.checkTabs();
         }
 
         target: GlobalConfig.sidebar
@@ -87,7 +88,7 @@ Item {
         function onSidebarChanged() {
             if (root.screenState.sidebar) {
                 root.activeTab = Visibilities.initialSidebarTab;
-                checkTabs();
+                root.checkTabs();
             }
         }
 
@@ -108,7 +109,7 @@ Item {
 
             Layout.fillHeight: true
 
-            Layout.row: isBarHorizontal ? 1 : 0
+            Layout.row: root.isBarHorizontal ? 1 : 0
 
             radius: Tokens.rounding.large
 
@@ -236,7 +237,7 @@ Item {
 
                         property int activeIndex: {
                             var arr = tabRepeater.model;
-                            for (var i = 0; i < arr.length; i++) {
+                            for (let i = 0; i < arr.length; i++) {
                                 if (arr[i].id === root.activeTab)
                                     return i;
                             }

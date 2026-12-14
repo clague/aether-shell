@@ -346,7 +346,11 @@ PageBase {
 
             menuItems: rateItems.instances
 
-            onSelected: item => Displays.setMode(root.mon.name, `${root.currentResolution}@${item.rate}`)
+            onSelected: item => {
+                // The rate is added to the item in this file; qmllint sees the base type.
+                // qmllint disable missing-property
+                Displays.setMode(root.mon.name, `${root.currentResolution}@${item.rate}`);
+            }
 
             // Picking an item replaces a plain `active:` binding, so re-assert the real value
             Binding {
@@ -460,7 +464,11 @@ PageBase {
 
             menuItems: mirrorItems.instances
 
-            onSelected: item => Displays.setMirror(root.mon.name, item.target)
+            onSelected: item => {
+                // Same: `target` is an instance property on the menu items.
+                // qmllint disable missing-property
+                Displays.setMirror(root.mon.name, item.target);
+            }
 
             // Picking an item replaces a plain `active:` binding, so re-assert the real value
             Binding {

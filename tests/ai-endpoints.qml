@@ -18,7 +18,7 @@ Item {
             "customUrl": "",
             "customApiKey": ""
         };
-        for (var key in overrides)
+        for (let key in overrides)
             base[key] = overrides[key];
         return base;
     }

@@ -5,7 +5,6 @@ import Quickshell
 import Quickshell.Io
 import Aether.Config
 import Aether.I18n
-import qs.services
 import qs.utils
 
 // Default fonts for apps (Look & feel > App fonts). The work is done by scripts/app-fonts.py,
@@ -52,9 +51,9 @@ Singleton {
     // Qt reads the installed fonts once, when the shell starts, so a font added since then is
     // unknown to it (text falls back to another font) until the shell restarts
     readonly property bool needsRestart: {
-        added.length; // re-check when the list of added fonts changes
         const known = Qt.fontFamilies();
-        return enabled && (!known.includes(sans) || !known.includes(mono));
+        // `added` is part of the dependency: a newly added font has to re-evaluate this.
+        return added.length >= 0 && enabled && (!known.includes(sans) || !known.includes(mono));
     }
 
     function autoFactor(family: string, refX: real): real {

@@ -13,62 +13,62 @@ PageBase {
 
     readonly property list<MenuItem> dashboardShapeItems: [
         MenuItem {
-            property int value: MaterialShape.Circle
+            property int shapeValue: MaterialShape.Circle
 
             text: Tr.tr("Circle")
         },
         MenuItem {
-            property int value: MaterialShape.Square
+            property int shapeValue: MaterialShape.Square
 
             text: Tr.tr("Square")
         },
         MenuItem {
-            property int value: MaterialShape.Pill
+            property int shapeValue: MaterialShape.Pill
 
             text: Tr.tr("Pill")
         },
         MenuItem {
-            property int value: MaterialShape.Diamond
+            property int shapeValue: MaterialShape.Diamond
 
             text: Tr.tr("Diamond")
         },
         MenuItem {
-            property int value: MaterialShape.ClamShell
+            property int shapeValue: MaterialShape.ClamShell
 
             text: Tr.tr("Clam Shell")
         },
         MenuItem {
-            property int value: MaterialShape.Pentagon
+            property int shapeValue: MaterialShape.Pentagon
 
             text: Tr.tr("Pentagon")
         },
         MenuItem {
-            property int value: MaterialShape.Gem
+            property int shapeValue: MaterialShape.Gem
 
             text: Tr.tr("Gem")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie4Sided
+            property int shapeValue: MaterialShape.Cookie4Sided
 
             text: Tr.tr("Cookie 4-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie6Sided
+            property int shapeValue: MaterialShape.Cookie6Sided
 
             text: Tr.tr("Cookie 6-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie7Sided
+            property int shapeValue: MaterialShape.Cookie7Sided
 
             text: Tr.tr("Cookie 7-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie9Sided
+            property int shapeValue: MaterialShape.Cookie9Sided
 
             text: Tr.tr("Cookie 9-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie12Sided
+            property int shapeValue: MaterialShape.Cookie12Sided
 
             text: Tr.tr("Cookie 12-Sided")
         }
@@ -76,62 +76,62 @@ PageBase {
 
     readonly property list<MenuItem> lockShapeItems: [
         MenuItem {
-            property int value: MaterialShape.Circle
+            property int shapeValue: MaterialShape.Circle
 
             text: Tr.tr("Circle")
         },
         MenuItem {
-            property int value: MaterialShape.Square
+            property int shapeValue: MaterialShape.Square
 
             text: Tr.tr("Square")
         },
         MenuItem {
-            property int value: MaterialShape.Pill
+            property int shapeValue: MaterialShape.Pill
 
             text: Tr.tr("Pill")
         },
         MenuItem {
-            property int value: MaterialShape.Diamond
+            property int shapeValue: MaterialShape.Diamond
 
             text: Tr.tr("Diamond")
         },
         MenuItem {
-            property int value: MaterialShape.ClamShell
+            property int shapeValue: MaterialShape.ClamShell
 
             text: Tr.tr("Clam Shell")
         },
         MenuItem {
-            property int value: MaterialShape.Pentagon
+            property int shapeValue: MaterialShape.Pentagon
 
             text: Tr.tr("Pentagon")
         },
         MenuItem {
-            property int value: MaterialShape.Gem
+            property int shapeValue: MaterialShape.Gem
 
             text: Tr.tr("Gem")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie4Sided
+            property int shapeValue: MaterialShape.Cookie4Sided
 
             text: Tr.tr("Cookie 4-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie6Sided
+            property int shapeValue: MaterialShape.Cookie6Sided
 
             text: Tr.tr("Cookie 6-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie7Sided
+            property int shapeValue: MaterialShape.Cookie7Sided
 
             text: Tr.tr("Cookie 7-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie9Sided
+            property int shapeValue: MaterialShape.Cookie9Sided
 
             text: Tr.tr("Cookie 9-Sided")
         },
         MenuItem {
-            property int value: MaterialShape.Cookie12Sided
+            property int shapeValue: MaterialShape.Cookie12Sided
 
             text: Tr.tr("Cookie 12-Sided")
         }
@@ -185,14 +185,14 @@ PageBase {
             fallbackText: Tr.tr("Pill")
             active: {
                 for (let i = 0; i < root.dashboardShapeItems.length; i++) {
-                    if (root.dashboardShapeItems[i].value === root.targetConfig.dashboard.profilePicShape)
+                    if (root.dashboardShapeItems[i].shapeValue === root.targetConfig.dashboard.profilePicShape)
                         return root.dashboardShapeItems[i];
                 }
                 return root.dashboardShapeItems[0];
             }
             menuItems: root.dashboardShapeItems
             onSelected: item => {
-                root.targetConfig.dashboard.profilePicShape = item.value; // qmllint disable missing-property
+                root.targetConfig.dashboard.profilePicShape = item.shapeValue; // qmllint disable missing-property
             }
         }
 
@@ -207,14 +207,14 @@ PageBase {
             fallbackText: Tr.tr("Clam Shell")
             active: {
                 for (let i = 0; i < root.lockShapeItems.length; i++) {
-                    if (root.lockShapeItems[i].value === root.targetConfig.lock.profilePicShape)
+                    if (root.lockShapeItems[i].shapeValue === root.targetConfig.lock.profilePicShape)
                         return root.lockShapeItems[i];
                 }
                 return root.lockShapeItems[0];
             }
             menuItems: root.lockShapeItems
             onSelected: item => {
-                root.targetConfig.lock.profilePicShape = item.value; // qmllint disable missing-property
+                root.targetConfig.lock.profilePicShape = item.shapeValue; // qmllint disable missing-property
             }
         }
 

@@ -68,8 +68,8 @@ QtObject {
     // a setting lives where the code that owns it lives, and everywhere else that a user would
     // look for it gets a link instead of a second copy.
     function openPageByKey(key: string, sub = 0, row = ""): void {
-        for (let i = 0; i < PageRegistry.pages.length; i++) {
-            if (PageRegistry.pages[i].key === key) {
+        for (let i = 0; i < PageRegistry.pages.length; i++) { // qmllint disable missing-property
+            if (PageRegistry.pages[i].key === key) { // qmllint disable missing-property
                 openSearchResult(i, sub, row, row !== "");
                 return;
             }

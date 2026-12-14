@@ -5,7 +5,6 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Services.Polkit 0.1
 import M3Shapes
 import Aether.Config
 import Aether.I18n
