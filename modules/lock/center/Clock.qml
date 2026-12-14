@@ -6,88 +6,62 @@ import Aether.I18n
 import qs.components
 import qs.services
 
+// The lock clock: hours, minutes and, in 12-hour mode, a small AM/PM. Sized from the headline
+// token like the desktop clock, so both follow the interface scale. It used to be the headline
+// font at seven times its size and a 30% width axis -- around 224 pt on a 1440p screen, and so
+// condensed that the digits were hard to read.
 Item {
     id: root
 
     required property real centerScale
 
-    function calcTopOff(metrics: TextMetrics): real {
-        return metrics.tightBoundingRect.y - metrics.boundingRect.y;
-    }
+    readonly property real size: Tokens.font.headline.large.pointSize * 3 * root.centerScale
+    readonly property var font: Tokens.font.clock.size(root.size)
 
-    implicitWidth: hours.implicitWidth + minutes.implicitWidth + Tokens.spacing.small
-    implicitHeight: hourMetrics.tightBoundingRect.height
+    implicitWidth: row.implicitWidth
+    implicitHeight: row.implicitHeight
 
-    StyledText {
-        id: hours
+    Row {
+        id: row
 
-        y: -root.calcTopOff(hourMetrics)
-        text: Time.hourStr
-        color: Colours.palette.m3primary
-        font: AppFonts.pinned(Tokens.font.headline.builders.large, "headline", "large").scale(7 * root.centerScale).width(30).build()
+        spacing: Tokens.spacing.small * root.centerScale
 
-        TextMetrics {
-            id: hourMetrics
-
-            text: hours.text
-            font: hours.font
+        StyledText {
+            text: Time.hourStr
+            color: Colours.palette.m3primary
+            font: root.font.weight(Font.DemiBold).build()
         }
-    }
 
-    StyledText {
-        id: minutes
-
-        anchors.right: parent.right
-        y: -root.calcTopOff(minuteMetrics)
-
-        text: Time.minuteStr
-        color: Colours.palette.m3secondary
-        font: AppFonts.pinned(Tokens.font.headline.builders.large, "headline", "large").scale((Units.twelveHourClock ? 3.8 : 7) * root.centerScale).width(30).build()
-
-        TextMetrics {
-            id: minuteMetrics
-
-            text: minutes.text
-            font: minutes.font
+        StyledText {
+            text: ":"
+            color: Colours.palette.m3tertiary
+            opacity: 0.85
+            font: root.font.build()
         }
-    }
 
-    Loader {
-        anchors.left: minutes.left
-        anchors.leftMargin: minuteMetrics.tightBoundingRect.x
-        y: hourMetrics.tightBoundingRect.height - implicitHeight
+        StyledText {
+            id: minutes
 
-        active: Units.twelveHourClock
-        asynchronous: true
+            text: Time.minuteStr
+            color: Colours.palette.m3secondary
+            font: root.font.weight(Font.DemiBold).build()
+        }
 
-        sourceComponent: StyledRect {
-            color: Colours.tPalette.m3surfaceContainerHigh
-            radius: Tokens.rounding.large
-
-            implicitWidth: minuteMetrics.tightBoundingRect.width
-            implicitHeight: amPmMetrics.tightBoundingRect.height + Tokens.padding.large * 2
+        Item {
+            // Row positions its children itself, so the badge is bottom-aligned inside a box
+            // as tall as the digits rather than by anchoring to the Row.
+            implicitWidth: amPm.implicitWidth
+            implicitHeight: minutes.implicitHeight
+            visible: Units.twelveHourClock
 
             StyledText {
                 id: amPm
 
-                anchors.centerIn: parent
-                width: amPmMetrics.tightBoundingRect.width
-                height: amPmMetrics.tightBoundingRect.height
-                transform: Translate {
-                    x: -amPmMetrics.tightBoundingRect.x
-                    y: -root.calcTopOff(amPmMetrics)
-                }
-
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: root.size * 0.12
                 text: Time.amPmStr
-                color: Colours.palette.m3onSurface
-                font: AppFonts.pinned(Tokens.font.headline.builders.small, "headline", "small").scale(2 * root.centerScale).width(30).build()
-
-                TextMetrics {
-                    id: amPmMetrics
-
-                    text: amPm.text
-                    font: amPm.font
-                }
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.clock.size(root.size * 0.3).weight(Font.Medium).build()
             }
         }
     }
