@@ -10,11 +10,14 @@ hyprctl is unavailable (tests, scripts outside the session).
 
 The shadow uses Hyprland's own falloff from `src/render/shaders/glsl/shadow.glsl`:
 `alpha = A * (1 - d / range) ** render_power` over the shadow's reach, so it is at full
-colour alpha *at* the window edge and fades to nothing. A Gaussian blur cannot reproduce
-that -- it peaks at half alpha and spreads the same darkness over twice the distance. The
-one deliberate difference is `decoration:shadow:offset`: Hyprland moves the whole shadow box,
-which leaves a band of full alpha under the window, while here the offset stretches the
-reach on that side instead. Both look identical at offset 0.
+colour alpha *at* the window edge and fades to nothing. Hyprland's colour-managed pipeline
+also multiplies the colour in linear light and re-encodes the result to sRGB, which makes a
+16/255 scheme shadow clearly visible on screen; `shadow_cm` reproduces that on the PNG alpha
+and colour so the rendered shadow matches what the compositor shows. A Gaussian blur
+cannot reproduce the falloff -- it peaks at half alpha and spreads the same darkness over
+twice the distance. The one deliberate difference is `decoration:shadow:offset`: Hyprland
+moves the whole shadow box, which leaves a band of full alpha under the window, while here
+the offset stretches the reach on that side instead. Both look identical at offset 0.
 """
 
 import json
@@ -37,6 +40,9 @@ class WindowStyle:
     shadow_scale: float = 1.0
     shadow_offset: tuple[int, int] = (0, 10)
     shadow_color: tuple[int, int, int, int] = (0, 0, 0, 90)
+    # Hyprland premultiplies the shadow colour in linear light and re-encodes it, which
+    # makes the low-alpha shadow much stronger on screen than its raw alpha suggests.
+    shadow_cm: bool = False
 
 
 def _clamp(value: int) -> int:
@@ -211,6 +217,7 @@ def style_from_hyprland() -> WindowStyle:
         shadow_scale=min(1.0, max(0.0, _float("decoration:shadow:scale", 1.0))),
         shadow_offset=_offset("decoration:shadow:offset", (0, 10)),
         shadow_color=_color("decoration:shadow:color", (0, 0, 0, 90)),
+        shadow_cm=True,
     )
 
 
@@ -244,27 +251,11 @@ def style_from_config(config: dict | None = None) -> WindowStyle:
 def _supersample(width: int, height: int) -> int:
     """Enough headroom to antialias edges without exploding memory on 4K/8K surfaces."""
     area = width * height
-    if area <= 1_500_000:
+    if area <= 4_500_000:
         return 4
     if area <= 10_000_000:
         return 2
     return 1
-
-
-def _rounded_mask(size: tuple[int, int], radius: int, scale: int) -> Image.Image:
-    width, height = size
-    if scale <= 1:
-        mask = Image.new("L", (width, height), 0)
-        ImageDraw.Draw(mask).rounded_rectangle(
-            (0, 0, width - 1, height - 1), radius=radius, fill=255
-        )
-        return mask
-
-    big = Image.new("L", (width * scale, height * scale), 0)
-    ImageDraw.Draw(big).rounded_rectangle(
-        (0, 0, width * scale - 1, height * scale - 1), radius=radius * scale, fill=255
-    )
-    return big.resize((width, height), Image.Resampling.LANCZOS)
 
 
 def _rect_mask(
@@ -276,11 +267,23 @@ def _rect_mask(
         ImageDraw.Draw(mask).rounded_rectangle(rect, radius=radius, fill=255)
         return mask
 
+    x0, y0, x1, y1 = rect
     big = Image.new("L", (width * scale, height * scale), 0)
     ImageDraw.Draw(big).rounded_rectangle(
-        tuple(value * scale for value in rect), radius=radius * scale, fill=255
+        (x0 * scale, y0 * scale, (x1 + 1) * scale - 1, (y1 + 1) * scale - 1),
+        radius=radius * scale,
+        fill=255,
     )
-    return big.resize((width, height), Image.Resampling.LANCZOS)
+    # BOX averages the supersamples without the ringing LANCZOS adds around hard edges.
+    return big.resize((width, height), Image.Resampling.BOX)
+
+
+def _to_linear(value: float) -> float:
+    return value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4
+
+
+def _from_linear(value: float) -> float:
+    return 12.92 * value if value <= 0.0031308 else 1.055 * value ** (1 / 2.4) - 0.055
 
 
 def _shadow_mask(
@@ -292,6 +295,7 @@ def _shadow_mask(
     alpha: int,
     sharp: bool,
     scale: int,
+    linear_color: tuple[float, float, float] | None = None,
 ) -> Image.Image:
     """Hyprland's shadow falloff as an L mask, drawn as nested rounded rectangles.
 
@@ -312,6 +316,12 @@ def _shadow_mask(
     mask = Image.new("L", (size[0] * scale, size[1] * scale), 0)
     draw = ImageDraw.Draw(mask)
 
+    def alpha_at(falloff: float) -> int:
+        a = alpha / 255 * falloff
+        if linear_color is not None:
+            a = max(a, max(_from_linear(c * a) for c in linear_color))
+        return round(a * 255)
+
     if sharp:
         left, top, right, bottom = extents
         draw.rounded_rectangle(
@@ -322,13 +332,16 @@ def _shadow_mask(
                 (y1 + bottom + 1) * scale - 1,
             ),
             radius=radius * scale,
-            fill=alpha,
+            fill=alpha_at(1.0),
         )
-        return mask.resize(size, Image.Resampling.LANCZOS) if scale > 1 else mask
+        return mask.resize(size, Image.Resampling.BOX) if scale > 1 else mask
 
     for step in range(spread, -1, -1):
         fraction = step / spread
-        value = round(alpha * (1 - fraction) ** power)
+        # The shader evaluates at pixel centres: the first pixel outside the box is 0.5px
+        # away, not one full pixel.
+        distance = max(0.0, fraction - 0.5 / spread) if spread else 0.0
+        value = alpha_at((1 - distance) ** power)
         if value <= 0:
             continue
         reach = [fraction * extent for extent in extents]
@@ -349,7 +362,7 @@ def _shadow_mask(
             fill=value,
         )
 
-    return mask.resize(size, Image.Resampling.LANCZOS) if scale > 1 else mask
+    return mask.resize(size, Image.Resampling.BOX) if scale > 1 else mask
 
 
 def render(raw: bytes, style: WindowStyle | None = None) -> bytes:
@@ -363,8 +376,14 @@ def render(raw: bytes, style: WindowStyle | None = None) -> bytes:
     border = max(0, style.border_size)
     outer_width = width + border * 2
     outer_height = height + border * 2
-    rounding = min(style.rounding, outer_width // 2, outer_height // 2)
-    inner_rounding = max(0, rounding - border)
+    # Hyprland's `rounding` is the content radius; the border grows the outer radius by its
+    # width so the ring keeps the same thickness around the corners.
+    content_rounding = max(0, min(style.rounding, width // 2, height // 2))
+    outer_rounding = (
+        max(0, min(content_rounding + border, outer_width // 2, outer_height // 2))
+        if content_rounding
+        else 0
+    )
 
     extent = max(0, style.shadow_range)
     if not (style.shadow_enabled and style.shadow_color[3]):
@@ -402,6 +421,18 @@ def render(raw: bytes, style: WindowStyle | None = None) -> bytes:
         (outer_width + padding * 2, outer_height + padding * 2),
         (0, 0, 0, 0),
     )
+    scale = _supersample(*canvas.size)
+    content_mask = _rect_mask(
+        canvas.size,
+        (
+            padding + border,
+            padding + border,
+            padding + border + width - 1,
+            padding + border + height - 1,
+        ),
+        content_rounding,
+        scale,
+    )
 
     if padding:
         box = (
@@ -410,49 +441,57 @@ def render(raw: bytes, style: WindowStyle | None = None) -> bytes:
             padding + outer_width - 1,
             padding + outer_height - 1,
         )
+        shadow_rgb = style.shadow_color[:3]
+        linear_color = None
+        if style.shadow_cm and any(shadow_rgb):
+            linear_color = tuple(_to_linear(c / 255) for c in shadow_rgb)
+            peak = max(
+                alpha / 255, max(_from_linear(c * alpha / 255) for c in linear_color)
+            )
+            if peak:
+                shadow_rgb = tuple(
+                    round(255 * min(1.0, _from_linear(c * alpha / 255) / peak))
+                    for c in linear_color
+                )
         mask = _shadow_mask(
             canvas.size,
             box,
-            rounding,
+            outer_rounding,
             extents,
             style.shadow_power,
             alpha,
             style.shadow_sharp,
-            _supersample(*canvas.size),
+            scale,
+            linear_color,
         )
-        shadow = Image.new("RGBA", canvas.size, (*style.shadow_color[:3], 0))
+        # Hyprland discards the shadow under the content box; without this it shows through
+        # translucent windows (and adds alpha to their captured pixels).
+        mask = ImageChops.multiply(mask, ImageChops.invert(content_mask))
+        shadow = Image.new("RGBA", canvas.size, (*shadow_rgb, 0))
         shadow.putalpha(mask)
         canvas.alpha_composite(shadow)
 
     # The border is painted outside the surface; the content keeps its full size and is
-    # clipped by the inner radius, like a compositor border ring. Both masks are drawn
-    # supersampled and reduced, because Pillow's rounded_rectangle has no antialiasing.
-    content_mask = _rounded_mask(
-        (width, height), inner_rounding, _supersample(width, height)
+    # clipped by the content radius, like a compositor border ring.
+    clipped = content_mask.crop(
+        (
+            padding + border,
+            padding + border,
+            padding + border + width,
+            padding + border + height,
+        )
     )
-    window.putalpha(ImageChops.multiply(window.getchannel("A"), content_mask))
+    window.putalpha(ImageChops.multiply(window.getchannel("A"), clipped))
     canvas.alpha_composite(window, (padding + border, padding + border))
 
     if border and style.border_color[3]:
-        scale = _supersample(*canvas.size)
         outer_mask = _rect_mask(
             canvas.size,
             (padding, padding, padding + outer_width - 1, padding + outer_height - 1),
-            rounding,
+            outer_rounding,
             scale,
         )
-        inner_mask = _rect_mask(
-            canvas.size,
-            (
-                padding + border,
-                padding + border,
-                padding + border + width - 1,
-                padding + border + height - 1,
-            ),
-            inner_rounding,
-            scale,
-        )
-        ring = ImageChops.subtract(outer_mask, inner_mask)
+        ring = ImageChops.subtract(outer_mask, content_mask)
         border_layer = Image.new("RGBA", canvas.size, (*style.border_color[:3], 0))
         border_layer.putalpha(
             ring.point(lambda value: value * style.border_color[3] // 255)

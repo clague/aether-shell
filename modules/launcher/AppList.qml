@@ -17,13 +17,26 @@ StyledListView {
     required property ScreenState screenState
 
     property string displayText
+    property bool _ready: false
 
     readonly property string requestedState: stateForText(search.text)
     readonly property string displayState: stateForText(displayText)
+    readonly property string effectiveText: root._ready ? root.displayText : root.search.text
 
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState)
             displayText = search.text;
+    }
+
+    function ensureStateLoaded(): void {
+        if (state === "scheme" || state === "variant")
+            Schemes.reload();
+        if (state === "emoji")
+            Emojis.reload();
+        if (state === "clipboard")
+            Clipboard.reload();
+        if (state !== "scheme" && state !== "variant")
+            Colours.showPreview = false;
     }
 
     function stateForText(text: string): string {
@@ -80,7 +93,7 @@ StyledListView {
     }
 
     model: ScriptModel {
-        values: root.resultsForText(root.displayText)
+        values: root.resultsForText(root.effectiveText)
         onValuesChanged: root.currentIndex = 0
     }
 
@@ -110,18 +123,7 @@ StyledListView {
 
     state: screenState.launcher ? requestedState : displayState
 
-    onStateChanged: {
-        if (state === "scheme" || state === "variant")
-            Schemes.reload();
-        if (state === "emoji")
-            Emojis.reload();
-        if (state === "clipboard")
-            Clipboard.reload();
-
-        if (state !== "scheme" && state !== "variant") {
-            Colours.showPreview = false;
-        }
-    }
+    onStateChanged: root.ensureStateLoaded()
 
     onCurrentItemChanged: {
         if (state === "scheme" || state === "variant") {
@@ -134,7 +136,11 @@ StyledListView {
         Colours.showPreview = false;
     }
 
-    Component.onCompleted: displayText = search.text
+    Component.onCompleted: {
+        displayText = search.text;
+        root._ready = true;
+        root.ensureStateLoaded();
+    }
 
     states: [
         State {

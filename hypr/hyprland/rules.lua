@@ -223,5 +223,6 @@ hl.layer_rule({ match = { namespace = "launcher" }, animation = "popin 80%", blu
 -- Shell
 hl.layer_rule({ match = { namespace = "aether-(border-exclusion|area-picker)" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "aether-(drawers|background)" }, animation = "fade" })
+hl.layer_rule({ match = { namespace = "aether-screenshot-editor" }, animation = "popin 90%" })
 -- Overview blur (toggled from Settings)
 hl.layer_rule({ match = { namespace = "aether-overview" }, blur = vars.overviewBlur, ignore_alpha = 0.2 })

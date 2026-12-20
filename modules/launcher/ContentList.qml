@@ -20,13 +20,17 @@ Item {
     required property int padding
     required property int rounding
 
-    readonly property bool showWallpapers: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `) || search.text === `${GlobalConfig.launcher.actionPrefix}wallpaper`
+    // Before the search field has finished its initial bind the pending search still decides
+    // which panel this is; otherwise the first frame builds the default app list.
+    readonly property string query: search.text || Visibilities.launcherInitialSearch
 
-    readonly property bool showWindowSwitcher: (search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `) || search.text === `${GlobalConfig.launcher.actionPrefix}windows`)
+    readonly property bool showWallpapers: query.startsWith(`${GlobalConfig.launcher.actionPrefix}wallpaper `) || query === `${GlobalConfig.launcher.actionPrefix}wallpaper`
 
-    readonly property bool showKeybinds: (search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `) || search.text === `${GlobalConfig.launcher.actionPrefix}keybinds`)
+    readonly property bool showWindowSwitcher: (query.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `) || query === `${GlobalConfig.launcher.actionPrefix}windows`)
 
-    readonly property bool showAnimations: search.text.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `) || search.text === `${GlobalConfig.launcher.actionPrefix}animations`
+    readonly property bool showKeybinds: (query.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `) || query === `${GlobalConfig.launcher.actionPrefix}keybinds`)
+
+    readonly property bool showAnimations: query.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `) || query === `${GlobalConfig.launcher.actionPrefix}animations`
 
     readonly property var currentList: showWallpapers ? wallpaperList.item : (showWindowSwitcher ? windowSwitcherList.item : (showAnimations ? animationsList.item : (showKeybinds ? keybindsList.item : appList.item)))
 
@@ -45,17 +49,21 @@ Item {
 
     property string animState: showAnimations ? "animations" : (showWindowSwitcher ? "windowSwitcher" : (showKeybinds ? "keybinds" : (showWallpapers ? "wallpapers" : "apps")))
 
-    onShowWallpapersChanged: {
-        if (showWallpapers) {
-            for (let category of Wallpapers.categories) {
-                let walls = Wallpapers.grouped[category] || [];
-                if (walls.some(w => w.path === Wallpapers.actualCurrent)) {
-                    currentWallpaperTab = category;
-                    break;
-                }
+    function syncWallpaperTab(): void {
+        if (!showWallpapers)
+            return;
+        for (let category of Wallpapers.categories) {
+            let walls = Wallpapers.grouped[category] || [];
+            if (walls.some(w => w.path === Wallpapers.actualCurrent)) {
+                currentWallpaperTab = category;
+                break;
             }
         }
     }
+
+    onShowWallpapersChanged: root.syncWallpaperTab()
+
+    Component.onCompleted: root.syncWallpaperTab()
 
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -123,6 +131,9 @@ Item {
             PropertyChanges {
                 keybindsList.active: true
             }
+            PropertyChanges {
+                animationsList.active: false
+            }
         },
         State {
             name: "animations"
@@ -133,6 +144,9 @@ Item {
             }
             PropertyChanges {
                 animationsList.active: true
+            }
+            PropertyChanges {
+                keybindsList.active: false
             }
         }
     ]

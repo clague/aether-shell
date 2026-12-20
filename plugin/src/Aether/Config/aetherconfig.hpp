@@ -67,12 +67,33 @@ class AetherWindowFrame : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(QString, shadowColor, u"rgba(0, 0, 0, 0.35)"_s)
 };
 
+// Text recognition in the screenshot editor runs locally with tesseract (optional). The
+// translation step is an online API; google needs no key, deepl and libretranslate do.
+class AetherScreenshotEditor : public settings::ObjectNode {
+    CONFIG_NODE(AetherScreenshotEditor, settings::ObjectNode)
+
+    // Text recognition: local (tesseract), a vision model through the AI assistant's active
+    // provider, or OCR.space. The online services are opt-in because they see the capture.
+    CONFIG_GLOBAL_PROPERTY(QString, ocrProvider, u"local"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, ocrApiKey, u""_s)
+    CONFIG_GLOBAL_PROPERTY(QString, ocrUrl, u""_s)
+    CONFIG_GLOBAL_PROPERTY(QString, ocrLanguage, u""_s)
+    CONFIG_GLOBAL_PROPERTY(QString, ocrModel, u""_s)
+
+    CONFIG_GLOBAL_PROPERTY(QString, translateProvider, u"google"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, translateTarget, u"zh-CN"_s)
+    CONFIG_GLOBAL_PROPERTY(QString, translateApiKey, u""_s)
+    // Empty means the provider's own endpoint.
+    CONFIG_GLOBAL_PROPERTY(QString, translateUrl, u""_s)
+};
+
 class AetherConfig : public settings::ObjectNode {
     CONFIG_NODE(AetherConfig, settings::ObjectNode)
 
     CONFIG_GLOBAL_SUBOBJECT(AetherFeatures, features)
     CONFIG_GLOBAL_SUBOBJECT(AetherVariants, variants)
     CONFIG_GLOBAL_SUBOBJECT(AetherWindowFrame, windowFrame)
+    CONFIG_GLOBAL_SUBOBJECT(AetherScreenshotEditor, screenshotEditor)
 };
 
 } // namespace aether::shell::config

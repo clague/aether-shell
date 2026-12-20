@@ -435,7 +435,10 @@ drive_shell() {
     check_ipc idleInhibitor toggle
     sleep 0.4
     check_ipc idleInhibitor toggle
-    check_ipc audio cycleOutput
+    # Read-only on purpose: the gate shares PipeWire and the session bus with the desktop,
+    # so `audio cycleOutput` would switch the user's output mid-task. status exercises the
+    # same IPC target without touching the default sink.
+    check_ipc audio status
     check_ipc brightness get
 
     # Six IPC targets used to boot and then never run: mpris, notifs, gameMode, hypr,
@@ -446,13 +449,13 @@ drive_shell() {
     #                                someone else's uptime -- see the ignore list.
     #   wallpaper set                takes a path and writes state. get/list cover the
     #                                service without it.
-    # getActive takes a property name; the rest take nothing. Calling one with the wrong
-    # arity fails silently under the redirects below, which is why check_ipc exists.
+    #   mpris play/pause/next/stop   the shell talks to the real session bus, so these pause
+    #                                or skip whatever the user is listening to. Reads only:
+    #                                getActive shows the code path and list walks the roster.
+    # getActive takes a property name. Calling one with the wrong arity fails silently under
+    # the redirects below, which is why check_ipc exists.
     check_ipc mpris getActive trackTitle
-    for fn in list playPause playPause next previous stop; do
-        check_ipc mpris "$fn"
-        sleep 0.3
-    done
+    check_ipc mpris list
 
     check_ipc notifs isDndEnabled
     check_ipc notifs toggleDnd

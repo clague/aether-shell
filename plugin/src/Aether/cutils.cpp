@@ -5,6 +5,7 @@
 #include <qfile.h>
 #include <qfileinfo.h>
 #include <qfontinfo.h>
+#include <qimagereader.h>
 #include <qjsonarray.h>
 #include <qjsondocument.h>
 #include <qjsonobject.h>
@@ -43,11 +44,21 @@ void CUtils::dependency(const QVariant& value) {
 }
 
 void CUtils::saveItem(QQuickItem* target, const QUrl& path, const QJSValue& onSaved, const QJSValue& onFailed) {
-    this->saveItem(target, path, QRect(), onSaved, onFailed);
+    saveItemImpl(target, path, QRect(), onSaved, onFailed, false);
 }
 
 void CUtils::saveItem(
     QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved, const QJSValue& onFailed) {
+    saveItemImpl(target, path, rect, onSaved, onFailed, false);
+}
+
+void CUtils::saveItemPixels(
+    QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved, const QJSValue& onFailed) {
+    saveItemImpl(target, path, rect, onSaved, onFailed, true);
+}
+
+void CUtils::saveItemImpl(QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved,
+    const QJSValue& onFailed, bool exact) {
     if (!target) {
         qCWarning(lcCUtils) << "saveItem: a target is required";
         return;
@@ -63,14 +74,20 @@ void CUtils::saveItem(
         return;
     }
 
-    auto scaledRect = rect;
     const auto scale = target->window()->devicePixelRatio();
-    if (rect.isValid() && !qFuzzyCompare(scale + 1.0, 2.0)) {
+    auto scaledRect = rect;
+    QSize targetSize;
+    if (exact) {
+        // grabToImage's target size is in logical pixels and the result is multiplied by the
+        // window scale, so ask for the item's size divided by that scale to get one pixel per
+        // item pixel. The crop rect is then already in the result's coordinate space.
+        targetSize = QSize(qRound(target->width() / scale), qRound(target->height() / scale));
+    } else if (rect.isValid() && !qFuzzyCompare(scale + 1.0, 2.0)) {
         scaledRect =
             QRectF(rect.left() * scale, rect.top() * scale, rect.width() * scale, rect.height() * scale).toRect();
     }
 
-    const auto grabResult = target->grabToImage();
+    const auto grabResult = exact ? target->grabToImage(targetSize) : target->grabToImage();
     if (!grabResult) {
         qCWarning(lcCUtils) << "saveItem: failed to grab" << target;
         return;
@@ -161,6 +178,12 @@ QString CUtils::sha256(const QString& path) {
     file.close();
 
     return QString::fromLatin1(hash.result().toHex());
+}
+
+QSize CUtils::imageSize(const QString& path) {
+    QImageReader reader(path.startsWith(u"file://"_s) ? QUrl(path).toLocalFile() : path);
+    reader.setDecideFormatFromContent(true);
+    return reader.size();
 }
 
 bool CUtils::fileExists(const QString& path) {

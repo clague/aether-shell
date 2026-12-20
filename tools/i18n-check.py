@@ -113,6 +113,8 @@ KEPT_IN_ENGLISH = {
     "OpenClaw", "OpenRouter", "PIN", "REC", "Scrolling", "Shell", "Spotify", "VPN", "WS",
     "Wallhaven", "Wallpaper Engine", "Wi-Fi", "%1 Hz", "%1 MHz", "%1 Gbps", "%1 Mbps",
     "%1 km/h", "2.4 GHz", "5 GHz", "null",
+    # Screenshot editor: API providers are proper nouns and the key field is a protocol term.
+    "API key", "DeepL", "Google", "LibreTranslate", "OCR API key", "OCR.space",
 }
 
 

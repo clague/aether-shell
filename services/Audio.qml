@@ -458,6 +458,13 @@ Singleton {
     }
 
     IpcHandler {
+        // Read-only, so the smoke gate can exercise this target without changing the
+        // session's default output. cycleOutput is for keybinds, not verification.
+        function status(): string {
+            const sink = root.sink;
+            return sink ? sink.description || sink.name || "" : "";
+        }
+
         function cycleOutput(): void {
             root.cycleNextAudioOutput();
         }

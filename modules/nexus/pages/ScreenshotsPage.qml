@@ -4,12 +4,43 @@ import QtQuick
 import QtQuick.Layouts
 import Aether.Config
 import Aether.I18n
+import qs.components
+import qs.components.controls
+import qs.services
 import qs.modules.nexus.common
 
 PageBase {
     id: root
 
     readonly property bool custom: !GlobalConfig.aether.windowFrame.followWm
+    readonly property list<string> ocrValues: ["local", "vision", "ocrspace"]
+    readonly property list<MenuItem> ocrItems: [
+        MenuItem {
+            text: Tr.tr("Local (tesseract)")
+        },
+        MenuItem {
+            text: Tr.tr("Vision model")
+        },
+        MenuItem {
+            text: Tr.tr("OCR.space")
+        }
+    ]
+    readonly property string ocrService: GlobalConfig.aether.screenshotEditor.ocrProvider
+    readonly property string ocrEndpointHint: root.ocrService === "ocrspace" ? "https://api.ocr.space/parse/image" : root.ocrService === "vision" ? Tr.tr("active AI provider") : ""
+    readonly property list<string> providerValues: ["google", "deepl", "libretranslate"]
+    readonly property list<MenuItem> providerItems: [
+        MenuItem {
+            text: Tr.tr("Google")
+        },
+        MenuItem {
+            text: Tr.tr("DeepL")
+        },
+        MenuItem {
+            text: Tr.tr("LibreTranslate")
+        }
+    ]
+    readonly property string provider: GlobalConfig.aether.screenshotEditor.translateProvider
+    readonly property string endpointHint: root.provider === "deepl" ? "https://api-free.deepl.com/v2/translate" : root.provider === "libretranslate" ? "https://libretranslate.com/translate" : "https://translate.googleapis.com/translate_a/single"
 
     title: Tr.tr("Screenshots")
 
@@ -150,6 +181,147 @@ PageBase {
             placeholderText: "rgba(0, 0, 0, 0.35)"
             onEditingFinished: value => {
                 GlobalConfig.aether.windowFrame.shadowColor = value;
+            }
+        }
+
+        SectionHeader {
+            text: Tr.tr("Text recognition and translation")
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            Layout.leftMargin: Tokens.padding.largeIncreased
+            Layout.rightMargin: Tokens.padding.largeIncreased
+            Layout.bottomMargin: Tokens.spacing.extraSmall
+            text: Tr.tr("Text recognition runs locally with tesseract, through the assistant's active vision model, or with OCR.space. Translation sends the recognised text to the service below.")
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.label.small
+            wrapMode: Text.Wrap
+        }
+
+        SelectRow {
+            first: true
+            Layout.fillWidth: true
+            label: Tr.tr("OCR service")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "ocrProvider"
+            menuItems: root.ocrItems
+            active: root.ocrItems[root.ocrValues.indexOf(root.ocrService)] ?? root.ocrItems[0]
+            onSelected: item => {
+                const index = root.ocrItems.indexOf(item);
+                if (index !== -1)
+                    GlobalConfig.aether.screenshotEditor.ocrProvider = root.ocrValues[index];
+            }
+        }
+
+        TextFieldRow {
+            visible: root.ocrService === "vision"
+            Layout.fillWidth: true
+            label: Tr.tr("OCR model")
+            subtext: Tr.tr("Leave empty to use the assistant's current model. It must accept images.")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "ocrModel"
+            value: GlobalConfig.aether.screenshotEditor.ocrModel
+            placeholderText: Tr.tr("active model")
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.ocrModel = value;
+            }
+        }
+
+        TextFieldRow {
+            visible: root.ocrService === "ocrspace"
+            Layout.fillWidth: true
+            label: Tr.tr("OCR API key")
+            subtext: Tr.tr("OCR.space key; the free tier accepts images up to 1 MB.")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "ocrApiKey"
+            value: GlobalConfig.aether.screenshotEditor.ocrApiKey
+            secret: true
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.ocrApiKey = value;
+            }
+        }
+
+        TextFieldRow {
+            visible: root.ocrService === "ocrspace"
+            Layout.fillWidth: true
+            label: Tr.tr("OCR language")
+            subtext: Tr.tr("OCR.space code such as eng or chs; empty follows the system locale.")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "ocrLanguage"
+            value: GlobalConfig.aether.screenshotEditor.ocrLanguage
+            placeholderText: Tr.tr("auto")
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.ocrLanguage = value;
+            }
+        }
+
+        TextFieldRow {
+            visible: root.ocrService !== "local"
+            Layout.fillWidth: true
+            label: Tr.tr("OCR endpoint")
+            subtext: Tr.tr("Leave empty for the service's default endpoint")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "ocrUrl"
+            value: GlobalConfig.aether.screenshotEditor.ocrUrl
+            placeholderText: root.ocrEndpointHint
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.ocrUrl = value;
+            }
+        }
+
+        SelectRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Translation service")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "translateProvider"
+            menuItems: root.providerItems
+            active: root.providerItems[root.providerValues.indexOf(root.provider)] ?? root.providerItems[0]
+            onSelected: item => {
+                const index = root.providerItems.indexOf(item);
+                if (index !== -1)
+                    GlobalConfig.aether.screenshotEditor.translateProvider = root.providerValues[index];
+            }
+        }
+
+        TextFieldRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Target language")
+            subtext: Tr.tr("Language code passed to the service, for example zh-CN or en")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "translateTarget"
+            value: GlobalConfig.aether.screenshotEditor.translateTarget
+            placeholderText: "zh-CN"
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.translateTarget = value;
+            }
+        }
+
+        TextFieldRow {
+            visible: root.provider !== "google"
+            Layout.fillWidth: true
+            label: Tr.tr("API key")
+            subtext: Tr.tr("Required by DeepL. Stored in shell.json; Google needs none.")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "translateApiKey"
+            value: GlobalConfig.aether.screenshotEditor.translateApiKey
+            secret: true
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.translateApiKey = value;
+            }
+        }
+
+        TextFieldRow {
+            last: true
+            Layout.fillWidth: true
+            label: Tr.tr("Endpoint")
+            subtext: Tr.tr("Leave empty for the service's default endpoint")
+            configNode: GlobalConfig.aether.screenshotEditor
+            propertyName: "translateUrl"
+            value: GlobalConfig.aether.screenshotEditor.translateUrl
+            placeholderText: root.endpointHint
+            onEditingFinished: value => {
+                GlobalConfig.aether.screenshotEditor.translateUrl = value;
             }
         }
     }

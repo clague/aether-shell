@@ -13,6 +13,23 @@ Scope {
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.focusedWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1) ?? false
 
+    function toggleLauncher(mode: string): void {
+        if (mode === "")
+            return;
+        const visibilities = Visibilities.getForActive();
+        if (!visibilities)
+            return;
+        if (visibilities.launcher) {
+            visibilities.launcher = false;
+            Visibilities.launcherInitialSearch = "";
+            return;
+        }
+        if (root.hasFullscreen)
+            return;
+        Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}${mode} `;
+        visibilities.launcher = true;
+    }
+
     // qmllint disable unresolved-type
     CustomShortcut {
         // qmllint enable unresolved-type
@@ -181,15 +198,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "emoji"
         description: "Open emoji picker"
-        onPressed: {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}emoji `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
-        }
+        onPressed: root.toggleLauncher("emoji")
     }
 
     // qmllint disable unresolved-type
@@ -197,15 +206,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "clipboard"
         description: "Open clipboard history"
-        onPressed: {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}clipboard `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
-        }
+        onPressed: root.toggleLauncher("clipboard")
     }
 
     // qmllint disable unresolved-type
@@ -213,15 +214,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "windowSwitcher"
         description: "Open window switcher"
-        onPressed: {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}windows `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
-        }
+        onPressed: root.toggleLauncher("windows")
     }
 
     // qmllint disable unresolved-type
@@ -229,15 +222,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "wallpaper"
         description: "Open wallpaper picker"
-        onPressed: {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}wallpaper `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
-        }
+        onPressed: root.toggleLauncher("wallpaper")
     }
 
     // qmllint disable unresolved-type
@@ -245,15 +230,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "keybinds"
         description: "Open keybinds list"
-        onPressed: {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}keybinds `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
-        }
+        onPressed: root.toggleLauncher("keybinds")
     }
 
     // qmllint disable unresolved-type
@@ -354,23 +331,11 @@ Scope {
 
     IpcHandler {
         function openEmoji(): void {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}emoji `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
+            root.toggleLauncher("emoji");
         }
 
         function openClipboard(): void {
-            if (root.hasFullscreen)
-                return;
-            Visibilities.launcherInitialSearch = `${GlobalConfig.launcher.actionPrefix}clipboard `;
-            const visibilities = Visibilities.getForActive();
-            if (!visibilities)
-                return;
-            visibilities.launcher = true;
+            root.toggleLauncher("clipboard");
         }
 
         target: "launcher"

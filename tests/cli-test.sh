@@ -128,9 +128,10 @@ check "scheme list reports the modes per flavour" '[["light"], ["dark"]]' "$mode
 [ -n "$("$AETHER" --version)" ]
 checks=$((checks + 1))
 
-# Window capture: explicit stableId skips the Hyprland socket, and the fakes keep grim,
+# Window capture: explicit stableId skips the Hyprland socket, and the fakes keep the shell,
 # swappy and wl-copy from touching the real desktop. The fake grim returns a tiny real PNG so
 # the window renderer (padding, border, shadow) can be checked as an image, not a byte string.
+# The fake `qs` records the IPC call; QS_RC=1 exercises the swappy fallback.
 mkdir -p "$work/bin"
 python3 -c 'import sys; from PIL import Image; Image.new("RGBA", (20, 10), (180, 40, 40, 255)).save(sys.argv[1])' "$work/window.png"
 cat >"$work/bin/grim" <<'EOF'
@@ -141,13 +142,22 @@ EOF
 cat >"$work/bin/swappy" <<'EOF'
 #!/bin/sh
 printf '%s' "$*" >"$SWAPPY_ARGS"
-cat >"$SWAPPY_STDIN"
+if [ "$2" = "-" ]; then
+    cat >"$SWAPPY_STDIN"
+else
+    cp "$2" "$SWAPPY_STDIN"
+fi
+EOF
+cat >"$work/bin/qs" <<'EOF'
+#!/bin/sh
+printf '%s' "$*" >"$QS_ARGS"
+exit "${QS_RC:-0}"
 EOF
 cat >"$work/bin/wl-copy" <<'EOF'
 #!/bin/sh
 cat >"$WL_COPY_OUT"
 EOF
-chmod +x "$work/bin/grim" "$work/bin/swappy" "$work/bin/wl-copy"
+chmod +x "$work/bin/grim" "$work/bin/swappy" "$work/bin/qs" "$work/bin/wl-copy"
 
 framed() {
     python3 -c 'import sys
@@ -159,12 +169,24 @@ assert im.getpixel((0, 0))[3] == 0, im.getpixel((0, 0))
 print("framed")' "$1"
 }
 
-GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png SWAPPY_ARGS=$work/swappy.args \
-    SWAPPY_STDIN=$work/swappy.stdin PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
+QS_ARGS=$work/qs.args QS_RC=0 GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png \
+    SWAPPY_ARGS=$work/swappy.args SWAPPY_STDIN=$work/swappy.stdin \
+    PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
 check "window capture uses grim -T" "-T 180001e3 -" "$(cat "$work/grim.args")"
-check "window capture opens swappy on stdin" "-f -" "$(cat "$work/swappy.args")"
-for _ in $(seq 1 20); do [ -s "$work/swappy.stdin" ] && break; sleep 0.05; done
-check "window capture is rendered with padding" "framed" "$(framed "$work/swappy.stdin")"
+editor_args=$(cat "$work/qs.args")
+editor_path=${editor_args##* }
+case "$editor_args" in
+    *"ipc call screenshoteditor open "*.png) checks=$((checks + 1)) ;;
+    *) echo "FAIL: window capture did not open the editor: $editor_args" >&2; exit 1 ;;
+esac
+check "window capture is rendered with padding" "framed" "$(framed "$editor_path")"
+
+QS_ARGS=$work/qs.args QS_RC=1 GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png \
+    SWAPPY_ARGS=$work/swappy.args SWAPPY_STDIN=$work/swappy-fallback.png \
+    PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
+for _ in $(seq 1 20); do [ -s "$work/swappy-fallback.png" ] && break; sleep 0.05; done
+check "editor failure falls back to swappy" "-f" "$(cut -d' ' -f1 "$work/swappy.args")"
+check "swappy receives the rendered capture" "framed" "$(framed "$work/swappy-fallback.png")"
 
 GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png WL_COPY_OUT=$work/wl-copy.out \
     PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3 --clipboard
@@ -173,8 +195,9 @@ check "window clipboard is rendered too" "framed" "$(framed "$work/wl-copy.out")
 cat >"$XDG_CONFIG_HOME/aether/shell.json" <<'JSON'
 {"aether":{"windowFrame":{"followWm":false,"rounding":0,"borderSize":0,"shadowEnabled":false,"borderColor":"rgba(0, 0, 0, 0)","shadowColor":"rgba(0, 0, 0, 0)"}}}
 JSON
-GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png SWAPPY_ARGS=$work/swappy.args \
-    SWAPPY_STDIN=$work/swappy-custom.png PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
+QS_ARGS=$work/qs.args QS_RC=1 GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png \
+    SWAPPY_ARGS=$work/swappy.args SWAPPY_STDIN=$work/swappy-custom.png \
+    PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
 for _ in $(seq 1 20); do [ -s "$work/swappy-custom.png" ] && break; sleep 0.05; done
 custom_size=$(python3 -c 'import sys; from PIL import Image; im = Image.open(sys.argv[1]); print(f"{im.size[0]}x{im.size[1]}")' "$work/swappy-custom.png")
 check "custom frame can disable the frame" "20x10" "$custom_size"
@@ -182,8 +205,9 @@ check "custom frame can disable the frame" "20x10" "$custom_size"
 cat >"$XDG_CONFIG_HOME/aether/shell.json" <<'JSON'
 {"aether":{"windowFrame":{"followWm":false,"rounding":0,"borderSize":0,"shadowEnabled":true,"shadowRange":8,"shadowPower":2,"shadowOffsetX":0,"shadowOffsetY":4,"borderColor":"rgba(0, 0, 0, 0)","shadowColor":"rgba(0, 0, 0, 0.5)"}}}
 JSON
-GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png SWAPPY_ARGS=$work/swappy.args \
-    SWAPPY_STDIN=$work/swappy-shadow.png PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
+QS_ARGS=$work/qs.args QS_RC=1 GRIM_ARGS=$work/grim.args FAKE_WINDOW=$work/window.png \
+    SWAPPY_ARGS=$work/swappy.args SWAPPY_STDIN=$work/swappy-shadow.png \
+    PATH="$work/bin:$PATH" "$AETHER" screenshot -w 180001e3
 for _ in $(seq 1 20); do [ -s "$work/swappy-shadow.png" ] && break; sleep 0.05; done
 shadow=$(python3 -c 'import sys
 from PIL import Image
@@ -192,7 +216,7 @@ x = im.size[0] // 2
 row = 12 + 10  # padding is the 12px shadow reach below; the window is 20x10 above this row
 reach = 8 + 4  # range, stretched by the vertical offset
 got = [im.getpixel((x, row + d))[3] for d in range(0, 8)]
-want = [round(128 * (1 - (d + 1) / reach) ** 2) for d in range(0, 8)]
+want = [round(128 * (1 - (d + 0.5) / reach) ** 2) for d in range(0, 8)]
 assert all(abs(a - b) <= 6 for a, b in zip(got, want)), (got, want)
 assert all(b < a for a, b in zip(got, got[1:])), got  # no full-alpha plateau under the window
 print("profile-ok")' "$work/swappy-shadow.png")
@@ -213,6 +237,130 @@ def canvas(scale):
 # Hyprland scales the window box grown by range, so the reach is 15, 13 and 0 pixels.
 print(canvas(1.0) == (430, 330) and canvas(0.99) == (426, 326) and canvas(0.5) == (400, 300))' "$ROOT")
 check "shadow scale shrinks the reach like Hyprland" "True" "$scale"
+
+frame_masks=$(python3 - "$ROOT" <<'PY'
+import sys
+from io import BytesIO
+from PIL import Image
+sys.path.insert(0, sys.argv[1] + "/cli")
+from aether_cli.utils.windowshot import WindowStyle, render
+
+def png(color, size):
+    buf = BytesIO()
+    Image.new("RGBA", size, color).save(buf, "PNG")
+    return buf.getvalue()
+
+body = Image.open(BytesIO(render(
+    png((0, 200, 0, 128), (40, 40)),
+    WindowStyle(rounding=10, border_size=2, border_color=(0, 0, 0, 0),
+                shadow_enabled=True, shadow_range=8, shadow_power=2,
+                shadow_color=(0, 0, 0, 255), shadow_offset=(0, 0)),
+))).convert("RGBA")
+center = body.size[0] // 2, body.size[1] // 2
+# Shadow is cut out under translucent content; border=2 puts content at (22,22).
+assert body.getpixel(center)[3] == 128, body.getpixel(center)
+# The content keeps the full 10px rounding the compositor uses (not rounding - border).
+assert Image.open(BytesIO(render(
+    png((255, 255, 255, 255), (40, 40)),
+    WindowStyle(rounding=10, border_size=2, border_color=(0, 0, 0, 0),
+                shadow_enabled=False),
+))).convert("RGBA").getpixel((5, 5))[3] > 0
+# Hyprland's linear-light premultiplication keeps the 16/255 scheme shadow visible.
+lit = Image.open(BytesIO(render(
+    png((0, 0, 0, 255), (20, 10)),
+    WindowStyle(rounding=10, border_size=0, border_color=(0, 0, 0, 0),
+                shadow_enabled=True, shadow_range=8, shadow_power=3,
+                shadow_color=(81, 94, 129, 16), shadow_offset=(0, 0), shadow_cm=True),
+))).convert("RGBA")
+assert lit.getpixel((18, 7))[3] > 20, lit.getpixel((18, 7))
+assert max(lit.getpixel((18, 7))[:3]) > 200, lit.getpixel((18, 7))
+print("frame-ok")
+PY
+)
+check "shadow cuts out under content and border keeps content rounding" "frame-ok" "$frame_masks"
+
+# The Firefox extensions (CaelestiaFox, Caelestia Startpage, caelestia-tab) connect to native
+# messaging hosts named caelestiafox and caelestia_tab. Aether ships its own hosts reading
+# Aether's state instead of ~/.local/state/caelestia.
+HOME=$work/home XDG_CONFIG_HOME=$work/config XDG_DATA_HOME=$work/share \
+    "$AETHER" browser install >/dev/null
+check "browser install writes the caelestiafox manifest" "yes" \
+    "$([ -f "$work/home/.mozilla/native-messaging-hosts/caelestiafox.json" ] && echo yes)"
+check "browser install writes the caelestia_tab manifest" "yes" \
+    "$([ -f "$work/config/mozilla/native-messaging-hosts/caelestia_tab.json" ] && echo yes)"
+check "browser install allows the startpage extension" "yes" \
+    "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("yes" if "start-page@caelestia.org" in d["allowed_extensions"] else "no")' "$work/home/.mozilla/native-messaging-hosts/caelestiafox.json")"
+check "browser manifest points at an executable wrapper" "yes" \
+    "$(python3 -c 'import json,os,sys; d=json.load(open(sys.argv[1])); print("yes" if os.access(d["path"], os.X_OK) else "no")' "$work/home/.mozilla/native-messaging-hosts/caelestiafox.json")"
+
+mkdir -p "$XDG_STATE_HOME/aether/wallpaper"
+printf '%s' "$work/window.png" >"$XDG_STATE_HOME/aether/wallpaper/path.txt"
+ln -sfn "$work/window.png" "$XDG_STATE_HOME/aether/wallpaper/current"
+cat >"$XDG_STATE_HOME/aether/scheme.json" <<'JSON'
+{"name":"dynamic","flavour":"default","mode":"dark","variant":"tonalspot","colours":{"primary":"ff0000","surface":"000000","onSurface":"ffffff"}}
+JSON
+host_result=$(python3 - "$ROOT/cli/aether_cli/native_host.py" "$XDG_STATE_HOME" <<'PY'
+import json, os, struct, subprocess, sys, time
+
+host, state = sys.argv[1], sys.argv[2]
+env = dict(os.environ)
+
+def start(protocol):
+    return subprocess.Popen(
+        [sys.executable, host, protocol],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        env=env,
+    )
+
+def read_message(proc):
+    header = proc.stdout.read(4)
+    assert len(header) == 4, header
+    (size,) = struct.unpack("<I", header)
+    body = proc.stdout.read(size)
+    return json.loads(body)
+
+def frame(message):
+    data = json.dumps(message).encode()
+    return struct.pack("<I", len(data)) + data
+
+fox = start("caelestiafox")
+message = read_message(fox)
+assert message["name"] == "dynamic" and message["colours"]["primary"] == "ff0000", message
+fox.stdin.close()
+fox.wait(timeout=5)
+
+tab = start("caelestia_tab")
+topics = {}
+chunks = []
+while "wallpaper" not in topics:
+    message = read_message(tab)
+    if "part" in message:
+        chunks.append(message["data"])
+        if len(chunks) < message["parts"]:
+            continue
+        message = json.loads("".join(chunks))
+        chunks = []
+    if "topic" in message:
+        topics[message["topic"]] = message["value"]
+assert topics["scheme"]["mode"] == "dark", topics
+assert topics["wallpaper"]["url"].startswith("data:image/jpeg;base64,"), topics["wallpaper"]
+
+tab.stdin.write(frame({"topic": "savedSettings", "command": "save", "settings": {"theme": "x"}}))
+tab.stdin.flush()
+deadline = time.time() + 3
+while time.time() < deadline:
+    if os.path.exists(os.path.join(state, "aether", "caelestia-tab.json")):
+        break
+    time.sleep(0.05)
+saved = json.load(open(os.path.join(state, "aether", "caelestia-tab.json")))
+assert saved["settings"]["theme"] == "x", saved
+tab.stdin.close()
+tab.wait(timeout=5)
+print("host-ok")
+PY
+)
+check "native hosts read Aether state and push scheme plus wallpaper" "host-ok" "$host_result"
 
 # `aether hypr install` owns a destructive step (moving ~/.config/hypr), so the layout it
 # produces and the backup it promises are checked here.

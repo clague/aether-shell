@@ -119,7 +119,7 @@ MouseArea {
                 Quickshell.execDetached(["sh", "-c", 'wl-copy --type image/png < "$1"', "sh", path]);
                 Toaster.toast(Tr.tr("Screenshot taken"), Tr.tr("Screenshot copied to clipboard"), "screenshot_monitor");
             } else {
-                Quickshell.execDetached(["swappy", "-f", path]);
+                Quickshell.execDetached([Quickshell.shellPath("bin/aether"), "ipc", "screenshoteditor", "openOn", path, root.screen.name]);
             }
             Audio.playCameraClick();
             closeAnim.start();
@@ -131,6 +131,7 @@ MouseArea {
     anchors.fill: parent
     opacity: 0
     hoverEnabled: true
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
     cursorShape: Qt.CrossCursor
 
     Component.onCompleted: {
@@ -153,14 +154,18 @@ MouseArea {
             ex = cx + ipc.size[0];
             ey = cy + ipc.size[1];
         } else {
-            sx = screen.width / 2 - 100;
-            sy = screen.height / 2 - 100;
-            ex = screen.width / 2 + 100;
-            ey = screen.height / 2 + 100;
+            sx = 0;
+            sy = 0;
+            ex = screen.width;
+            ey = screen.height;
         }
     }
 
     onPressed: event => {
+        if (event.button === Qt.RightButton) {
+            closeAnim.start();
+            return;
+        }
         root.dragging = false;
         ssx = event.x;
         ssy = event.y;
@@ -192,6 +197,8 @@ MouseArea {
     }
 
     onPositionChanged: event => {
+        if (closeAnim.running)
+            return;
         const x = event.x;
         const y = event.y;
 

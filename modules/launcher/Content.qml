@@ -22,33 +22,14 @@ Item {
     implicitWidth: listWrapper.width + padding * 2
     implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
 
-    Item {
-        id: listWrapper
-
-        implicitWidth: list.implicitWidth
-        implicitHeight: list.implicitHeight + root.padding
-
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: search.top
-        anchors.bottomMargin: root.padding
-
-        ContentList {
-            id: list
-
-            content: root
-            screenState: root.screenState
-            panels: root.panels
-            maxHeight: root.maxHeight - search.implicitHeight - root.padding * 3
-            search: search
-            padding: root.padding
-            rounding: root.rounding
-        }
-    }
-
     SearchBar {
         id: search
 
         objectName: "launcherSearch"
+
+        // Set before the list is built so the first frame is already the requested mode
+        // instead of the default app list. Component.onCompleted below takes over the text.
+        text: Visibilities.launcherInitialSearch
 
         anchors.left: parent.left
         anchors.right: parent.right
@@ -135,6 +116,29 @@ Item {
             }
 
             target: root.screenState
+        }
+    }
+
+    Item {
+        id: listWrapper
+
+        implicitWidth: list.implicitWidth
+        implicitHeight: list.implicitHeight + root.padding
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: search.top
+        anchors.bottomMargin: root.padding
+
+        ContentList {
+            id: list
+
+            content: root
+            screenState: root.screenState
+            panels: root.panels
+            maxHeight: root.maxHeight - search.implicitHeight - root.padding * 3
+            search: search
+            padding: root.padding
+            rounding: root.rounding
         }
     }
 }

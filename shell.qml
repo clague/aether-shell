@@ -22,6 +22,7 @@ import qs.modules.lock
 import qs.modules.overview
 import qs.modules.polkit
 import qs.modules.quicknote
+import qs.modules.screenshoteditor
 import qs.modules.shimeji
 import qs.daemons
 
@@ -82,6 +83,7 @@ ShellRoot {
         sourceComponent: Overview {}
     }
     AreaPicker {}
+    ScreenshotEditor {}
     // OP's scratchpad overlay. Its window is lazy per screen; ScreenState.quicknote decides
     // whether it opens.
     Loader {

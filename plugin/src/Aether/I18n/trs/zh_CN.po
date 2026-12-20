@@ -9395,3 +9395,307 @@ msgstr "这个风味只有一种模式"
 #: modules/
 msgid "This scheme ships a single flavour"
 msgstr "这个方案只有一种风味"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Screenshot copied"
+msgstr "截图已复制"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Screenshot editor"
+msgstr "截图编辑器"
+
+#: modules/screenshoteditor/Surface.qml
+#, qt-format
+msgid "Saved to %1"
+msgstr "已保存到 %1"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Failed to save the image"
+msgstr "保存图片失败"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Failed to load the image"
+msgstr "无法加载图片"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Screenshot saved"
+msgstr "截图已保存"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "DeepL needs an API key"
+msgstr "DeepL 需要 API key"
+
+#: modules/screenshoteditor/Surface.qml
+#, qt-format
+msgid "Translation failed: %1"
+msgstr "翻译失败：%1"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Drag to select the crop area."
+msgstr "拖动选择裁剪区域。"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Confirm crop"
+msgstr "确认裁剪"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Cancel crop"
+msgstr "取消裁剪"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Recognised text"
+msgstr "识别结果"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Translating…"
+msgstr "正在翻译…"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Reading text…"
+msgstr "正在识别…"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "No text found"
+msgstr "未识别到文字"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Translate"
+msgstr "翻译"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Show original"
+msgstr "显示原文"
+
+#: modules/screenshoteditor/Surface.qml
+#, qt-format
+msgid "Text recognition failed: %1"
+msgstr "文字识别失败：%1"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Text recognition and translation"
+msgstr "文字识别与翻译"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Translation service"
+msgstr "翻译服务"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Google"
+msgstr "Google"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "DeepL"
+msgstr "DeepL"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "LibreTranslate"
+msgstr "LibreTranslate"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Target language"
+msgstr "目标语言"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Language code passed to the service, for example zh-CN or en"
+msgstr "传给服务的语言代码，例如 zh-CN 或 en"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "API key"
+msgstr "API key"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Required by DeepL. Stored in shell.json; Google needs none."
+msgstr "DeepL 需要填写；保存在 shell.json，Google 不用填。"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Endpoint"
+msgstr "接口地址"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Leave empty for the service's default endpoint"
+msgstr "留空则使用该服务的默认地址"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Text recognition runs locally with tesseract, through the assistant's active vision model, or with OCR.space. Translation sends the recognised text to the service below."
+msgstr "文字识别可以用本地 tesseract、AI 助手当前启用的视觉模型，或 OCR.space。翻译会把识别结果发送给下面的服务。"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR service"
+msgstr "OCR 服务"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Local (tesseract)"
+msgstr "本地（tesseract）"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Vision model"
+msgstr "视觉模型"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR.space"
+msgstr "OCR.space"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR model"
+msgstr "OCR 模型"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "Leave empty to use the assistant's current model. It must accept images."
+msgstr "留空则使用助手当前选中的模型；该模型必须支持图片输入。"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "active model"
+msgstr "当前模型"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR API key"
+msgstr "OCR API key"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR.space key; the free tier accepts images up to 1 MB."
+msgstr "OCR.space 的 key；免费额度单张图片上限 1 MB。"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR language"
+msgstr "OCR 语言"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR.space code such as eng or chs; empty follows the system locale."
+msgstr "OCR.space 的语言代码，例如 eng 或 chs；留空则跟随系统语言。"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "auto"
+msgstr "自动"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "OCR endpoint"
+msgstr "OCR 接口地址"
+
+#: modules/nexus/pages/ScreenshotsPage.qml
+msgid "active AI provider"
+msgstr "当前 AI 服务"
+
+#: modules/screenshoteditor/Surface.qml
+#, qt-format
+msgid "OCR request failed: %1"
+msgstr "OCR 请求失败：%1"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "OCR.space needs an API key"
+msgstr "OCR.space 需要填写 API key"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Failed to encode the image"
+msgstr "无法编码图片"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Unknown OCR service"
+msgstr "未知的 OCR 服务"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Vision OCR needs a model and endpoint"
+msgstr "视觉 OCR 需要模型和接口地址"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Crop"
+msgstr "裁剪"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Rectangle"
+msgstr "矩形"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Arrow"
+msgstr "箭头"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Pen"
+msgstr "画笔"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Text"
+msgstr "文字"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Mosaic"
+msgstr "马赛克"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Recognise text"
+msgstr "识别文字"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Ellipse"
+msgstr "椭圆"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Triangle"
+msgstr "三角形"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Line"
+msgstr "直线"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Move marks"
+msgstr "移动标记"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Colour"
+msgstr "颜色"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Highlighter"
+msgstr "荧光笔"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Number"
+msgstr "序号"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Eraser"
+msgstr "橡皮擦"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Decrease size"
+msgstr "减小"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Increase size"
+msgstr "增大"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Font size: %1"
+msgstr "字号：%1"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Stroke width: %1"
+msgstr "线宽：%1"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Effect brush"
+msgstr "效果画笔"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Effect rectangle"
+msgstr "效果矩形"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Effect shape"
+msgstr "效果形状"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Brush"
+msgstr "画笔"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Fill"
+msgstr "填充"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Eraser mode"
+msgstr "橡皮擦模式"
+
+#: modules/screenshoteditor/Surface.qml
+msgid "Erase marks"
+msgstr "擦除标记"

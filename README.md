@@ -139,7 +139,8 @@ settings pages write.
 -   [`hyprmoncfg`](https://github.com/crmne/hyprmoncfg) — optional; the Display page uses it to
     save and apply monitor layouts. Without it, live layout changes still work, but nothing is
     persisted and saved profiles are unavailable.
--   [`swappy`](https://github.com/jtheoof/swappy) — the editor opened after selecting a screenshot region
+-   [`swappy`](https://github.com/jtheoof/swappy) — optional; the fallback editor when `aether screenshot` runs outside a shell session.
+-   [`tesseract`](https://github.com/tesseract-ocr/tesseract) and a `tesseract-data-*` pack — optional; text recognition in the screenshot editor.
 -   [`wl-clipboard`](https://github.com/bugaevc/wl-clipboard) — `wl-copy`, used for clipboard-only screenshots
 -   [`ddcutil`](https://github.com/rockowitz/ddcutil)
 -   [`brightnessctl`](https://github.com/Hummer12007/brightnessctl)
@@ -302,24 +303,30 @@ bind = SUPER, M, global, aether:utilities
 ### Screenshots
 
 - `aether screenshot` captures the focused monitor, copies it to the clipboard and caches
-  it; the notification can **Open** it in swappy or **Save** it to `~/Pictures/Screenshots`.
+  it; the notification can **Open** it in the editor or **Save** it to `~/Pictures/Screenshots`.
 - `aether screenshot -r` opens the live picker: **click a window** for its raw surface, or
-  **drag** a box for an ordinary composited region. Both open swappy. `-r -f` does the same on
+  **drag** a box for an ordinary composited region. Both open the editor. `-r -f` does the same on
   a frozen frame; `-r "x,y wxh"` skips the picker for a fixed geometry.
 - `aether screenshot -w` skips the picker and captures the focused window directly; `-w
-  <stableId>` captures a specific one from `hyprctl clients -j`. Both open swappy, like a
+  <stableId>` captures a specific one from `hyprctl clients -j`. Both open the editor, like a
   dragged region, and use `grim -T`, so the file is the window's own RGBA surface: no
   wallpaper, blur, rounding or other windows. `--clipboard` copies the framed result instead
   of opening the editor.
-- Window captures are rendered macOS-style before they reach swappy or the clipboard:
+- The editor shows the capture at its native resolution and exports at that resolution. It has
+  crop, rectangle, arrow, pen, text and mosaic, undo/redo, copy and save. The OCR button reads
+  the current image with local `tesseract`, the AI assistant's active vision model, or
+  OCR.space; the text can be copied or translated by Google (default, no key), DeepL or
+  LibreTranslate. OCR and translation settings live in **Nexus → Desktop → Screenshots**.
+- Window captures are rendered macOS-style before they reach the editor or the clipboard:
   transparent padding, rounded corners, a border and a drop shadow. The values follow the
   running Hyprland config: `decoration:rounding`, `general:border_size`,
   `general:col.active_border`, `decoration:shadow:range`, `decoration:shadow:render_power`,
   `decoration:shadow:scale`, `decoration:shadow:offset` and `decoration:shadow:color`.
   Padding follows the shadow extent.
   The shadow reproduces the compositor's own falloff, `alpha = A * (1 - d/range) **
-  render_power`, so it is as dense at the window edge as it is on screen; the offset stretches
-  that falloff on its side instead of shifting a solid block under the window.
+  render_power`, together with Hyprland's linear-light premultiplication of the shadow colour
+  (so the low-alpha scheme shadow stays visible in the PNG as it is on screen); the offset
+  stretches that falloff on its side instead of shifting a solid block under the window.
   When Hyprland cannot be queried (tests, scripts outside the session), built-in defaults are
   used. The frame is rendered **transparent**, so it drops onto any background and the shadow
   travels in the alpha channel. **Nexus → Desktop → Screenshots** controls this: *Follow the
@@ -333,8 +340,23 @@ bind = SUPER, M, global, aether:utilities
   Hyprland exposes. Colours accept `rgba(RRGGBBAA)`, `rgba(r, g, b, a)` and `#RRGGBB[AA]`.
 - `aether:screenshotWindow` is an alias for the picker, kept for existing binds.
 - `aether:screenshotClip` and `aether:screenshotFreezeClip` use the same picker but copy
-  instead of opening swappy; a window click copies the raw surface and a drag copies the
+  instead of opening the editor; a window click copies the raw surface and a drag copies the
   region. They have no default bind.
+
+### Firefox / Zen extensions
+
+- `aether browser install` installs the native-messaging hosts for the Firefox/Zen
+  extensions that follow Caelestia: CaelestiaFox and Caelestia Startpage speak to the
+  `caelestiafox` host, and caelestia-tab speaks to `caelestia_tab`. The hosts read
+  `~/.local/state/aether/scheme.json` and the current wallpaper, so the toolbar theme,
+  start page and new-tab background follow Aether live — no Caelestia install or
+  `~/.local/state/caelestia` copy is needed.
+- Manifests are written under `~/.mozilla/native-messaging-hosts` and
+  `~/.config/mozilla/native-messaging-hosts` (plus `~/.zen/native-messaging-hosts` when
+  `~/.zen` exists). An existing manifest is kept once as `<name>.json.aether.bak`. Restart
+  Firefox or Zen after installing.
+- The caelestia-tab media, GitHub and lyrics widgets are not fed by the host; the scheme,
+  wallpaper and settings still sync.
 
 ## Migration from upstream Caelestia
 

@@ -74,6 +74,7 @@ read|idleInhibitor isEnabled|
 read|notifs isDndEnabled|
 read|mpris list|
 read|mpris getActive|trackTitle
+read|audio status|
 read|wallpaper get|
 read|wallpaper list|
 read|brightness get|

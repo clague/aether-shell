@@ -4,6 +4,7 @@
 #include <qobject.h>
 #include <qqmlintegration.h>
 #include <qquickitem.h>
+#include <qsize.h>
 #include <qstringlist.h>
 #include <qvariant.h>
 
@@ -26,11 +27,20 @@ public:
     Q_INVOKABLE void saveItem(QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved = {},
         const QJSValue& onFailed = {});
 
+    // Like saveItem, but one output pixel per item pixel regardless of the screen scale. The
+    // screenshot editor draws at the capture's native size and must not write a 2x-sized PNG
+    // on a HiDPI screen.
+    Q_INVOKABLE void saveItemPixels(QQuickItem* target, const QUrl& path, const QRect& rect,
+        const QJSValue& onSaved = {}, const QJSValue& onFailed = {});
+
     Q_INVOKABLE static bool copyFile(const QUrl& source, const QUrl& target, bool overwrite = true);
     Q_INVOKABLE static bool deleteFile(const QUrl& path);
     Q_INVOKABLE static QString toLocalFile(const QUrl& url);
     Q_INVOKABLE static QString findExecutable(const QString& name);
     Q_INVOKABLE static QString sha256(const QString& path);
+    // Header dimensions only; lets the editor lay out its toolbar before a large capture
+    // finishes decoding.
+    Q_INVOKABLE static QSize imageSize(const QString& path);
 
     Q_INVOKABLE static qreal clamp(qreal value, qreal min, qreal max);
     Q_INVOKABLE static bool fileExists(const QString& path);
@@ -69,6 +79,10 @@ public:
     [[nodiscard]] static QString version();
     [[nodiscard]] static QString qtVersion();
     Q_INVOKABLE static bool mkdirp(const QString& path);
+
+private:
+    void saveItemImpl(QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved,
+        const QJSValue& onFailed, bool exact);
 };
 
 } // namespace aether::shell

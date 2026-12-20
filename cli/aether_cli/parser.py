@@ -7,7 +7,16 @@ management or were replaced by Hyprland Lua, and clipboard/emoji are the launche
 import sys
 from argparse import ArgumentParser, Namespace
 
-from aether_cli.subcommands import clipboard, hypr, record, scheme, screenshot, shell, wallpaper
+from aether_cli.subcommands import (
+    browser,
+    clipboard,
+    hypr,
+    record,
+    scheme,
+    screenshot,
+    shell,
+    wallpaper,
+)
 from aether_cli.utils.paths import wallpapers_dir
 from aether_cli.utils.scheme import get_scheme_names, scheme_variants
 from aether_cli.utils.wallpaper import get_wallpaper
@@ -15,7 +24,9 @@ from aether_cli.utils.wallpaper import get_wallpaper
 
 def parse_args() -> tuple[ArgumentParser, Namespace]:
     parser = ArgumentParser(prog="aether", description="Aether shell control")
-    parser.add_argument("-v", "--version", action="store_true", help="print the checkout version")
+    parser.add_argument(
+        "-v", "--version", action="store_true", help="print the checkout version"
+    )
     command = parser.add_subparsers(
         title="subcommands", description="valid subcommands", metavar="COMMAND"
     )
@@ -71,12 +82,23 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         "-v", "--variant", action="store_true", help="print the current scheme variant"
     )
 
-    preview = scheme_command.add_parser("preview", help="print a scheme without applying it")
+    preview = scheme_command.add_parser(
+        "preview", help="print a scheme without applying it"
+    )
     preview.set_defaults(cls=scheme.Preview)
-    preview.add_argument("-n", "--name", choices=get_scheme_names(), help="the name of the scheme to preview")
+    preview.add_argument(
+        "-n",
+        "--name",
+        choices=get_scheme_names(),
+        help="the name of the scheme to preview",
+    )
     preview.add_argument("-f", "--flavour", help="the flavour to preview")
-    preview.add_argument("-m", "--mode", choices=["dark", "light"], help="the mode to preview")
-    preview.add_argument("-v", "--variant", choices=scheme_variants, help="the variant to preview")
+    preview.add_argument(
+        "-m", "--mode", choices=["dark", "light"], help="the mode to preview"
+    )
+    preview.add_argument(
+        "-v", "--variant", choices=scheme_variants, help="the variant to preview"
+    )
 
     setter = scheme_command.add_parser("set", help="set the current scheme")
     setter.set_defaults(cls=scheme.Set)
@@ -176,7 +198,9 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
 
     delete = command.add_parser("clipboard", help="delete a clipboard history entry")
     delete.set_defaults(cls=clipboard.Command)
-    delete.add_argument("-d", "--delete", action="store_true", help="delete from clipboard history")
+    delete.add_argument(
+        "-d", "--delete", action="store_true", help="delete from clipboard history"
+    )
 
     hypr_parser = command.add_parser("hypr", help="manage Hyprland's side of the shell")
     hypr_command = hypr_parser.add_subparsers(title="subcommands")
@@ -186,6 +210,16 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         help="link Aether's Hyprland config into ~/.config/hypr, backing up what is there",
     )
     hypr_install.set_defaults(cls=hypr.Command)
+
+    browser_parser = command.add_parser(
+        "browser", help="connect Firefox/Zen extensions to Aether"
+    )
+    browser_command = browser_parser.add_subparsers(title="subcommands")
+    browser_install = browser_command.add_parser(
+        "install",
+        help="install the CaelestiaFox, Caelestia Startpage and caelestia-tab native hosts",
+    )
+    browser_install.set_defaults(cls=browser.Command)
 
     ipc = command.add_parser("ipc", help="call a shell IPC target")
     ipc.set_defaults(cls=None)

@@ -1,5 +1,18 @@
 local vars = require("variables")
 
+-- The checkout CLI is linked into ~/.local/bin by tools/install-cli.sh, but Hyprland's own
+-- PATH usually omits it. Keybinds and the shell autostart call `aether` by name, so without
+-- this they resolve to /usr/bin/aether (the packaged shell) even when the checkout shell is
+-- running.
+do
+    local home = os.getenv("HOME")
+    local local_bin = home and (home .. "/.local/bin")
+    local path = os.getenv("PATH") or ""
+    if local_bin and not path:find(local_bin, 1, true) then
+        hl.env("PATH", local_bin .. ":" .. path)
+    end
+end
+
 -- Themes
 hl.env("QT_WAYLAND_DISABLE_WINDOWDECORATION", "1")
 hl.env("XCURSOR_THEME", vars.cursorTheme)
