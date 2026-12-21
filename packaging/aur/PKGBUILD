@@ -81,6 +81,7 @@ optdepends=(
     'tesseract: text recognition in the screenshot editor'
     'tesseract-data-eng: English text recognition'
     'tesseract-data-chi_sim: Simplified Chinese text recognition'
+    'sddm: optional Aether login theme (installed, not enabled by default)'
 )
 makedepends=('git' 'cmake' 'ninja' 'qt6-shadertools')
 provides=('aether-shell')
@@ -121,4 +122,23 @@ package() {
     # post-install message can point at real keybinds and variables instead of a wiki.
     install -d "$pkgdir/usr/share/$_pkgname"
     cp -a hypr "$pkgdir/usr/share/$_pkgname/hypr"
+
+    # Optional SDDM theme. Files are installed, but nothing under /etc/sddm.conf.d or the
+    # user's cli.json hooks is touched: enabling it stays the user's decision.
+    local sddm_dir="$pkgdir/usr/share/sddm/themes/aether"
+    install -d "$sddm_dir/assets/google-sans-flex" "$sddm_dir/components" "$sddm_dir/singletons" "$sddm_dir/scripts"
+    install -m0644 \
+        packaging/sddm-aether/Main.qml \
+        packaging/sddm-aether/metadata.desktop \
+        packaging/sddm-aether/aether-sddm.qmlproject \
+        packaging/sddm-aether/theme.conf \
+        packaging/sddm-aether/theme.conf.template \
+        "$sddm_dir/"
+    cp -a packaging/sddm-aether/components/. "$sddm_dir/components/"
+    cp -a packaging/sddm-aether/singletons/. "$sddm_dir/singletons/"
+    install -m0755 packaging/sddm-aether/scripts/sync.sh "$sddm_dir/scripts/sync.sh"
+    install -m0644 \
+        assets/google-sans-flex/GoogleSansFlex-VariableFont_GRAD,ROND,opsz,slnt,wdth,wght.ttf \
+        "$sddm_dir/assets/google-sans-flex/GoogleSansFlex.ttf"
+    install -m0644 assets/google-sans-flex/LICENSE "$sddm_dir/assets/google-sans-flex/LICENSE"
 }

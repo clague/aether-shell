@@ -48,6 +48,9 @@ After the first import, bump `pkgver` (or leave `pkgver()` to regenerate it) and
   `python-materialyoucolor` and `python-pillow`, both declared as dependencies.
 - Ships the Hyprland reference config to `/usr/share/aether-shell/hypr` and prints the autostart
   line and keybind location after install. It never writes `~/.config/hypr`.
+- Installs the optional Aether SDDM theme to `/usr/share/sddm/themes/aether` (with its font and
+  sync script) but never selects it or writes `/etc/sddm.conf.d`; the post-install message shows
+  how to switch to it and back.
 - Does not conflict with `caelestia-shell-git`: the system files use `aether` paths, so both
   packages can be installed. Only run one of them at a time (both answer on the `aether:*`
   IPC names and draw a bar). An existing `~/.config/caelestia` is copied once to `~/.config/aether` on first start; the old directory is left alone.

@@ -50,11 +50,32 @@ dialog everywhere.
 The shell itself writes only ~/.config/aether/. It never edits
 ~/.config/hypr; `aether hypr install` is the one command that does.
 
+== Optional: switch the SDDM login theme ==
+
+The Aether SDDM theme is installed at /usr/share/sddm/themes/aether, but it
+is not enabled automatically and your current SDDM theme is unchanged. To
+use it, create /etc/sddm.conf.d/zz-aether.conf with:
+
+    [General]
+    GreeterEnvironment=QML_XHR_ALLOW_FILE_READ=1,QT_QPA_PLATFORM=xcb
+
+    [Theme]
+    Current=aether
+
+Then restart SDDM or reboot. Remove that file (or change Current) to switch
+back. The theme uses its bundled default colours until you also point the
+theme and wallpaper postHooks in ~/.config/aether/cli.json at:
+
+    sudo /usr/share/sddm/themes/aether/scripts/sync.sh --posthook
+
+and run that command once as your desktop user.
+
 Optional extras:
     hyprmoncfg                   saved monitor layouts (Display page)
     bluez                        Bluetooth and the pairing agent
     fprintd / howdy-next         fingerprint / face unlock
     xdg-desktop-portal-hyprland  screen sharing and file pickers
+    sddm                         the optional Aether login theme above
 EOF
 }
 
@@ -69,6 +90,9 @@ If Nexus > Hyprland shows a warning that the config is not installed, run:
     aether hypr install
 
 Your settings in ~/.config/aether are kept.
+
+The optional SDDM theme files under /usr/share/sddm/themes/aether were
+updated; your current SDDM theme selection was not changed.
 EOF
 }
 
