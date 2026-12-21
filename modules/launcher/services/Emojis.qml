@@ -30,9 +30,12 @@ QtObject {
                     if (spaceIdx < 0)
                         continue;
 
+                    const name = line.substring(spaceIdx + 1).trim();
                     result.push({
+                        id: result.length,
                         char: line.substring(0, spaceIdx),
-                        name: line.substring(spaceIdx + 1).trim()
+                        name: name,
+                        lower: name.toLowerCase()
                     });
                 }
 
@@ -72,7 +75,7 @@ QtObject {
     }
 
     function saveFrequencies(): void {
-        freqWriter.arguments = ["-echo", JSON.stringify(frequencies), ">", Paths.config + "emoji-frequencies.json"];
+        freqWriter.command = ["sh", "-c", 'printf "%s" "$1" > "$2"', "sh", JSON.stringify(frequencies), Paths.config + "emoji-frequencies.json"];
         freqWriter.running = true;
     }
 
@@ -81,21 +84,44 @@ QtObject {
         saveFrequencies();
     }
 
+    function search(query: string): var {
+        const needle = query.toLowerCase();
+        if (!needle)
+            return getSortedItems();
+        const result = [];
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (item.lower.includes(needle)) {
+                result.push(item);
+                // A single letter matches most of the table; the hidden tail is not useful
+                // and rebuilding a 10k-row model is what made the picker stall while typing.
+                if (result.length >= 100)
+                    break;
+            }
+        }
+        return result;
+    }
+
     function getSortedItems(): var {
         if (!items.length)
             return [];
         const favEmojis = GlobalConfig.launcher.favouriteEmojis || [];
         const favSet = new Set(favEmojis);
-        return [...items].sort((a, b) => {
-            const aIsFav = favSet.has(a.char);
-            const bIsFav = favSet.has(b.char);
-            if (aIsFav !== bIsFav)
-                return aIsFav ? -1 : 1;
-            const freqA = frequencies[a.char] || 0;
-            const freqB = frequencies[b.char] || 0;
-            if (freqA !== freqB)
-                return freqB - freqA;
-            return 0;
-        });
+        const used = Object.keys(frequencies || {}).length > 0;
+        if (!favEmojis.length && !used)
+            return items;
+        const favourites = [];
+        const frequent = [];
+        const rest = [];
+        for (const item of items) {
+            if (favSet.has(item.char))
+                favourites.push(item);
+            else if ((frequencies[item.char] || 0) > 0)
+                frequent.push(item);
+            else
+                rest.push(item);
+        }
+        frequent.sort((a, b) => (frequencies[b.char] || 0) - (frequencies[a.char] || 0));
+        return [...favourites, ...frequent, ...rest];
     }
 }

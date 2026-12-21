@@ -22,6 +22,18 @@ StyledListView {
     readonly property string requestedState: stateForText(search.text)
     readonly property string displayState: stateForText(displayText)
     readonly property string effectiveText: root._ready ? root.displayText : root.search.text
+    readonly property bool usesPlainModel: root.stateForText(root.effectiveText) === "emoji"
+    readonly property var emojiResults: root.usesPlainModel ? root.resultsForText(root.effectiveText) : []
+    property var emojiModelIds: []
+
+    // Emoji search can replace most of the list at once; ScriptModel's diff is quadratic for
+    // that. Keep a ListModel and apply removals/moves so ListView's transitions still run.
+    property ScriptModel listModel: ScriptModel {
+        values: root.usesPlainModel ? [] : root.resultsForText(root.effectiveText)
+        onValuesChanged: root.currentIndex = 0
+    }
+
+    property ListModel emojiModel: ListModel {}
 
     function syncDisplayText(): void {
         if (screenState.launcher && requestedState === displayState)
@@ -53,6 +65,61 @@ StyledListView {
         return "apps";
     }
 
+    function syncEmojiModel(): void {
+        const target = root.emojiResults || [];
+        const oldIds = root.emojiModelIds;
+        if (!oldIds.length || target.length > 300) {
+            root.emojiModel.clear();
+            if (target.length)
+                root.emojiModel.append(target.map(item => ({
+                            modelData: item
+                        })));
+            root.emojiModelIds = target.map(item => item.id);
+            return;
+        }
+
+        const wanted = new Set(target.map(item => item.id));
+        for (let i = oldIds.length - 1; i >= 0; ) {
+            if (!wanted.has(oldIds[i])) {
+                let end = i;
+                while (i >= 0 && !wanted.has(oldIds[i]))
+                    i--;
+                const start = i + 1;
+                root.emojiModel.remove(start, end - start + 1);
+                oldIds.splice(start, end - start + 1);
+            } else {
+                i--;
+            }
+        }
+
+        const pos = new Map();
+        for (let i = 0; i < oldIds.length; i++)
+            pos.set(oldIds[i], i);
+        for (let k = 0; k < target.length; k++) {
+            const id = target[k].id;
+            if (k < oldIds.length && oldIds[k] === id)
+                continue;
+            const j = pos.get(id);
+            if (j !== undefined) {
+                root.emojiModel.move(j, k, 1);
+                oldIds.splice(j, 1);
+                oldIds.splice(k, 0, id);
+                const from = Math.min(j, k);
+                const to = Math.max(j, k);
+                for (let z = from; z <= to; z++)
+                    pos.set(oldIds[z], z);
+            } else {
+                root.emojiModel.insert(k, {
+                    modelData: target[k]
+                });
+                oldIds.splice(k, 0, id);
+                for (let z = k; z < oldIds.length; z++)
+                    pos.set(oldIds[z], z);
+            }
+        }
+        root.emojiModelIds = oldIds;
+    }
+
     function resultsForText(text: string): var {
         switch (stateForText(text)) {
         case "actions":
@@ -69,11 +136,7 @@ StyledListView {
             {
                 const prefix = GlobalConfig.launcher.actionPrefix;
                 const queryText = text.slice((prefix + "emoji ").length).toLowerCase();
-                if (!queryText)
-                    return Emojis.getSortedItems();
-                return Emojis.items.filter(function (item) {
-                    return item.name.toLowerCase().includes(queryText);
-                });
+                return Emojis.search(queryText);
             }
         case "clipboard":
             {
@@ -92,9 +155,13 @@ StyledListView {
         }
     }
 
-    model: ScriptModel {
-        values: root.resultsForText(root.effectiveText)
-        onValuesChanged: root.currentIndex = 0
+    model: root.usesPlainModel ? root.emojiModel : root.listModel
+    onModelChanged: root.currentIndex = 0
+
+    onEmojiResultsChanged: {
+        root.currentIndex = 0;
+        if (root.usesPlainModel)
+            root.syncEmojiModel();
     }
 
     spacing: Tokens.spacing.small
@@ -140,6 +207,8 @@ StyledListView {
         displayText = search.text;
         root._ready = true;
         root.ensureStateLoaded();
+        if (root.usesPlainModel)
+            root.syncEmojiModel();
     }
 
     states: [
@@ -259,9 +328,14 @@ StyledListView {
                 }
             }
             PropertyAction {
-                targets: [root.add, root.remove]
+                target: root.add
                 property: "enabled"
-                value: true
+                value: !root.usesPlainModel
+            }
+            PropertyAction {
+                target: root.remove
+                property: "enabled"
+                value: !root.usesPlainModel
             }
         }
     }
@@ -271,7 +345,7 @@ StyledListView {
     }
 
     add: Transition {
-        enabled: !root.state
+        enabled: !root.state && !root.usesPlainModel
 
         Anim {
             type: Anim.DefaultEffects
@@ -282,7 +356,7 @@ StyledListView {
     }
 
     remove: Transition {
-        enabled: !root.state
+        enabled: !root.state && !root.usesPlainModel
 
         Anim {
             type: Anim.DefaultEffects
@@ -304,6 +378,8 @@ StyledListView {
     }
 
     addDisplaced: Transition {
+        enabled: !root.usesPlainModel
+
         Anim {
             property: "y"
             type: Anim.StandardSmall

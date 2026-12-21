@@ -206,7 +206,7 @@ Item {
         const overlapsImage = x < root.imageX + root.imageWidth && x + w > root.imageX && y < root.imageY + root.imageHeight && y + h > root.imageY;
         if (!overlapsImage)
             return 1;
-        return hovered && !input.pressed ? 1 : 0.55;
+        return hovered && !input.pressed ? 1 : 0.65;
     }
 
     // Popovers stay above or below the toolbar, never beside it on the same row.

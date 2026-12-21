@@ -64,6 +64,7 @@ n=0
 GEN='modules/nexus/SearchIndex.qml'
 for f in $(git ls-files '*.qml'); do
     [ "$f" = "$GEN" ] && continue
+    case "$f" in packaging/sddm-aether/*) continue ;; esac
     /usr/lib/qt6/bin/qmlformat "$f" | diff -q "$f" - >/dev/null 2>&1 || { echo "  DRIFT $f"; n=$((n + 1)); }
 done
 count "$n" drift

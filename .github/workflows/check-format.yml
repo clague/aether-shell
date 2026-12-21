@@ -46,6 +46,10 @@ jobs:
             if test "$file" = "modules/nexus/SearchIndex.qml"
               continue
             end
+            # Standalone SDDM theme QML under packaging/sddm-aether; not shell QML.
+            if string match -q 'packaging/sddm-aether/*' $file
+              continue
+            end
             /usr/lib/qt6/bin/qmlformat $file | diff -u $file - || exit 1
           end
           python3 scripts/qml-lint-conventions.py

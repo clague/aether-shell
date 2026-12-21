@@ -60,7 +60,14 @@ class Violation:
     rules have nothing to cover and collapse to a caret.
     """
 
-    def __init__(self, file: str, start: tuple[int, int], end: tuple[int, int], rule: str, msg: str):
+    def __init__(
+        self,
+        file: str,
+        start: tuple[int, int],
+        end: tuple[int, int],
+        rule: str,
+        msg: str,
+    ):
         self.file = file
         self.line, self.col = start
         self.end_line, self.end_col = end
@@ -151,7 +158,9 @@ def import_group(module: str) -> tuple[int, int] | None:
     return None
 
 
-def parse_imports(lines: list[str]) -> tuple[int | None, int | None, list[str], list[tuple[str, int, int, str]]]:
+def parse_imports(
+    lines: list[str],
+) -> tuple[int | None, int | None, list[str], list[tuple[str, int, int, str]]]:
     """Parse the import block, returning (first_idx, last_idx, relative_imports, module_imports).
 
     module_imports entries are (line_text, group, depth, module_name).
@@ -305,7 +314,11 @@ def check_file_structure(lines: list[str], rel: str) -> list[Violation]:
                     )
 
     # Separator between imports/pragmas and content
-    last_header = import_indices[-1] if import_indices else (pragma_indices[-1] if pragma_indices else None)
+    last_header = (
+        import_indices[-1]
+        if import_indices
+        else (pragma_indices[-1] if pragma_indices else None)
+    )
     if last_header is not None and content_start is not None:
         gap = content_start - last_header - 1
         label = "imports" if import_indices else "pragmas"
@@ -386,7 +399,9 @@ def fix_section_separators(lines: list[str]) -> list[str]:
             if BLOCK_COMMENT_END.search(stripped):
                 in_block_comment = False
             continue
-        if BLOCK_COMMENT_START.search(stripped) and not BLOCK_COMMENT_END.search(stripped):
+        if BLOCK_COMMENT_START.search(stripped) and not BLOCK_COMMENT_END.search(
+            stripped
+        ):
             in_block_comment = True
             continue
 
@@ -421,7 +436,11 @@ def fix_section_separators(lines: list[str]) -> list[str]:
         tracker = scopes[indent]
         had_blank = prev_blank.get(indent, True)
 
-        if tracker.last_section is not None and section != tracker.last_section and not had_blank:
+        if (
+            tracker.last_section is not None
+            and section != tracker.last_section
+            and not had_blank
+        ):
             insertions.append(i)
 
         if tracker.last_section is None or section >= tracker.last_section:
@@ -588,14 +607,21 @@ def check_lines(lines: list[str], rel: str) -> list[Violation]:
             if BLOCK_COMMENT_END.search(stripped):
                 in_block_comment = False
             continue
-        if BLOCK_COMMENT_START.search(stripped) and not BLOCK_COMMENT_END.search(stripped):
+        if BLOCK_COMMENT_START.search(stripped) and not BLOCK_COMMENT_END.search(
+            stripped
+        ):
             in_block_comment = True
             continue
 
         # Track blank lines per indent
         if not stripped:
             # Check: blank line right after opening brace of a QML object
-            if i > 0 and func_skip_depth == 0 and not in_block_comment and lines[i - 1].strip().endswith("{"):
+            if (
+                i > 0
+                and func_skip_depth == 0
+                and not in_block_comment
+                and lines[i - 1].strip().endswith("{")
+            ):
                 violations.append(
                     Violation(
                         rel,
@@ -663,7 +689,11 @@ def check_lines(lines: list[str], rel: str) -> list[Violation]:
             )
 
         # --- Check 2: Missing blank line between different sections ---
-        if tracker.last_section is not None and section != tracker.last_section and not had_blank:
+        if (
+            tracker.last_section is not None
+            and section != tracker.last_section
+            and not had_blank
+        ):
             violations.append(
                 Violation(
                     rel,
@@ -706,7 +736,9 @@ def check_lines(lines: list[str], rel: str) -> list[Violation]:
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--fix",
         action="store_true",
@@ -730,7 +762,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def report(violations: list[Violation], args: argparse.Namespace, checked: int, fixed: int | None) -> int:
+def report(
+    violations: list[Violation],
+    args: argparse.Namespace,
+    checked: int,
+    fixed: int | None,
+) -> int:
     """Write the violations to stderr in the requested format.
 
     Everything goes to stderr so stdout stays free for the fixed source of
@@ -748,7 +785,10 @@ def report(violations: list[Violation], args: argparse.Namespace, checked: int, 
     if fixed is not None:
         print(f"{BOLD}Fixed {fixed} file(s).{RESET}\n", file=err)
 
-    print(f"{BOLD}Checking {checked} QML file(s) for convention violations...{RESET}\n", file=err)
+    print(
+        f"{BOLD}Checking {checked} QML file(s) for convention violations...{RESET}\n",
+        file=err,
+    )
 
     for v in violations:
         print(v, file=err)
@@ -793,7 +833,13 @@ def main() -> int:
             return 2
         qml_files = [path]
     else:
-        qml_files = sorted(p for p in REPO_ROOT.rglob("*.qml") if "build" not in p.parts)
+        # packaging/sddm-aether is a standalone SDDM theme, not shell QML.
+        qml_files = sorted(
+            p
+            for p in REPO_ROOT.rglob("*.qml")
+            if "build" not in p.parts
+            and p.relative_to(REPO_ROOT).parts[:2] != ("packaging", "sddm-aether")
+        )
 
     fixed = sum(1 for f in qml_files if fix_file(f)) if args.fix else None
     violations = [v for f in qml_files for v in check_file(f)]

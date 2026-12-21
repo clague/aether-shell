@@ -132,7 +132,8 @@ fi
 # ---------------------------------------------------------------------- files
 
 if [ ${#FILES[@]} -eq 0 ]; then
-    mapfile -t FILES < <(find . -name '*.qml' -not -path './build/*' -not -path './.verify/*' -not -path './.git/*' | sort)
+    # packaging/sddm-aether is a standalone SDDM theme with its own QML imports.
+    mapfile -t FILES < <(find . -name '*.qml' -not -path './build/*' -not -path './.verify/*' -not -path './.git/*' -not -path './packaging/sddm-aether/*' | sort)
 fi
 [ ${#FILES[@]} -gt 0 ] || { printf '%s no qml files\n' "$(red fail)"; exit 2; }
 

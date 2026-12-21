@@ -23,9 +23,18 @@ Item {
     }
 
     implicitHeight: Tokens.sizes.launcher.itemHeight
+    opacity: 0
 
     anchors.left: parent?.left
     anchors.right: parent?.right
+
+    Component.onCompleted: opacity = 1
+
+    Behavior on opacity {
+        Anim {
+            type: Anim.DefaultEffects
+        }
+    }
 
     StateLayer {
         radius: Tokens.rounding.large

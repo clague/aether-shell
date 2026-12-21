@@ -1,0 +1,11 @@
+[SddmGreeterTheme]
+Name=Aether SDDM
+Comment=Aether Shell login theme
+Description=Aether Shell login theme based on Caelestia SDDM Minimalist V2
+Type=sddm-theme
+Version=1.0
+Author=Aether (derived from Haikalllp's Caelestia SDDM)
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-API=2.0
+QtVersion=6
