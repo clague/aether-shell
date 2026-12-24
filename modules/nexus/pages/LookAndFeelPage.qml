@@ -70,201 +70,6 @@ PageBase {
         }
 
         SectionHeader {
-            text: Tr.tr("Qt applications")
-        }
-
-        InfoRow {
-            first: true
-            last: true
-            Layout.fillWidth: true
-            visible: !root.qtThemeActive
-            icon: "warning"
-            label: Tr.tr("These settings are not active")
-            subtext: Tr.tr("Aether's Qt theme is not enabled in this session. Add both lines to hypr-user.lua, then log in again:\nhl.env(\"QT_QPA_PLATFORMTHEME\", \"aether\")\nhl.env(\"QT_PLUGIN_PATH\", (os.getenv(\"HOME\") or \"\") .. \"/.local/lib/qt6/plugins\")")
-        }
-
-        SelectRow {
-            first: !root.qtThemeActive
-            Layout.fillWidth: true
-            label: Tr.tr("Widget style")
-            subtext: Tr.tr("Auto: Kvantum when it is configured, otherwise Qt's own default (Fusion)")
-            configNode: GlobalConfig.qt
-            propertyName: "style"
-            menuItems: root.qtStyleItems
-            active: root.qtStyleItems[Math.max(0, root.qtStyleValues.indexOf(GlobalConfig.qt.style))] ?? null
-            onSelected: item => {
-                const idx = root.qtStyleItems.indexOf(item);
-                if (idx !== -1)
-                    GlobalConfig.qt.style = root.qtStyleValues[idx];
-            }
-        }
-
-        SelectRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Icon theme")
-            subtext: root.iconThemeHint
-            configNode: GlobalConfig.qt
-            propertyName: "iconTheme"
-            menuItems: root.iconThemeItems
-            active: root.iconThemeItems[Math.max(0, root.iconThemeValues.indexOf(GlobalConfig.qt.iconTheme))] ?? null
-            onSelected: item => {
-                const idx = root.iconThemeItems.indexOf(item);
-                if (idx !== -1)
-                    GlobalConfig.qt.iconTheme = root.iconThemeValues[idx];
-            }
-        }
-
-        TextFieldRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Sans-serif font")
-            subtext: Tr.tr("Leave empty for fontconfig's sans-serif font: %1").arg(CUtils.systemFont())
-            configNode: GlobalConfig.qt
-            propertyName: "font"
-            value: GlobalConfig.qt.font
-            placeholderText: Tr.tr("Same as the system")
-            onEditingFinished: value => GlobalConfig.qt.font = value.trim()
-        }
-
-        StepperRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Sans-serif size")
-            subtext: Tr.tr("0 uses the size fontconfig picks: %1").arg(CUtils.systemFontSize())
-            configNode: GlobalConfig.qt
-            propertyName: "fontSize"
-            value: GlobalConfig.qt.fontSize
-            from: 0
-            to: 32
-            stepSize: 1
-            onMoved: v => GlobalConfig.qt.fontSize = Math.round(v)
-        }
-
-        TextFieldRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Monospace family")
-            subtext: Tr.tr("Leave empty for fontconfig's monospace font: %1").arg(CUtils.systemFont(true))
-            configNode: GlobalConfig.qt
-            propertyName: "fontFixed"
-            value: GlobalConfig.qt.fontFixed
-            placeholderText: Tr.tr("Same as the system")
-            onEditingFinished: value => GlobalConfig.qt.fontFixed = value.trim()
-        }
-
-        StepperRow {
-            last: true
-            Layout.fillWidth: true
-            label: Tr.tr("Monospace size")
-            subtext: Tr.tr("0 uses the size fontconfig picks: %1").arg(CUtils.systemFontSize(true))
-            configNode: GlobalConfig.qt
-            propertyName: "fontFixedSize"
-            value: GlobalConfig.qt.fontFixedSize
-            from: 0
-            to: 32
-            stepSize: 1
-            onMoved: v => GlobalConfig.qt.fontFixedSize = Math.round(v)
-        }
-
-        InfoRow {
-            first: true
-            last: true
-            Layout.fillWidth: true
-            icon: "info"
-            label: Tr.tr("Applies to applications when they are next started")
-            subtext: ""
-        }
-
-        SectionHeader {
-            text: Tr.tr("Qt behaviour")
-        }
-
-        ToggleRow {
-            first: true
-            Layout.fillWidth: true
-            text: Tr.tr("Icons in menus")
-            subtext: Tr.tr("Show an icon before each menu item")
-            checked: GlobalConfig.qt.menusHaveIcons
-            onToggled: GlobalConfig.qt.menusHaveIcons = checked
-        }
-
-        ToggleRow {
-            Layout.fillWidth: true
-            text: Tr.tr("Shortcuts in context menus")
-            subtext: Tr.tr("Show the shortcut after each menu item")
-            checked: GlobalConfig.qt.shortcutsInContextMenus
-            onToggled: GlobalConfig.qt.shortcutsInContextMenus = checked
-        }
-
-        SelectRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Toolbar buttons")
-            subtext: Tr.tr("How toolbar buttons are labelled")
-            configNode: GlobalConfig.qt
-            propertyName: "toolButtonStyle"
-            menuItems: root.toolButtonItems
-            active: root.toolButtonItems[Math.max(0, Math.min(3, GlobalConfig.qt.toolButtonStyle))] ?? null
-            onSelected: item => {
-                const idx = root.toolButtonItems.indexOf(item);
-                if (idx !== -1)
-                    GlobalConfig.qt.toolButtonStyle = idx;
-            }
-        }
-
-        StepperRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Wheel scroll lines")
-            subtext: Tr.tr("Lines moved per wheel notch")
-            configNode: GlobalConfig.qt
-            propertyName: "wheelScrollLines"
-            value: GlobalConfig.qt.wheelScrollLines
-            from: 1
-            to: 10
-            stepSize: 1
-            onMoved: v => GlobalConfig.qt.wheelScrollLines = Math.round(v)
-        }
-
-        StepperRow {
-            Layout.fillWidth: true
-            label: Tr.tr("Cursor blink")
-            subtext: Tr.tr("Blink interval in milliseconds")
-            configNode: GlobalConfig.qt
-            propertyName: "cursorFlashTime"
-            value: GlobalConfig.qt.cursorFlashTime
-            from: 0
-            to: 2000
-            stepSize: 100
-            onMoved: v => GlobalConfig.qt.cursorFlashTime = Math.round(v)
-        }
-
-        StepperRow {
-            last: true
-            Layout.fillWidth: true
-            label: Tr.tr("Double-click interval")
-            subtext: Tr.tr("Longest gap that still counts as a double-click, in milliseconds")
-            configNode: GlobalConfig.qt
-            propertyName: "doubleClickInterval"
-            value: GlobalConfig.qt.doubleClickInterval
-            from: 200
-            to: 1000
-            stepSize: 50
-            onMoved: v => GlobalConfig.qt.doubleClickInterval = Math.round(v)
-        }
-
-        SectionHeader {
-            text: Tr.tr("Colours")
-        }
-
-        // Colours keep living next to the wallpaper that seeds them; this is the link the other
-        // half of the category needs, so nobody has to guess which page owns the scheme.
-        NavRow {
-            first: true
-            last: true
-            icon: "palette"
-            text: Tr.tr("Colour scheme")
-            trailingIcon: "north_east"
-            subtext: Tr.tr("Dynamic or static colours, and the mode")
-            onClicked: root.nState.openPageByKey("wallpaper", 3)
-        }
-
-        SectionHeader {
             text: Tr.tr("Shell appearance")
         }
 
@@ -321,6 +126,22 @@ PageBase {
             text: Tr.tr("Dark theme")
             checked: !Colours.light
             onToggled: Colours.setMode(checked ? "dark" : "light")
+        }
+
+        SectionHeader {
+            text: Tr.tr("Colours")
+        }
+
+        // Colours keep living next to the wallpaper that seeds them; this is the link the other
+        // half of the category needs, so nobody has to guess which page owns the scheme.
+        NavRow {
+            first: true
+            last: true
+            icon: "palette"
+            text: Tr.tr("Colour scheme")
+            trailingIcon: "north_east"
+            subtext: Tr.tr("Dynamic or static colours, and the mode")
+            onClicked: root.nState.openPageByKey("wallpaper", 3)
         }
 
         SectionHeader {
@@ -536,6 +357,185 @@ PageBase {
                     onTriggered: fontItem.armed = false
                 }
             }
+        }
+
+        SectionHeader {
+            text: Tr.tr("Qt applications")
+        }
+
+        InfoRow {
+            first: true
+            last: true
+            Layout.fillWidth: true
+            visible: !root.qtThemeActive
+            icon: "warning"
+            label: Tr.tr("These settings are not active")
+            subtext: Tr.tr("Aether's Qt theme is not enabled in this session. Add both lines to hypr-user.lua, then log in again:\nhl.env(\"QT_QPA_PLATFORMTHEME\", \"aether\")\nhl.env(\"QT_PLUGIN_PATH\", (os.getenv(\"HOME\") or \"\") .. \"/.local/lib/qt6/plugins\")")
+        }
+
+        SelectRow {
+            first: !root.qtThemeActive
+            Layout.fillWidth: true
+            label: Tr.tr("Widget style")
+            subtext: Tr.tr("Auto: Kvantum when it is configured, otherwise Qt's own default (Fusion)")
+            configNode: GlobalConfig.qt
+            propertyName: "style"
+            menuItems: root.qtStyleItems
+            active: root.qtStyleItems[Math.max(0, root.qtStyleValues.indexOf(GlobalConfig.qt.style))] ?? null
+            onSelected: item => {
+                const idx = root.qtStyleItems.indexOf(item);
+                if (idx !== -1)
+                    GlobalConfig.qt.style = root.qtStyleValues[idx];
+            }
+        }
+
+        SelectRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Icon theme")
+            subtext: root.iconThemeHint
+            configNode: GlobalConfig.qt
+            propertyName: "iconTheme"
+            menuItems: root.iconThemeItems
+            active: root.iconThemeItems[Math.max(0, root.iconThemeValues.indexOf(GlobalConfig.qt.iconTheme))] ?? null
+            onSelected: item => {
+                const idx = root.iconThemeItems.indexOf(item);
+                if (idx !== -1)
+                    GlobalConfig.qt.iconTheme = root.iconThemeValues[idx];
+            }
+        }
+
+        TextFieldRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Sans-serif font")
+            subtext: Tr.tr("Leave empty for fontconfig's sans-serif font: %1").arg(CUtils.systemFont())
+            configNode: GlobalConfig.qt
+            propertyName: "font"
+            value: GlobalConfig.qt.font
+            placeholderText: Tr.tr("Same as the system")
+            onEditingFinished: value => GlobalConfig.qt.font = value.trim()
+        }
+
+        StepperRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Sans-serif size")
+            subtext: Tr.tr("0 uses the size fontconfig picks: %1").arg(CUtils.systemFontSize())
+            configNode: GlobalConfig.qt
+            propertyName: "fontSize"
+            value: GlobalConfig.qt.fontSize
+            from: 0
+            to: 32
+            stepSize: 1
+            onMoved: v => GlobalConfig.qt.fontSize = Math.round(v)
+        }
+
+        TextFieldRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Monospace family")
+            subtext: Tr.tr("Leave empty for fontconfig's monospace font: %1").arg(CUtils.systemFont(true))
+            configNode: GlobalConfig.qt
+            propertyName: "fontFixed"
+            value: GlobalConfig.qt.fontFixed
+            placeholderText: Tr.tr("Same as the system")
+            onEditingFinished: value => GlobalConfig.qt.fontFixed = value.trim()
+        }
+
+        StepperRow {
+            last: true
+            Layout.fillWidth: true
+            label: Tr.tr("Monospace size")
+            subtext: Tr.tr("0 uses the size fontconfig picks: %1").arg(CUtils.systemFontSize(true))
+            configNode: GlobalConfig.qt
+            propertyName: "fontFixedSize"
+            value: GlobalConfig.qt.fontFixedSize
+            from: 0
+            to: 32
+            stepSize: 1
+            onMoved: v => GlobalConfig.qt.fontFixedSize = Math.round(v)
+        }
+
+        InfoRow {
+            first: true
+            last: true
+            Layout.fillWidth: true
+            icon: "info"
+            label: Tr.tr("Applies to applications when they are next started")
+            subtext: ""
+        }
+
+        SectionHeader {
+            text: Tr.tr("Qt behaviour")
+        }
+
+        ToggleRow {
+            first: true
+            Layout.fillWidth: true
+            text: Tr.tr("Icons in menus")
+            subtext: Tr.tr("Show an icon before each menu item")
+            checked: GlobalConfig.qt.menusHaveIcons
+            onToggled: GlobalConfig.qt.menusHaveIcons = checked
+        }
+
+        ToggleRow {
+            Layout.fillWidth: true
+            text: Tr.tr("Shortcuts in context menus")
+            subtext: Tr.tr("Show the shortcut after each menu item")
+            checked: GlobalConfig.qt.shortcutsInContextMenus
+            onToggled: GlobalConfig.qt.shortcutsInContextMenus = checked
+        }
+
+        SelectRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Toolbar buttons")
+            subtext: Tr.tr("How toolbar buttons are labelled")
+            configNode: GlobalConfig.qt
+            propertyName: "toolButtonStyle"
+            menuItems: root.toolButtonItems
+            active: root.toolButtonItems[Math.max(0, Math.min(3, GlobalConfig.qt.toolButtonStyle))] ?? null
+            onSelected: item => {
+                const idx = root.toolButtonItems.indexOf(item);
+                if (idx !== -1)
+                    GlobalConfig.qt.toolButtonStyle = idx;
+            }
+        }
+
+        StepperRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Wheel scroll lines")
+            subtext: Tr.tr("Lines moved per wheel notch")
+            configNode: GlobalConfig.qt
+            propertyName: "wheelScrollLines"
+            value: GlobalConfig.qt.wheelScrollLines
+            from: 1
+            to: 10
+            stepSize: 1
+            onMoved: v => GlobalConfig.qt.wheelScrollLines = Math.round(v)
+        }
+
+        StepperRow {
+            Layout.fillWidth: true
+            label: Tr.tr("Cursor blink")
+            subtext: Tr.tr("Blink interval in milliseconds")
+            configNode: GlobalConfig.qt
+            propertyName: "cursorFlashTime"
+            value: GlobalConfig.qt.cursorFlashTime
+            from: 0
+            to: 2000
+            stepSize: 100
+            onMoved: v => GlobalConfig.qt.cursorFlashTime = Math.round(v)
+        }
+
+        StepperRow {
+            last: true
+            Layout.fillWidth: true
+            label: Tr.tr("Double-click interval")
+            subtext: Tr.tr("Longest gap that still counts as a double-click, in milliseconds")
+            configNode: GlobalConfig.qt
+            propertyName: "doubleClickInterval"
+            value: GlobalConfig.qt.doubleClickInterval
+            from: 200
+            to: 1000
+            stepSize: 50
+            onMoved: v => GlobalConfig.qt.doubleClickInterval = Math.round(v)
         }
 
         SectionHeader {

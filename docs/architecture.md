@@ -240,7 +240,7 @@ follows — the session's own setting first, the CLI's generated template last:
 | property | source, in order |
 |---|---|
 | palette | `scheme.json` |
-| widget style | `appearance.qtStyle` in `shell.json`, then Kvantum if a theme is configured, then the CLI's style, then Fusion |
+| widget style | `qt.style` in `shell.json`, then Kvantum if a theme is configured, then the CLI's style, then Fusion |
 | icon theme | `[Icons] Theme` in `kdeglobals`, then the CLI's `iconTheme`, then `Papirus-<mode>` |
 | font | **none** — `font()` returns nullptr, so Qt takes it from fontconfig, which is where the shell's "App fonts" page writes |
 | KDE applications | `qApp->setProperty("KDE_COLOR_SCHEME_PATH", …)` pointing at `~/.local/state/aether/aether.colors`, which `scripts/aether-colors.py` writes when the shell applies a scheme |
@@ -305,7 +305,7 @@ change — and then stops pushing the palette, because the palette is Kvantum's.
 feature: widgets keep the shape the user picked, and the engine does not fight it. Qt Quick
 applications create no `QStyle`, so the shell and its surfaces stay on the scheme either way.
 
-The choice itself is a setting, not an environment variable: `appearance.qtStyle` in
+The choice itself is a setting, not an environment variable: `qt.style` in
 `~/.config/aether/shell.json`, exposed as **Look & feel → Qt applications → Widget style**, with
 `Automatic` as the first entry and every style Qt can create after it. It cannot live where qt6ct
 and qtengine keep theirs — the caelestia CLI regenerates `~/.config/qtengine/config.json` from a

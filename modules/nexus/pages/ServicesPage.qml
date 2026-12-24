@@ -117,31 +117,6 @@ PageBase {
             onMoved: v => GlobalConfig.dashboard.resourceUpdateInterval = Math.round(v * 1000)
         }
 
-        // Media & lyrics
-        SectionHeader {
-            text: Tr.tr("Media & lyrics")
-        }
-
-        SelectRow {
-            first: true
-            label: Tr.tr("Lyrics backend")
-            subtext: Tr.tr("Source used to fetch synced lyrics")
-            menuItems: root.lyricsItems
-            active: root.lyricsItems[Lyrics.preferredBackend] ?? root.lyricsItems[0]
-            onSelected: item => Lyrics.preferredBackend = root.lyricsItems.indexOf(item)
-        }
-
-        SelectRow {
-            last: true
-            label: Tr.tr("Default player")
-            subtext: Tr.tr("Preferred media player when several are open")
-            menuItems: playerVariants.instances
-            active: menuItems.find(i => i.text === GlobalConfig.services.defaultPlayer) ?? null
-            fallbackIcon: "music_note"
-            fallbackText: GlobalConfig.services.defaultPlayer || Tr.trCtx("Auto", "default media player")
-            onSelected: item => GlobalConfig.services.defaultPlayer = item.text
-        }
-
         SectionHeader {
             text: Tr.tr("Integrations")
         }
@@ -172,6 +147,31 @@ PageBase {
             text: Tr.tr("Quick Share")
             subtext: Tr.tr("Auto-start and discoverability settings")
             onClicked: root.nState.openSubPage(6)
+        }
+
+        // Media & lyrics
+        SectionHeader {
+            text: Tr.tr("Media & lyrics")
+        }
+
+        SelectRow {
+            first: true
+            label: Tr.tr("Lyrics backend")
+            subtext: Tr.tr("Source used to fetch synced lyrics")
+            menuItems: root.lyricsItems
+            active: root.lyricsItems[Lyrics.preferredBackend] ?? root.lyricsItems[0]
+            onSelected: item => Lyrics.preferredBackend = root.lyricsItems.indexOf(item)
+        }
+
+        SelectRow {
+            last: true
+            label: Tr.tr("Default player")
+            subtext: Tr.tr("Preferred media player when several are open")
+            menuItems: playerVariants.instances
+            active: menuItems.find(i => i.text === GlobalConfig.services.defaultPlayer) ?? null
+            fallbackIcon: "music_note"
+            fallbackText: GlobalConfig.services.defaultPlayer || Tr.trCtx("Auto", "default media player")
+            onSelected: item => GlobalConfig.services.defaultPlayer = item.text
         }
 
         SectionHeader {

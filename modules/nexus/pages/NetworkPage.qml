@@ -46,20 +46,7 @@ PageBase {
             target: Nmcli
         }
 
-        Loader {
-            Layout.fillWidth: true
-            active: Nmcli.hasEthernetDevice
-            visible: active
-            asynchronous: true
-
-            sourceComponent: EthernetSection {
-                nState: root.nState
-                cappedWidth: root.cappedWidth
-            }
-        }
-
         ToggleRow {
-            Layout.topMargin: Nmcli.hasEthernetDevice ? Tokens.spacing.large : 0
             first: true
             text: Tr.tr("Wi-Fi")
             font: Tokens.font.body.medium
@@ -128,6 +115,19 @@ PageBase {
             to: 120
             stepSize: 5
             onMoved: v => GlobalConfig.nexus.networkRescanInterval = Math.round(v * 1000)
+        }
+
+        Loader {
+            Layout.topMargin: Tokens.spacing.large
+            Layout.fillWidth: true
+            active: Nmcli.hasEthernetDevice
+            visible: active
+            asynchronous: true
+
+            sourceComponent: EthernetSection {
+                nState: root.nState
+                cappedWidth: root.cappedWidth
+            }
         }
 
         // ---- VPN -------------------------------------------------------------

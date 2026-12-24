@@ -62,26 +62,9 @@ PageBase {
         width: root.cappedWidth
         spacing: Tokens.spacing.extraSmall / 2
 
-        // Battery
-        SectionHeader {
-            first: true
-            text: Tr.tr("Battery management")
-        }
-
-        StepperRow {
-            first: true
-            last: true
-            label: Tr.tr("Critical hibernate level")
-            subtext: Tr.tr("Battery percentage that triggers automatic hibernation (%)")
-            value: GlobalConfig.general.battery.criticalLevel
-            from: 1
-            to: 15
-            stepSize: 1
-            onMoved: v => GlobalConfig.general.battery.criticalLevel = v
-        }
-
         // Idle & Sleep
         SectionHeader {
+            first: true
             text: Tr.tr("Idle & Sleep")
         }
 
@@ -125,6 +108,16 @@ PageBase {
         }
 
         StepperRow {
+            label: Tr.tr("Suspend / Hibernate timeout")
+            subtext: Tr.tr("Minutes of inactivity before putting system to sleep")
+            value: Math.round(root.getTimeout("suspendThenHibernate", 600) / 60)
+            from: 2
+            to: 240
+            stepSize: 2
+            onMoved: v => root.updateTimeout("suspendThenHibernate", v * 60, "")
+        }
+        StepperRow {
+            last: true
             label: Tr.tr("Display turn-off (DPMS)")
             subtext: Tr.tr("Minutes of inactivity before turning displays off")
             value: Math.round(root.getTimeout("dpms off", 300) / 60)
@@ -134,15 +127,21 @@ PageBase {
             onMoved: v => root.updateTimeout("dpms off", v * 60, "dpms on")
         }
 
+        // Battery
+        SectionHeader {
+            text: Tr.tr("Battery management")
+        }
+
         StepperRow {
+            first: true
             last: true
-            label: Tr.tr("Suspend / Hibernate timeout")
-            subtext: Tr.tr("Minutes of inactivity before putting system to sleep")
-            value: Math.round(root.getTimeout("suspendThenHibernate", 600) / 60)
-            from: 2
-            to: 240
-            stepSize: 2
-            onMoved: v => root.updateTimeout("suspendThenHibernate", v * 60, "")
+            label: Tr.tr("Critical hibernate level")
+            subtext: Tr.tr("Battery percentage that triggers automatic hibernation (%)")
+            value: GlobalConfig.general.battery.criticalLevel
+            from: 1
+            to: 15
+            stepSize: 1
+            onMoved: v => GlobalConfig.general.battery.criticalLevel = v
         }
     }
 }
