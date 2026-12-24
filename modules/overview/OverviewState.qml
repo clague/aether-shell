@@ -21,14 +21,26 @@ Singleton {
     property int selectedCardIndex: -1
     property int selectedSpecialIndex: -1
     property int selectedWindowIndex: 0
+    property real windowDragOffsetX: 0.5
+    property real windowDragOffsetY: 0.5
+    property real dragGlobalX: 0
+    property real dragGlobalY: 0
+    property bool dragHasPosition: false
 
     readonly property list<string> tabNames: [Tr.tr("Workspaces"), Tr.tr("Special"), Tr.tr("All Windows")]
+
+    signal previewRefreshRequested
 
     function reset(): void {
         searchQuery = "";
         selectedCardIndex = -1;
         selectedSpecialIndex = -1;
         selectedWindowIndex = 0;
+        windowDragOffsetX = 0.5;
+        windowDragOffsetY = 0.5;
+        dragGlobalX = 0;
+        dragGlobalY = 0;
+        dragHasPosition = false;
     }
 
     // Normal workspaces sorted by ID: only workspaces with >= 1 window or currently focused
@@ -122,7 +134,7 @@ Singleton {
             Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${wsId}" })` : `workspace ${wsId}`);
         }
         if (addr) {
-            Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.focus({ window = "address:0x${addr}" })` : `focuswindow address:0x${addr}`);
+            Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ window = "address:0x${addr}" })` : `focuswindow address:0x${addr}`);
         }
         if (callback)
             callback();
@@ -145,6 +157,94 @@ Singleton {
         const addr = toplevel.address;
         if (addr) {
             Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.move({ window = "address:0x${addr}", workspace = "${wsId}", follow = false })` : `movetoworkspacesilent ${wsId},address:0x${addr}`);
+        }
+    }
+
+    function dropTiledTarget(wsId: int, x: int, y: int, excludeAddress: string): var {
+        let best = null;
+        let bestDist = Infinity;
+        const toplevels = getToplevelsForWorkspace(wsId);
+        for (const t of toplevels) {
+            if (!t || t.address === excludeAddress)
+                continue;
+            const ipc = t.lastIpcObject ?? ({});
+            if (ipc.floating === true)
+                continue;
+            const at = ipc.at ?? [];
+            const size = ipc.size ?? [];
+            if (at.length < 2 || size.length < 2 || size[0] <= 0 || size[1] <= 0)
+                continue;
+            const cx = at[0] + size[0] / 2;
+            const cy = at[1] + size[1] / 2;
+            const inside = x >= at[0] && x < at[0] + size[0] && y >= at[1] && y < at[1] + size[1];
+            const dx = x - cx;
+            const dy = y - cy;
+            const d = inside ? -1 : dx * dx + dy * dy;
+            if (!best || d < bestDist) {
+                best = t;
+                bestDist = d;
+                if (inside)
+                    break;
+            }
+        }
+        if (!best)
+            return null;
+        const at = best.lastIpcObject?.at ?? [];
+        const size = best.lastIpcObject?.size ?? [];
+        const side = size[0] > size[1] ? (x < at[0] + size[0] / 2 ? "l" : "r") : (y < at[1] + size[1] / 2 ? "u" : "d");
+        return {
+            address: best.address,
+            side: side
+        };
+    }
+
+    // Move a window to a destination workspace. Floating windows land at the drop
+    // position; tiled windows stay tiled. Across workspaces a tiled window is inserted
+    // at the mapped drop point through Hyprland's normal tiling drop path; within the
+    // same workspace it swaps with the tiled window under the drop point.
+    function moveWindowToWorkspaceAt(toplevel: HyprlandToplevel, wsId: int, x: int, y: int, dropX: int, dropY: int): void {
+        if (!toplevel)
+            return;
+        const addr = toplevel.address;
+        if (!addr)
+            return;
+        const win = `address:0x${addr}`;
+        const ipc = toplevel.lastIpcObject ?? ({});
+        const floating = ipc.floating === true;
+        const sameWorkspace = toplevel.workspace?.id === wsId;
+        if (sameWorkspace) {
+            if (floating) {
+                Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.move({ x = ${Math.round(x)}, y = ${Math.round(y)}, relative = false, window = "${win}" })` : `movewindowpixel exact ${Math.round(x)} ${Math.round(y)},${win}`);
+                return;
+            }
+            const target = dropTiledTarget(wsId, dropX, dropY, addr);
+            if (target) {
+                if (Hypr.usingLua) {
+                    const swapExpr = `(function() local oldNW = hl.get_config('cursor:no_warps'); if oldNW == nil then oldNW = false end; hl.config({ cursor = { no_warps = true } }); pcall(function() hl.dispatch(hl.dsp.window.swap({ window = '${win}', with = 'address:0x${target.address}' })); end); hl.config({ cursor = { no_warps = oldNW } }); return hl.dsp.no_op() end)()`;
+                    Hypr.dispatch(swapExpr);
+                } else {
+                    Hypr.dispatch(`swapwindow address:0x${target.address}`);
+                }
+            }
+            return;
+        }
+        if (Hypr.usingLua) {
+            if (!floating && wsId > 0) {
+                const srcWsId = toplevel.workspace?.id ?? -1;
+                const target = dropTiledTarget(wsId, dropX, dropY, addr);
+                const targetExpr = target ? `hl.dispatch(hl.dsp.focus({ window = 'address:0x${target.address}' })); hl.dispatch(hl.dsp.layout('preselect ${target.side}')); ` : "";
+                const resetPreselect = target ? `hl.dispatch(hl.dsp.layout('preselect x')); ` : "";
+                const expr = `(function() local oldNW = hl.get_config('cursor:no_warps'); if oldNW == nil then oldNW = false end; local prevWs = hl.get_active_workspace(); hl.config({ cursor = { no_warps = true } }); pcall(function() hl.dispatch(hl.dsp.focus({ workspace = ${wsId} })); ${targetExpr}hl.dispatch(hl.dsp.window.move({ window = '${win}', workspace = '${wsId}', follow = false })); ${resetPreselect}end); if prevWs then hl.dispatch(hl.dsp.focus({ workspace = prevWs.id })) end; hl.config({ cursor = { no_warps = oldNW } }); return hl.dsp.no_op() end)()`;
+                Hypr.dispatch(expr);
+                return;
+            }
+            Hypr.dispatch(`hl.dsp.window.move({ window = "${win}", workspace = "${wsId}", follow = false })`);
+            if (floating)
+                Hypr.dispatch(`hl.dsp.window.move({ x = ${Math.round(x)}, y = ${Math.round(y)}, relative = false, window = "${win}" })`);
+        } else {
+            Hypr.dispatch(`movetoworkspacesilent ${wsId},${win}`);
+            if (floating)
+                Hypr.dispatch(`movewindowpixel exact ${Math.round(x)} ${Math.round(y)},${win}`);
         }
     }
 

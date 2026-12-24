@@ -123,7 +123,7 @@ Item {
         }
 
         // Then focus the specific window
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.focus({ window = "address:0x${addr}" })` : `focuswindow address:0x${addr}`);
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ window = "address:0x${addr}" })` : `focuswindow address:0x${addr}`);
 
         root.screenState.dock = false;
     }

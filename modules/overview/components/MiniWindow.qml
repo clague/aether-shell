@@ -38,19 +38,24 @@ Item {
     y: targetY
     width: targetW
     height: targetH
+    z: dragArea.drag.active ? 2 : (ipc.floating === true ? 1 : 0)
 
     // Drag support
     Drag.active: dragArea.drag.active
 
     Drag.keys: ["window"]
     Drag.source: root.modelData
-    Drag.hotSpot.x: width / 2
-    Drag.hotSpot.y: height / 2
+    Drag.hotSpot.x: Math.round(width * OverviewState.windowDragOffsetX)
+    Drag.hotSpot.y: Math.round(height * OverviewState.windowDragOffsetY)
 
     Behavior on x {
+        enabled: !dragArea.drag.active
+
         Anim {}
     }
     Behavior on y {
+        enabled: !dragArea.drag.active
+
         Anim {}
     }
     Behavior on width {
@@ -166,7 +171,6 @@ Item {
                         implicitHeight: Math.min(16, topBar.height - 2)
                         icon: "close"
                         visible: hoverHandler.hovered && root.width > 48 && root.height > 24
-                        onClicked: OverviewState.closeWindow(root.modelData)
                     }
                 }
             }
@@ -176,6 +180,7 @@ Item {
             id: dragArea
 
             property bool wasDragged: false
+            property bool pressOnClose: false
             property real pressX: 0
             property real pressY: 0
 
@@ -187,8 +192,13 @@ Item {
 
             onPressed: mouse => {
                 wasDragged = false;
+                OverviewState.dragHasPosition = false;
                 pressX = mouse.x;
                 pressY = mouse.y;
+                const closePos = closeBtn.mapToItem(dragArea, 0, 0);
+                pressOnClose = closeBtn.visible && mouse.x >= closePos.x && mouse.x <= closePos.x + closeBtn.width && mouse.y >= closePos.y && mouse.y <= closePos.y + closeBtn.height;
+                OverviewState.windowDragOffsetX = root.width > 0 ? pressX / root.width : 0.5;
+                OverviewState.windowDragOffsetY = root.height > 0 ? pressY / root.height : 0.5;
             }
 
             onPositionChanged: mouse => {
@@ -196,8 +206,12 @@ Item {
                     wasDragged = true;
             }
 
-            onReleased: {
+            onReleased: mouse => {
                 if (wasDragged) {
+                    const scene = dragArea.mapToItem(null, mouse.x, mouse.y);
+                    OverviewState.dragGlobalX = root.monX + scene.x;
+                    OverviewState.dragGlobalY = root.monY + scene.y;
+                    OverviewState.dragHasPosition = true;
                     root.Drag.drop();
                     root.x = Qt.binding(() => root.targetX);
                     root.y = Qt.binding(() => root.targetY);
@@ -207,7 +221,9 @@ Item {
             onClicked: mouse => {
                 if (wasDragged)
                     return;
-                if (mouse.button === Qt.MiddleButton) {
+                if (pressOnClose) {
+                    OverviewState.closeWindow(root.modelData);
+                } else if (mouse.button === Qt.MiddleButton) {
                     OverviewState.closeWindow(root.modelData);
                 } else if (mouse.button === Qt.LeftButton) {
                     OverviewState.focusWindow(root.modelData);

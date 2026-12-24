@@ -16,7 +16,25 @@ Item {
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
 
+    property bool shown: false
+    property bool closing: false
+
     signal closeRequested
+    signal closed
+
+    function openAnimated(): void {
+        closing = false;
+        closeTimer.stop();
+        shown = true;
+    }
+
+    function closeAnimated(): void {
+        if (closing)
+            return;
+        closing = true;
+        shown = false;
+        closeTimer.restart();
+    }
 
     function activeCarousel(): var {
         if (OverviewState.activeTab === 0)
@@ -48,8 +66,20 @@ Item {
         }
     }
 
+    enabled: !root.closing
     focus: true
 
+    scale: root.shown ? 1 : 0.94
+    opacity: root.shown ? 1 : 0
+
+    Component.onCompleted: {
+        Hyprland.refreshToplevels();
+        Hyprland.refreshWorkspaces();
+        Qt.callLater(() => {
+            if (!root.closing)
+                root.openAnimated();
+        });
+    }
     Component.onDestruction: OverviewState.reset()
 
     Keys.onEscapePressed: event => {
@@ -111,6 +141,44 @@ Item {
             const carousel = root.activeCarousel();
             if (carousel && carousel.stepSelection(steps)) // qmllint disable missing-property
                 event.accepted = true;
+        }
+    }
+
+    Timer {
+        id: previewRefreshTimer
+
+        interval: 120
+        onTriggered: {
+            Hyprland.refreshToplevels();
+            Hyprland.refreshWorkspaces();
+        }
+    }
+
+    Timer {
+        id: closeTimer
+
+        interval: 220
+        onTriggered: root.closed()
+    }
+
+    Connections {
+        function onPreviewRefreshRequested(): void {
+            previewRefreshTimer.restart();
+        }
+
+        target: OverviewState
+    }
+
+    Behavior on scale {
+        NumberAnimation {
+            duration: root.closing ? 220 : 360
+            easing.type: root.closing ? Easing.InCubic : Easing.OutCubic
+        }
+    }
+    Behavior on opacity {
+        NumberAnimation {
+            duration: root.closing ? 180 : 260
+            easing.type: root.closing ? Easing.InCubic : Easing.OutCubic
         }
     }
 

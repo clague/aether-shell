@@ -109,11 +109,22 @@ Item {
             OverviewState.moveWindowToWorkspace(source, target);
     }
 
-    Component.onCompleted: {
-        root.clampSelection();
-        Qt.callLater(() => root.animationsReady = true);
+    function armAnimations(): void {
+        if (root.animationsReady || root.width <= 0 || root.height <= 0)
+            return;
+        Qt.callLater(() => {
+            if (root.width > 0 && root.height > 0)
+                root.animationsReady = true;
+        });
     }
 
+    Component.onCompleted: {
+        root.clampSelection();
+        root.armAnimations();
+    }
+
+    onWidthChanged: root.armAnimations()
+    onHeightChanged: root.armAnimations()
     onWorkspacesChanged: root.clampSelection()
 
     Item {

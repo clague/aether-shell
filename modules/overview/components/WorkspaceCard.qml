@@ -30,15 +30,48 @@ Item {
     implicitWidth: baseWidth
     implicitHeight: baseHeight + 40
 
+    scale: hoverHandler.hovered || root.selected ? 1.025 : (root.isFocused ? 1.01 : 1.0)
+
+    Behavior on scale {
+        Anim {}
+    }
+
     DropArea {
         id: dropArea
 
         anchors.fill: parent
         keys: ["window"]
         onDropped: drop => {
-            if (drop.source && root.modelData) {
+            if (!drop.source || !root.modelData)
+                return;
+            const mon = root.monitor;
+            const monX = mon?.x ?? 0;
+            const monY = mon?.y ?? 0;
+            const monW = (mon?.width && mon.width > 0) ? mon.width : 1920;
+            const monH = (mon?.height && mon.height > 0) ? mon.height : 1080;
+            const local = OverviewState.dragHasPosition ? innerViewport.mapFromItem(null, OverviewState.dragGlobalX - monX, OverviewState.dragGlobalY - monY) : innerViewport.mapFromItem(dropArea, drop.x, drop.y);
+            const winSize = drop.source.lastIpcObject?.size ?? []; // qmllint disable missing-property
+            if (innerViewport.width <= 0 || innerViewport.height <= 0 || winSize.length < 2 || winSize[0] <= 0 || winSize[1] <= 0) {
                 OverviewState.moveWindowToWorkspace(drop.source, root.modelData.id);
+                return;
             }
+            const at = drop.source.lastIpcObject?.at ?? [monX, monY]; // qmllint disable missing-property
+            const targetX = Math.max(0, Math.min(innerViewport.width - 20, (at[0] - monX) / monW * innerViewport.width));
+            const targetY = Math.max(0, Math.min(innerViewport.height - 20, (at[1] - monY) / monH * innerViewport.height));
+            const previewW = Math.max(36, Math.min(innerViewport.width - targetX, winSize[0] / monW * innerViewport.width));
+            const previewH = Math.max(28, Math.min(innerViewport.height - targetY, winSize[1] / monH * innerViewport.height));
+            const left = local.x - OverviewState.windowDragOffsetX * previewW;
+            const top = local.y - OverviewState.windowDragOffsetY * previewH;
+            let screenX = monX + left / innerViewport.width * monW;
+            let screenY = monY + top / innerViewport.height * monH;
+            screenX = Math.max(monX, Math.min(Math.max(monX, monX + monW - winSize[0]), screenX));
+            screenY = Math.max(monY, Math.min(Math.max(monY, monY + monH - winSize[1]), screenY));
+            const dropX = monX + local.x / innerViewport.width * monW;
+            const dropY = monY + local.y / innerViewport.height * monH;
+            OverviewState.moveWindowToWorkspaceAt(drop.source, root.modelData.id, Math.round(screenX), Math.round(screenY), Math.round(dropX), Math.round(dropY));
+            Hyprland.refreshToplevels();
+            Hyprland.refreshWorkspaces();
+            OverviewState.previewRefreshRequested();
         }
     }
 

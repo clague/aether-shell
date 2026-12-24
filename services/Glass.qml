@@ -90,7 +90,7 @@ Singleton {
             return;
         const ns = "aether-overview";
         const op = (effectivePercent / 100).toFixed(2);
-        const rules = [`eval hl.layer_rule({ match = { namespace = "${ns}" }, blur = ${overviewBlur} })`, `eval hl.layer_rule({ match = { namespace = "${ns}" }, ignore_alpha = 0.2 })`, `eval hl.window_rule({ match = { fullscreen = false }, opacity = "${op} override" })`,
+        const rules = [`eval hl.layer_rule({ match = { namespace = "${ns}" }, no_anim = true, blur = ${overviewBlur}, ignore_alpha = 0.2 })`, `eval hl.window_rule({ match = { fullscreen = false }, opacity = "${op} override" })`,
             // Later rules win, so this must come after the general one; off puts them back
             `eval hl.window_rule({ match = { class = "${solidClasses}" }, opacity = "${solidText ? "1.00" : op} override" })`];
         Hypr.extras.batchMessage(rules);
