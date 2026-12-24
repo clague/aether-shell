@@ -7,18 +7,25 @@ set -eu
 prompt="${1:-Password}"
 qs="${QS:-qs}"
 
-# The shell is found by path, not by name: `qs -c caelestia` resolves whichever config the user
-# has installed, which may be a different tree than this script. readlink resolves the symlink
-# the docs suggest putting in ~/.local/bin.
-root=$(CDPATH= cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
-
-id=$("$qs" -p "$root" ipc call askpass request "$prompt") || exit 1
-[ -n "$id" ] || exit 1
+# Find a running shell by instance id instead of config path: a package-installed
+# helper and a source-checkout shell are separate instances, and selecting by path
+# would only ever see the helper's own tree. Newest first, so the active shell wins;
+# a candidate on another display fails the -i lookup and the loop moves on.
+instances=$("$qs" list --all -j 2>/dev/null | python3 -c 'import json,sys; data=json.load(sys.stdin); print("\n".join(i.get("id","") for i in sorted(data, key=lambda i: i.get("launch_time",""), reverse=True)))' 2>/dev/null) || exit 1
+instance=""
+id=""
+for candidate in $instances; do
+    if id=$("$qs" ipc -i "$candidate" call askpass request "$prompt" 2>/dev/null) && [ -n "$id" ]; then
+        instance="$candidate"
+        break
+    fi
+done
+[ -n "$instance" ] || exit 1
 
 # The dialog stays up until it is answered or cancelled. A helper that is killed leaves the
 # request to the shell's own timeout rather than tidying up here.
 while :; do
-    answer=$("$qs" -p "$root" ipc call askpass poll "$id") || exit 1
+    answer=$("$qs" ipc -i "$instance" call askpass poll "$id") || exit 1
     case "$answer" in
         pending) sleep 0.15 ;;
         ok:*)

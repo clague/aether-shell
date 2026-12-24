@@ -32,21 +32,22 @@ without `SSH_ASKPASS_REQUIRE`.
 `SUDO_ASKPASS` only applies to `sudo -A`; plain `sudo` keeps using the terminal. If you want it
 everywhere, wrap it (`alias sudo='sudo -A'`) or configure the terminal's own askpass.
 
-The script itself lives next to the shell, at
-`/etc/xdg/quickshell/aether/scripts/askpass.sh` (a package install) or in the repository's
-`scripts/` for a source build. It resolves that tree through `readlink -f`, so the symlink is
-enough -- moving or renaming the file breaks it.
-
+The helper is independent of which shell tree is running: it takes the newest running
+instance from `qs list --all -j` (sorted by `launch_time`) and talks to it by instance id
+(`qs ipc -i`), so a package-installed `aether-askpass` also works while the checkout shell is
+the active instance. Candidates on another display fail the lookup and are skipped.
 `QS=/path/to/qs` overrides the binary the helper calls, if `qs` is not on `PATH`.
 
 ## What it does
 
-1. `qs -p <shell tree> ipc call askpass request "<prompt>"` returns a request id. The helper
-   resolves `<shell tree>` from its own file (and follows the symlink above), so it does not
-   depend on the shell being discoverable by config name.
+1. `qs list --all -j` lists running instances; the helper sorts them by `launch_time`, newest
+   first. For each candidate, the helper calls
+   `qs ipc -i <instance-id> call askpass request "<prompt>"` and keeps the first one that
+   accepts the request; it returns a request id. This avoids selecting an instance by config
+   path, which differs between a package install and a source checkout.
 2. The shell shows the dialog with that prompt, on the overlay layer, with the keyboard focused.
-3. The helper polls `ipc call askpass poll <id>` every 150ms until the answer is
-   `ok:<password>` (printed, exit 0) or `cancel` / `unknown` (exit 1).
+3. The helper polls `qs ipc -i <instance-id> call askpass poll <id>` every 150ms until the
+   answer is `ok:<password>` (printed, exit 0) or `cancel` / `unknown` (exit 1).
 4. `ipc call askpass cancel <id>` or `cancelCurrent` dismisses it from a script.
 
 Requests queue: a second program asking while the first dialog is up waits its turn. The dialog
