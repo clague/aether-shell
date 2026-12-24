@@ -228,6 +228,34 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
     browser_install.set_defaults(cls=_command("aether_cli.subcommands.browser"))
 
+    fox_parser = command.add_parser(
+        "aetherfox", help="install or remove the aetherfox Firefox UI theme"
+    )
+    fox_command = fox_parser.add_subparsers(title="subcommands")
+    fox_install = fox_command.add_parser(
+        "install", help="install aetherfox into a Firefox profile"
+    )
+    fox_install.set_defaults(
+        cls=_command("aether_cli.subcommands.aetherfox", "Install")
+    )
+    fox_install.add_argument("--profile", help="Firefox profile directory")
+    fox_install.add_argument(
+        "--source", help="local aetherfox checkout instead of downloading from GitHub"
+    )
+    fox_install.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+    fox_uninstall = fox_command.add_parser(
+        "uninstall", help="remove aetherfox and restore overwritten files from backup"
+    )
+    fox_uninstall.set_defaults(
+        cls=_command("aether_cli.subcommands.aetherfox", "Uninstall")
+    )
+    fox_uninstall.add_argument("--profile", help="Firefox profile directory")
+    fox_uninstall.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+
     ipc = command.add_parser("ipc", help="call a shell IPC target")
     ipc.set_defaults(cls=None)
     ipc.add_argument("target")

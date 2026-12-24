@@ -9,14 +9,14 @@ writes scheme/current.lua there, and hyprmoncfg drops its monitor file next to i
 user's own files keep working.
 """
 
-import os
 import shutil
 import time
 from argparse import Namespace
 from pathlib import Path
 
+from aether_cli.utils.i18n import current_language
 from aether_cli.utils.io import confirm, fatal, info, log
-from aether_cli.utils.paths import config_dir, get_config, shell_root
+from aether_cli.utils.paths import config_dir, shell_root
 
 # Files and directories the tree owns.
 ENTRIES = ("hyprland.lua", "variables.lua", "hyprland", "utils")
@@ -52,23 +52,6 @@ def link(source: Path, dest: Path) -> None:
     if dest.is_symlink() or dest.exists():
         dest.unlink()
     dest.symlink_to(source)
-
-
-def reminder_language() -> str:
-    """Match the shell's language, then the locale environment; English otherwise."""
-    general = get_config().get("general", {})
-    language = general.get("language", "") if isinstance(general, dict) else ""
-    if isinstance(language, str) and language:
-        if language.lower().startswith("zh"):
-            return "zh_CN"
-        if language.lower().startswith("en"):
-            return "en"
-
-    for variable in ("LC_ALL", "LC_MESSAGES", "LANG"):
-        value = os.getenv(variable, "")
-        if value:
-            return "zh_CN" if value.lower().startswith("zh") else "en"
-    return "en"
 
 
 def reminder(language: str, backup: Path | None) -> None:
@@ -144,7 +127,7 @@ class Command:
                 "/usr/share/aether-shell/hypr from the package"
             )
 
-        language = reminder_language()
+        language = current_language()
         dest = target_dir()
         if linked(dest, source):
             info(f"{dest} already points at {source}")

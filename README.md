@@ -358,6 +358,18 @@ bind = SUPER, M, global, aether:utilities
 - The caelestia-tab media, GitHub and lyrics widgets are not fed by the host; the scheme,
   wallpaper and settings still sync.
 
+### aetherfox
+
+- `aether aetherfox install` installs the separate
+  [aetherfox](https://github.com/clague/aetherfox) Firefox UI theme into a Firefox profile. It
+  downloads the repository's `main` archive, or reads a local checkout with `--source DIR`;
+  `--profile PATH` picks a profile and otherwise `FIREFOX_PROFILE` or `profiles.ini` is used.
+- It replaces `user.js`, files in `chrome/`, and the system fx-autoconfig files under
+  `/usr/lib/firefox`, warning and listing every existing file it is about to overwrite.
+  Originals are kept under `~/.local/state/aether/aetherfox/backups` and restored by
+  `aether aetherfox uninstall`. Both commands ask for confirmation unless `-y` / `--yes` is
+  passed; writing the system files may invoke `sudo`. Restart Firefox afterwards.
+
 ## Migration from upstream Caelestia
 
 Coming from upstream `caelestia-dots/shell`, your `shell.json` keeps working — every key

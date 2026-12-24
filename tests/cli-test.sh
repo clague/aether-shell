@@ -407,6 +407,57 @@ for needle in "What this installer does" "What hypr-vars.lua does" "Custom confi
     checks=$((checks + 1))
 done
 
+# aetherfox used to be installed by a standalone shell script that silently replaced files.
+# The CLI must list what it will overwrite, keep backups, and restore them on uninstall.
+fox_src=$work/aetherfox-src
+fox_profile=$work/aetherfox-profile
+fox_root=$work/aetherfox-root
+mkdir -p "$fox_src/chrome/JS" "$fox_src/system/firefox/defaults/pref"
+mkdir -p "$fox_profile/chrome" "$fox_root/usr/lib/firefox"
+printf 'new chrome\n' >"$fox_src/chrome/userChrome.css"
+printf 'new script\n' >"$fox_src/chrome/JS/aether-sync.uc.mjs"
+printf 'new user.js\n' >"$fox_src/user.js"
+printf 'new config\n' >"$fox_src/system/firefox/config.js"
+printf 'new pref\n' >"$fox_src/system/firefox/defaults/pref/config-prefs.js"
+printf 'old user.js\n' >"$fox_profile/user.js"
+printf 'old config\n' >"$fox_root/usr/lib/firefox/config.js"
+
+printf 'n\n' | LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_profile" \
+    AETHERFOX_SOURCE="$fox_src" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox install >"$work/fox-cancel.out" 2>&1
+grep -q "Warning: these existing files will be overwritten:" "$work/fox-cancel.out" && checks=$((checks + 1))
+grep -q "$fox_profile/user.js" "$work/fox-cancel.out" && checks=$((checks + 1))
+grep -q "$fox_root/usr/lib/firefox/config.js" "$work/fox-cancel.out" && checks=$((checks + 1))
+grep -q "Cancelled; no files were changed." "$work/fox-cancel.out" && checks=$((checks + 1))
+check "aetherfox cancel leaves existing files alone" "old user.js" "$(cat "$fox_profile/user.js")"
+check "aetherfox cancel installs nothing" "no" "$([ -e "$fox_profile/chrome/userChrome.css" ] && echo yes || echo no)"
+
+LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 FIREFOX_PROFILE="$fox_profile" \
+    AETHERFOX_SOURCE="$fox_src" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox install -y >"$work/fox-install.out" 2>&1
+grep -q "警告：以下现有文件将被覆盖：" "$work/fox-install.out" && checks=$((checks + 1))
+check "aetherfox install writes chrome files" "new chrome" "$(cat "$fox_profile/chrome/userChrome.css")"
+check "aetherfox install writes nested chrome files" "new script" "$(cat "$fox_profile/chrome/JS/aether-sync.uc.mjs")"
+check "aetherfox install overwrites user.js" "new user.js" "$(cat "$fox_profile/user.js")"
+check "aetherfox install writes system files" "new config|new pref" \
+    "$(cat "$fox_root/usr/lib/firefox/config.js")|$(cat "$fox_root/usr/lib/firefox/defaults/pref/config-prefs.js")"
+check "aetherfox install records backups" "yes" \
+    "$([ -n "$(ls -A "$XDG_STATE_HOME/aether/aetherfox/backups" 2>/dev/null)" ] && echo yes || echo no)"
+
+printf 'n\n' | LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_profile" \
+    "$AETHER" aetherfox uninstall >"$work/fox-uninstall-cancel.out" 2>&1
+grep -q "Cancelled; no files were changed." "$work/fox-uninstall-cancel.out" && checks=$((checks + 1))
+check "aetherfox uninstall cancel keeps installed files" "new user.js" "$(cat "$fox_profile/user.js")"
+
+LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_profile" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox uninstall -y >"$work/fox-uninstall.out" 2>&1
+check "aetherfox uninstall restores the old user.js" "old user.js" "$(cat "$fox_profile/user.js")"
+check "aetherfox uninstall restores the old system config" "old config" "$(cat "$fox_root/usr/lib/firefox/config.js")"
+check "aetherfox uninstall removes installed files" "no" \
+    "$([ -e "$fox_profile/chrome/userChrome.css" ] || [ -e "$fox_root/usr/lib/firefox/defaults/pref/config-prefs.js" ] && echo yes || echo no)"
+check "aetherfox uninstall clears its manifest" "no" \
+    "$([ -e "$XDG_STATE_HOME/aether/aetherfox/installed.json" ] && echo yes || echo no)"
+
 if "$AETHER" screenshot -w 1 -r >"$work/window-region.out" 2>&1; then
     echo "FAIL: --window and --region were accepted together" >&2
     exit 1
