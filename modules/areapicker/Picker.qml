@@ -36,6 +36,12 @@ MouseArea {
     property real sw: Math.abs(sx - ex)
     property real sh: Math.abs(sy - ey)
 
+    // Mouse coordinates rarely land exactly on the output edge (the last pixel is at
+    // width - 1), and a fractional end loses a pixel in save()'s ceil/floor crop. Snap
+    // both drag ends to the screen bounds when they get close, so selecting the whole
+    // output yields the full 2560x1440 buffer instead of 2558x1438.
+    readonly property real edgeSnap: 4
+
     property list<var> clients: {
         const mon = Hypr.monitorFor(screen);
         if (!mon)
@@ -66,6 +72,22 @@ MouseArea {
     // Screenshots are handed to other processes, but they belong to this session: a fixed name in
     // /tmp is shared with every local user and survives the logout it was made in.
     readonly property string tmpDir: `${Quickshell.env("XDG_RUNTIME_DIR") || "/tmp"}/aether`
+
+    function snapX(x: real): real {
+        if (x <= root.edgeSnap)
+            return 0;
+        if (x >= root.screen.width - root.edgeSnap)
+            return root.screen.width;
+        return x;
+    }
+
+    function snapY(y: real): real {
+        if (y <= root.edgeSnap)
+            return 0;
+        if (y >= root.screen.height - root.edgeSnap)
+            return root.screen.height;
+        return y;
+    }
 
     function checkClientRects(x: real, y: real): void {
         targetClient = null;
@@ -167,18 +189,21 @@ MouseArea {
             return;
         }
         root.dragging = false;
-        ssx = event.x;
-        ssy = event.y;
+        ssx = snapX(event.x);
+        ssy = snapY(event.y);
         // A click on a window selects that window; moving more than a few pixels turns it into
         // an ordinary region selection.
         checkClientRects(event.x, event.y);
     }
 
-    onReleased: {
+    onReleased: event => {
         if (closeAnim.running)
             return;
 
-        if (!root.dragging) {
+        if (root.dragging) {
+            ex = snapX(event.x);
+            ey = snapY(event.y);
+        } else {
             const id = root.targetClient?.lastIpcObject?.stableId;
             if (id) {
                 root.captureWindow(String(id));
@@ -216,8 +241,8 @@ MouseArea {
         if (root.dragging) {
             sx = ssx;
             sy = ssy;
-            ex = x;
-            ey = y;
+            ex = snapX(x);
+            ey = snapY(y);
         } else {
             checkClientRects(x, y);
         }
