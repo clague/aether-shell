@@ -19,3 +19,16 @@ Ideas we talked through and chose not to build yet. Each keeps enough detail to 
 **Recommendation at the time**: build A first (as "Keep media solid" in Look & feel > Glass, with an editable list of what counts as media), prototype B only to measure its cost, C only if A isn't enough.
 
 **Open question**: is a whole browser window turning solid while video plays good enough, or must it be only the video?
+
+## Configurable screenshot annotation tool (2026-12-25)
+
+**Idea**: let the tool that opens screenshots for annotation be configured instead of hardcoding the fallback. Today `aether screenshot` opens the shell's built-in `screenshoteditor`, then falls back to `swappy` if the shell IPC fails (or notifies that no editor was found). A user may want `swappy`, a different annotation app, or a custom command for all screenshot flows.
+
+**Things to cover**:
+
+- The choice could live in `shell.json` (for example under `screenshots`) and be exposed on **Nexus → Desktop → Screenshots**, with built-in editor as the default and an editable custom command/path.
+- Define whether the setting applies only as the fallback when the shell is unavailable, or replaces the built-in editor for `aether screenshot` / `-w` / `-r` / clipboard flows. Keep `--clipboard` behaviour explicit: it skips annotation entirely today.
+- Pass the captured PNG path to the configured tool; avoid shell interpolation and validate/report a missing executable.
+- If the built-in editor stays selectable, consider whether its annotation tools should also be individually configurable, or leave that as a separate idea.
+
+**Open question**: should this select the external annotation program, or also configure which annotation tools (pen, arrow, text, mosaic, OCR) the built-in editor exposes?
