@@ -6,7 +6,6 @@ import Quickshell.Io
 import Aether
 import Aether.I18n
 import qs.utils
-import qs.modules.nexus.common
 import qs.daemons
 
 // Background half of Nexus > Doctor. Every few minutes it runs the quick checks in scripts/doctor.py
@@ -50,6 +49,21 @@ Singleton {
             proc.running = true;
     }
 
+    function title(check: var): string {
+        return Tr.tr(check.title);
+    }
+
+    function detail(check: var): string {
+        if (!check.detailKey)
+            return Tr.tr(check.detail);
+        let out = Tr.tr(check.detailKey);
+        if (check.detailArgs) {
+            for (let i = 0; i < check.detailArgs.length; i++)
+                out = out.arg(check.detailArgs[i]);
+        }
+        return out;
+    }
+
     function handle(results: var): void {
         const next = Object.assign({}, seen);
         let changed = !baselined;
@@ -68,7 +82,7 @@ Singleton {
             changed = true;
             // On the very first run only real breakage is announced; the rest is what you already live with
             if (baselined || c.status === "bad")
-                Toaster.toast(Tr.tr("Doctor: %1").arg(DoctorText.title(c)), DoctorText.detail(c), "health_and_safety", c.status === "bad" ? Toast.Error : Toast.Warning);
+                Toaster.toast(Tr.tr("Doctor: %1").arg(root.title(c)), root.detail(c), "health_and_safety", c.status === "bad" ? Toast.Error : Toast.Warning);
         }
         seen = next;
         baselined = true;

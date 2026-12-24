@@ -3,7 +3,10 @@ local hypr   = home .. "/.config/hypr"
 -- The generated colour scheme lives with the shell's state, not in the dotfiles: the shell is
 -- the only writer, and ~/.config/hypr stays user-owned (D11).
 local state  = (os.getenv("XDG_STATE_HOME") or home .. "/.local/state") .. "/aether"
-package.path = package.path .. ";" .. home .. "/.config/aether/?.lua;" .. state .. "/?.lua"
+-- State first: Hyprland puts ~/.config/hypr on package.path itself, and a leftover
+-- ~/.config/hypr/scheme/current.lua from the old dotfiles would otherwise shadow the
+-- current scheme written by the shell.
+package.path = state .. "/?.lua;" .. home .. "/.config/aether/?.lua;" .. package.path
 
 -- Create a file if it doesn't exist, optionally with initial content
 local function maybe_create(file, content)

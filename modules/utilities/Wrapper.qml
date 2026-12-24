@@ -34,7 +34,7 @@ Item {
     }
     readonly property bool shouldBeActive: (screenState.utilities || props.quickShareDeviceSelectorOpen || props.quickShareFileDialogOpen) && Config.utilities.enabled && !(screenState.session && Config.session.enabled) // qmllint disable missing-property
     readonly property real totalPadding: content.anchors.margins + CUtils.clamp(content.anchors.margins - Config.border.thickness, 0, content.anchors.margins)
-    readonly property real nonAnimHeight: ((content.item as Content)?.nonAnimHeight ?? 0) + totalPadding
+    readonly property real nonAnimHeight: (content.item?.nonAnimHeight ?? 0) + totalPadding
     property real offsetScale: shouldBeActive ? 0 : 1
     property real sidebarLerp
 
@@ -85,22 +85,65 @@ Item {
         Anim {}
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property var props: root.props
+        property ScreenState screenState: root.screenState
+        property BarPopouts.Wrapper popouts: root.popouts
+        property matrix4x4 deformMatrix: root.deformMatrix
+        property bool active: root.shouldBeActive || root.visible
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load utilities content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                props: content.props,
+                screenState: content.screenState,
+                popouts: content.popouts,
+                deformMatrix: content.deformMatrix
+            });
+            item.implicitWidth = Qt.binding(() => root.implicitWidth - root.totalPadding);
+            item.deformMatrix = Qt.binding(() => content.deformMatrix);
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.margins: Tokens.padding.large
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        asynchronous: true
-        active: root.shouldBeActive || root.visible
-
-        sourceComponent: Content {
-            implicitWidth: root.implicitWidth - root.totalPadding
-            props: root.props
-            screenState: root.screenState
-            popouts: root.popouts
-            deformMatrix: root.deformMatrix
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+    }
+
+    Timer {
+        interval: 600
+        running: Config.utilities.enabled
+        onTriggered: content.load()
     }
 }

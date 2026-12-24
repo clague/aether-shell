@@ -1,12 +1,12 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Widgets
 import Aether.Config
 import Aether.I18n
 import qs.components
+import qs.components.images
 import qs.services
 import qs.modules.overview
 
@@ -17,29 +17,24 @@ Item {
     required property HyprlandMonitor monitor
     required property int index
     property int cardIndex: index
-    property real baseWidth: 420
-    property real baseHeight: baseWidth * (9 / 16)
+    property real baseWidth: OverviewState.cardWidth
+    property real baseHeight: OverviewState.cardHeight
 
     readonly property bool isFocused: Hypr.focusedWorkspace?.id === modelData?.id
     readonly property bool isActiveOnMonitor: monitor?.activeWorkspace?.id === modelData?.id
-    readonly property bool isSelected: OverviewState.selectedCardIndex === cardIndex
     readonly property var toplevels: OverviewState.getToplevelsForWorkspace(modelData?.id ?? 0)
+    property bool selected: false
 
     signal clicked
 
     implicitWidth: baseWidth
-    implicitHeight: baseHeight + 36
-
-    scale: hoverHandler.hovered || isSelected ? 1.03 : (isFocused ? 1.01 : 1.0)
-
-    Behavior on scale {
-        Anim {}
-    }
+    implicitHeight: baseHeight + 40
 
     DropArea {
         id: dropArea
 
         anchors.fill: parent
+        keys: ["window"]
         onDropped: drop => {
             if (drop.source && root.modelData) {
                 OverviewState.moveWindowToWorkspace(drop.source, root.modelData.id);
@@ -55,6 +50,7 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: Tokens.padding.extraSmall
+        height: Math.ceil(implicitHeight)
         spacing: Tokens.spacing.small
 
         // Workspace number badge
@@ -68,8 +64,7 @@ Item {
             StyledText {
                 anchors.centerIn: parent
                 text: root.modelData?.id ?? ""
-                font.pixelSize: 11
-                font.weight: Font.Bold
+                font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                 color: root.isFocused ? Colours.palette.m3onPrimary : Colours.palette.m3onSurface
             }
         }
@@ -77,8 +72,7 @@ Item {
         // Workspace Name
         StyledText {
             text: root.modelData?.name ?? Tr.tr("Workspace")
-            font.pixelSize: 13
-            font.weight: Font.DemiBold
+            font: Tokens.font.body.builders.large.weight(Font.DemiBold).build()
             color: root.isFocused ? Colours.palette.m3primary : Colours.palette.m3onSurface
             anchors.verticalCenter: parent.verticalCenter
         }
@@ -86,7 +80,7 @@ Item {
         // Focused / Active Status Pill inside Header
         StyledRect {
             implicitWidth: statusText.implicitWidth + 14
-            implicitHeight: 20
+            implicitHeight: Math.max(20, statusText.implicitHeight + 4)
             radius: Tokens.rounding.full
             visible: root.isFocused || root.isActiveOnMonitor
             color: root.isFocused ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHigh
@@ -99,8 +93,7 @@ Item {
 
                 anchors.centerIn: parent
                 text: root.isFocused ? Tr.tr("Focused") : Tr.tr("Active")
-                font.pixelSize: 10
-                font.weight: Font.Bold
+                font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                 color: root.isFocused ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
             }
         }
@@ -118,7 +111,7 @@ Item {
 
             StyledText {
                 text: root.toplevels.length
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -144,14 +137,24 @@ Item {
         radius: Tokens.rounding.large
 
         color: Colours.layer(Colours.palette.m3surfaceContainer, 0)
-        border.width: root.isFocused ? 2 : (hoverHandler.hovered || root.isSelected || dropArea.containsDrag ? 1.5 : 1)
-        border.color: root.isFocused ? Colours.palette.m3primary : (dropArea.containsDrag ? Colours.palette.m3tertiary : (hoverHandler.hovered || root.isSelected ? Colours.palette.m3outline : Colours.palette.m3outlineVariant))
+        border.width: root.isFocused ? 2 : (hoverHandler.hovered || root.selected || dropArea.containsDrag ? 1.5 : 1)
+        border.color: root.isFocused ? Colours.palette.m3primary : (dropArea.containsDrag ? Colours.palette.m3tertiary : (hoverHandler.hovered || root.selected ? Colours.palette.m3outline : Colours.palette.m3outlineVariant))
 
         Behavior on border.color {
             CAnim {}
         }
         Behavior on border.width {
             Anim {}
+        }
+
+        // Below the preview so miniature windows receive clicks and drags; empty areas
+        // fall through to this layer and select the workspace.
+        StateLayer {
+            id: stateLayer
+
+            anchors.fill: parent
+            radius: Tokens.rounding.large
+            onClicked: root.clicked()
         }
 
         // Curved Content Wrapper
@@ -164,21 +167,15 @@ Item {
             Item {
                 anchors.fill: parent
 
-                // Wallpaper preview inside desktop card
-                Image {
+                // Desktop background inside the workspace preview. CachingImage keeps
+                // the decoded card-sized wallpaper in the shared cache so it is ready
+                // when the overview opens, instead of decoding the full wallpaper here.
+                CachingImage {
                     id: wallPreview
 
                     anchors.fill: parent
-                    source: Wallpapers.current ? `file://${Wallpapers.current}` : ""
-                    // The card is a few hundred pixels wide; without a source size Qt decodes
-                    // the wallpaper at file resolution (130MB for an 8K source) per card.
-                    sourceSize: {
-                        const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
-                        return Qt.size(Math.max(1, width * dpr), Math.max(1, height * dpr));
-                    }
-                    fillMode: Image.PreserveAspectCrop
+                    path: Wallpapers.getThumbnailPath(Wallpapers.current)
                     opacity: 0.35
-                    asynchronous: true
                 }
 
                 // Miniature windows viewport
@@ -199,15 +196,6 @@ Item {
                     }
                 }
             }
-        }
-
-        // State layer for card clicks
-        StateLayer {
-            id: stateLayer
-
-            anchors.fill: parent
-            radius: Tokens.rounding.large
-            onClicked: root.clicked()
         }
 
         HoverHandler {

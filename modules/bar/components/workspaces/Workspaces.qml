@@ -14,7 +14,7 @@ StyledClippingRect {
     required property ShellScreen screen
     required property bool fullscreen
 
-    readonly property bool onSpecial: (GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor)?.lastIpcObject?.specialWorkspace?.name !== "" // qmllint disable redundant-optional-chaining
+    readonly property bool onSpecial: ((GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor)?.lastIpcObject?.specialWorkspace?.name ?? "") !== "" // qmllint disable redundant-optional-chaining
     readonly property int activeWsId: GlobalConfig.bar.workspaces.perMonitorWorkspaces ? (Hypr.monitorFor(screen)?.activeWorkspace?.id ?? 1) : Hypr.activeWsId
 
     readonly property var occupied: {
@@ -48,17 +48,55 @@ StyledClippingRect {
             blurMax: 32
         }
 
-        Loader {
-            asynchronous: true
-            active: Config.bar.workspaces.occupiedBg
+        Item {
+            id: occupiedBgHost
+
+            property bool active: Config.bar.workspaces.occupiedBg
+            property var item: null
+            property var component: null
+
+            function load(): void {
+                if (item || !active)
+                    return;
+                if (!component)
+                    component = Qt.createComponent("OccupiedBg.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load occupied background:", component.errorString());
+                    return;
+                }
+                item = component.createObject(occupiedBgHost, {
+                    workspaces: workspaces,
+                    occupied: root.occupied,
+                    groupOffset: root.groupOffset
+                });
+                if (!item)
+                    return;
+                item.anchors.fill = occupiedBgHost;
+                item.workspaces = Qt.binding(() => workspaces);
+                item.occupied = Qt.binding(() => root.occupied);
+                item.groupOffset = Qt.binding(() => root.groupOffset);
+            }
+
+            function unload(): void {
+                if (!item)
+                    return;
+                item.destroy();
+                item = null;
+            }
 
             anchors.fill: parent
             anchors.margins: Tokens.padding.extraSmall
 
-            sourceComponent: OccupiedBg {
-                workspaces: workspaces
-                occupied: root.occupied
-                groupOffset: root.groupOffset
+            onActiveChanged: {
+                if (active)
+                    load();
+                else
+                    unload();
+            }
+
+            Component.onCompleted: {
+                if (active)
+                    load();
             }
         }
 
@@ -123,21 +161,52 @@ StyledClippingRect {
         }
     }
 
-    Loader {
+    Item {
         id: specialWs
 
-        asynchronous: true
+        property bool active: opacity > 0
+        property var item: null
+        property var component: null
+
+        function load(): void {
+            if (item || !active)
+                return;
+            if (!component)
+                component = Qt.createComponent("SpecialWorkspaces.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load special workspaces:", component.errorString());
+                return;
+            }
+            item = component.createObject(specialWs, {
+                screen: root.screen
+            });
+            if (item)
+                item.anchors.fill = specialWs;
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.fill: parent
         anchors.margins: Tokens.padding.extraSmall
 
-        active: opacity > 0
-
         scale: root.onSpecial ? 1 : 0.5
         opacity: root.onSpecial ? 1 : 0
 
-        sourceComponent: SpecialWorkspaces {
-            screen: root.screen
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
+        }
+
+        Component.onCompleted: {
+            if (active)
+                load();
         }
 
         Behavior on scale {

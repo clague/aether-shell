@@ -5,7 +5,6 @@ import Quickshell
 import Aether.Config
 import qs.components
 import qs.components.effects
-import qs.modules.launcher.services
 
 Item {
     id: root
@@ -46,24 +45,65 @@ Item {
     layer.smooth: true
     layer.effect: BicubicLayer {}
 
-    Component.onCompleted: Qt.callLater(() => Apps) // Load apps on init
-
     Behavior on offsetScale {
         Anim {}
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property ScreenState screenState: root.screenState
+        property var panels: root.panels
+        property real maxHeight: root.maxHeight
+        property bool active: root.shouldBeActive || root.visible
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load launcher content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                screenState: content.screenState,
+                panels: content.panels,
+                maxHeight: content.maxHeight
+            });
+            item.maxHeight = Qt.binding(() => content.maxHeight);
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        active: root.shouldBeActive || root.visible
-
-        sourceComponent: Content {
-            screenState: root.screenState
-            panels: root.panels
-            maxHeight: root.maxHeight
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+    }
+
+    Timer {
+        interval: 300
+        running: Config.launcher.enabled
+        onTriggered: content.load()
     }
 }

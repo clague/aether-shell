@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Hyprland
-import Quickshell.Wayland
 import Quickshell.Widgets
 import Aether.Config
 import Aether.I18n
@@ -91,15 +90,22 @@ Item {
                                 anchors.fill: parent
 
                                 // Live Wayland Screencopy preview of the window
-                                ScreencopyView {
+                                SafeScreencopy {
                                     id: screencopy
 
                                     anchors.fill: parent
                                     captureSource: itemCard.modelData?.wayland ?? null // qmllint disable unresolved-type
+                                    sourceRevision: {
+                                        const ipc = itemCard.modelData?.lastIpcObject;
+                                        return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
+                                    }
+                                    sourceTitle: itemCard.modelData?.title ?? ""
                                     live: true
+                                    stabilizeDelay: 80
+                                    highQualityScaling: true
                                     constraintSize.width: root.cardWidth
                                     constraintSize.height: root.cardHeight
-                                    visible: captureSource !== null
+                                    visible: screencopy.captureSource !== null
                                 }
 
                                 // Top Bar Header Overlay
@@ -130,8 +136,7 @@ Item {
 
                                         StyledText {
                                             text: itemCard.modelData?.title || itemCard.ipc.class || Tr.tr("Window")
-                                            font.pixelSize: 11
-                                            font.weight: Font.DemiBold
+                                            font: Tokens.font.body.builders.medium.weight(Font.DemiBold).build()
                                             color: Colours.palette.m3onSurface
                                             elide: Text.ElideRight
                                             width: parent.width - 20 - 24 - Tokens.spacing.small * 2
@@ -154,7 +159,7 @@ Item {
                                     anchors.left: parent.left
                                     anchors.margins: Tokens.padding.small
                                     implicitWidth: wsText.implicitWidth + 16
-                                    implicitHeight: 22
+                                    implicitHeight: Math.max(22, wsText.implicitHeight + 4)
                                     radius: Tokens.rounding.full
                                     color: itemCard.isFocused ? Colours.palette.m3primaryContainer : Colours.palette.m3surfaceContainerHighest
                                     opacity: 0.95
@@ -164,8 +169,7 @@ Item {
 
                                         anchors.centerIn: parent
                                         text: itemCard.modelData?.workspace?.name ?? Tr.tr("WS")
-                                        font.pixelSize: 10
-                                        font.weight: Font.Medium
+                                        font: Tokens.font.label.builders.medium.weight(Font.Medium).build()
                                         color: itemCard.isFocused ? Colours.palette.m3onPrimaryContainer : Colours.palette.m3onSurfaceVariant
                                     }
                                 }
@@ -210,7 +214,7 @@ Item {
 
         StyledText {
             text: Tr.tr("No active windows open")
-            font.pixelSize: 14
+            font: Tokens.font.body.large
             color: Colours.palette.m3onSurfaceVariant
             anchors.horizontalCenter: parent.horizontalCenter
         }

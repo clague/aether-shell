@@ -347,13 +347,13 @@ Item {
         }
         DelegateChoice {
             roleValue: "dock"
-            delegate: EntryWrapper {
+            delegate: LazyEntry {
                 Layout.fillWidth: true
                 visible: !root.fullscreen
-
-                Dock {
-                    bar: root
-                }
+                sourceFile: "components/Dock.qml"
+                sourceProperties: ({
+                        bar: root
+                    })
             }
         }
         DelegateChoice {
@@ -392,23 +392,23 @@ Item {
         }
         DelegateChoice {
             roleValue: "github"
-            delegate: EntryWrapper {
+            delegate: LazyEntry {
                 visible: enabled && !root.fullscreen && GithubStore.available
-
-                GithubActivity {
-                    popouts: root.popouts
-                }
+                sourceFile: "components/GithubActivity.qml"
+                sourceProperties: ({
+                        popouts: root.popouts
+                    })
             }
         }
         DelegateChoice {
             roleValue: "spotify"
-            delegate: EntryWrapper {
+            delegate: LazyEntry {
                 visible: enabled && !root.fullscreen && (!Config.bar.spotify.autoHide || Players.list.length > 0)
-
-                Spotify {
-                    objectName: "taskbarSpotify"
-                    popouts: root.popouts
-                }
+                sourceFile: "components/Spotify.qml"
+                sourceProperties: ({
+                        objectName: "taskbarSpotify",
+                        popouts: root.popouts
+                    })
             }
         }
         DelegateChoice {
@@ -451,5 +451,21 @@ Item {
         implicitHeight: item?.implicitHeight ?? 0
 
         children: item
+    }
+
+    component LazyEntry: EntryWrapper {
+        property string sourceFile
+        property var sourceProperties: ({})
+
+        function loadContent(): void {
+            const component = Qt.createComponent(Qt.resolvedUrl(sourceFile));
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load bar entry:", component.errorString());
+                return;
+            }
+            item = component.createObject(this, sourceProperties);
+        }
+
+        Component.onCompleted: loadContent()
     }
 }

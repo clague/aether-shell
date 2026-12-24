@@ -6,6 +6,7 @@ import Aether.Config
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.services.cold
 import qs.utils
 
 Item {

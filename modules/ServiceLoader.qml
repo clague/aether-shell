@@ -14,20 +14,15 @@ Scope {
         Notifs;
         Players;
         Brightness;
-        Weather.reload();
 
         if (GlobalConfig.aether.variants.dock === AetherVariant.Op)
             DockPins;
 
-        Pomodoro;
         Displays;
         DoctorWatchdog;
         Density;
         Glass;
         Motion;
         AppFonts;
-
-        if (GlobalConfig.utilities.vpn.enabled)
-            VPN;
     }
 }

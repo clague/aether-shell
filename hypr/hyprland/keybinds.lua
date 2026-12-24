@@ -67,6 +67,7 @@ create_bind(vars.kbShowSidebar, hl.dsp.global("aether:sidebar"))
 create_bind(vars.kbClearNotifs, hl.dsp.global("aether:clearNotifs"), locked)
 create_bind(vars.kbShowPanels, hl.dsp.global("aether:showall"))
 create_bind(vars.kbLock, hl.dsp.global("aether:lock"))
+create_bind("SUPER + grave", hl.dsp.global("aether:workspaceOverview")) -- Toggle workspace overview
 
 -- Restore lock
 create_bind(vars.kbRestoreLock, function()

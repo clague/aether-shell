@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell.Hyprland
-import Quickshell.Wayland
 import Quickshell.Widgets
 import Aether.Config
 import Aether.I18n
@@ -30,10 +29,10 @@ Item {
     readonly property real monW: (monitor?.width && monitor.width > 0) ? monitor.width : 1920
     readonly property real monH: (monitor?.height && monitor.height > 0) ? monitor.height : 1080
 
-    readonly property real targetX: Math.max(0, Math.min(cardWidth - 20, (at[0] - monX) / monW * cardWidth))
-    readonly property real targetY: Math.max(0, Math.min(cardHeight - 20, (at[1] - monY) / monH * cardHeight))
-    readonly property real targetW: Math.max(36, Math.min(cardWidth - targetX, size[0] / monW * cardWidth))
-    readonly property real targetH: Math.max(28, Math.min(cardHeight - targetY, size[1] / monH * cardHeight))
+    readonly property real targetX: Math.round(Math.max(0, Math.min(cardWidth - 20, (at[0] - monX) / monW * cardWidth)))
+    readonly property real targetY: Math.round(Math.max(0, Math.min(cardHeight - 20, (at[1] - monY) / monH * cardHeight)))
+    readonly property real targetW: Math.round(Math.max(36, Math.min(cardWidth - targetX, size[0] / monW * cardWidth)))
+    readonly property real targetH: Math.round(Math.max(28, Math.min(cardHeight - targetY, size[1] / monH * cardHeight)))
 
     x: targetX
     y: targetY
@@ -43,6 +42,7 @@ Item {
     // Drag support
     Drag.active: dragArea.drag.active
 
+    Drag.keys: ["window"]
     Drag.source: root.modelData
     Drag.hotSpot.x: width / 2
     Drag.hotSpot.y: height / 2
@@ -89,15 +89,22 @@ Item {
             Item {
                 anchors.fill: parent
 
-                ScreencopyView {
+                SafeScreencopy {
                     id: screencopy
 
                     anchors.fill: parent
                     captureSource: root.modelData?.wayland ?? null // qmllint disable unresolved-type
+                    sourceRevision: {
+                        const ipc = root.modelData?.lastIpcObject;
+                        return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
+                    }
+                    sourceTitle: root.modelData?.title ?? ""
                     live: true
+                    stabilizeDelay: 80
+                    highQualityScaling: true
                     constraintSize.width: Math.max(1, root.targetW)
                     constraintSize.height: Math.max(1, root.targetH)
-                    visible: captureSource !== null
+                    visible: screencopy.captureSource !== null
                 }
 
                 // Top bar overlay on top of the live screencopy
@@ -107,7 +114,7 @@ Item {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: Math.min(24, Math.max(18, root.height * 0.28))
+                    height: Math.round(Math.min(28, Math.max(22, root.height * 0.28)))
                     radius: Tokens.rounding.small
                     color: Colours.layer(Colours.palette.m3surfaceContainerHighest, 1)
                     opacity: hoverHandler.hovered || screencopy.captureSource === null ? 0.95 : 0.75
@@ -139,8 +146,7 @@ Item {
                             id: titleText
 
                             text: root.modelData?.title || root.ipc.class || Tr.tr("Window")
-                            font.pixelSize: Math.max(8, Math.min(11, topBar.height * 0.6))
-                            font.weight: Font.DemiBold
+                            font: Tokens.font.label.builders.medium.weight(Font.DemiBold).build()
                             color: Colours.palette.m3onSurface
                             elide: Text.ElideRight
                             width: parent.width - icon.width - Tokens.spacing.extraSmall
@@ -169,18 +175,38 @@ Item {
         MouseArea {
             id: dragArea
 
+            property bool wasDragged: false
+            property real pressX: 0
+            property real pressY: 0
+
             anchors.fill: parent
             hoverEnabled: true
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             drag.target: root
+            drag.axis: Drag.XAndYAxis
 
-            drag.onActiveChanged: {
-                if (drag.active) {
-                    root.parent.parent.Drag.start();
+            onPressed: mouse => {
+                wasDragged = false;
+                pressX = mouse.x;
+                pressY = mouse.y;
+            }
+
+            onPositionChanged: mouse => {
+                if (Math.abs(mouse.x - pressX) > 5 || Math.abs(mouse.y - pressY) > 5)
+                    wasDragged = true;
+            }
+
+            onReleased: {
+                if (wasDragged) {
+                    root.Drag.drop();
+                    root.x = Qt.binding(() => root.targetX);
+                    root.y = Qt.binding(() => root.targetY);
                 }
             }
 
             onClicked: mouse => {
+                if (wasDragged)
+                    return;
                 if (mouse.button === Qt.MiddleButton) {
                     OverviewState.closeWindow(root.modelData);
                 } else if (mouse.button === Qt.LeftButton) {

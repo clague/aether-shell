@@ -82,7 +82,8 @@ def gen_sequences(colours: dict[str, str]) -> str:
     10: foreground
     11: background
     12: cursor
-    17: selection
+    17: selection background
+    19: selection foreground
     4:
         0 - 7: normal colours
         8 - 15: bright colours
@@ -93,6 +94,7 @@ def gen_sequences(colours: dict[str, str]) -> str:
         + hex_to_ansi(colours["surface"], 11)
         + hex_to_ansi(colours["secondary"], 12)
         + hex_to_ansi(colours["secondary"], 17)
+        + hex_to_ansi(colours["onSecondary"], 19)
         + hex_to_ansi(colours["term0"], 4, 0)
         + hex_to_ansi(colours["term1"], 4, 1)
         + hex_to_ansi(colours["term2"], 4, 2)

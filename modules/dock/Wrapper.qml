@@ -39,21 +39,79 @@ Item {
         Anim {}
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property ScreenState screenState: root.screenState
+        property var panels: root.panels
+        property bool active: root.shouldBeActive || root.visible
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load dock content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                screenState: content.screenState,
+                panels: content.panels,
+                editMode: root.editMode
+            });
+            item.editMode = Qt.binding(() => root.editMode);
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        active: root.shouldBeActive || root.visible
-
-        sourceComponent: Content {
-            screenState: root.screenState
-            panels: root.panels
-            editMode: root.editMode
-            onEditModeChanged: root.editMode = editMode
-            onContextMenuOpenChanged: root.contextMenuOpen = contextMenuOpen
-            onContextMenuHeightChanged: root.contextMenuHeight = contextMenuHeight
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+
+        Connections {
+            function onEditModeChanged() {
+                if (content.item)
+                    root.editMode = content.item.editMode;
+            }
+
+            function onContextMenuOpenChanged() {
+                if (content.item)
+                    root.contextMenuOpen = content.item.contextMenuOpen;
+            }
+
+            function onContextMenuHeightChanged() {
+                if (content.item)
+                    root.contextMenuHeight = content.item.contextMenuHeight;
+            }
+
+            target: content.item
+        }
+    }
+
+    Timer {
+        interval: 900
+        running: Config.dock.enabled && GlobalConfig.aether.variants.dock === AetherVariant.Op
+        onTriggered: content.load()
     }
 }

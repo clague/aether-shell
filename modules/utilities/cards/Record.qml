@@ -9,6 +9,7 @@ import qs.components
 import qs.components.controls
 import qs.components.misc
 import qs.services
+import qs.services.cold
 
 StyledRect {
     id: root

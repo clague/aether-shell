@@ -5,7 +5,6 @@ import Aether
 import Aether.Config // qmllint disable unused-imports
 import qs.components.misc
 import qs.services
-import qs.modules.nexus
 
 Scope {
     id: root
@@ -35,7 +34,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "nexus"
         description: "Open nexus"
-        onPressed: WindowFactory.create()
+        onPressed: NexusTarget.createWindow()
     }
 
     // The mouse's back/forward buttons only reach Qt for some device codes; the compositor
@@ -315,15 +314,15 @@ Scope {
 
     IpcHandler {
         function open(): void {
-            WindowFactory.create();
+            NexusTarget.createWindow();
         }
 
         function openPage(page: int): void {
-            WindowFactory.openPage(page);
+            NexusTarget.openPage(page);
         }
 
         function openPageAt(page: int, sub: int, row: string): void {
-            WindowFactory.openPageAt(page, sub, row);
+            NexusTarget.openPageAt(page, sub, row);
         }
 
         target: "nexus"

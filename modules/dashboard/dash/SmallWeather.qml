@@ -2,6 +2,7 @@ import QtQuick
 import Aether.Config
 import qs.components
 import qs.services
+import qs.services.cold.weather
 
 Item {
     id: root

@@ -253,33 +253,85 @@ WlSessionLockSurface {
             rotation: 180
         }
 
-        Content {
+        Item {
             id: content
 
-            isPortrait: root.isPortrait
-            lockHeight: root.lockHeight
+            property var item: null
+            property var component: null
+
+            function loadContent(): void {
+                if (item)
+                    return;
+                if (!component)
+                    component = Qt.createComponent("Content.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load lock content:", component.errorString());
+                    return;
+                }
+                item = component.createObject(content, {
+                    lock: root,
+                    isPortrait: root.isPortrait,
+                    lockHeight: root.lockHeight
+                });
+                if (!item)
+                    return;
+                item.anchors.fill = content;
+                item.isPortrait = Qt.binding(() => root.isPortrait);
+                item.lockHeight = Qt.binding(() => root.lockHeight);
+            }
 
             anchors.centerIn: parent
             width: (root.isPortrait ? lockContent.lockShort : lockContent.lockLong) - Tokens.padding.extraLargeIncreased
             height: (root.isPortrait ? lockContent.lockLong : lockContent.lockShort) - Tokens.padding.extraLargeIncreased
 
-            lock: root
             opacity: 0
             scale: 0
+
+            Component.onCompleted: loadContent()
         }
     }
 
     // Confirmation for the lock screen's session buttons. Loaded rather than merely hidden:
     // it is only reachable through requestPowerConfirm() below.
-    Loader {
+    Item {
+        id: powerConfirmHost
+
+        property bool active: root.powerConfirmActive
+        property var item: null
+        property var component: null
+
+        function load(): void {
+            if (item || !active)
+                return;
+            if (!component)
+                component = Qt.createComponent("PowerConfirm.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load power confirmation:", component.errorString());
+                return;
+            }
+            item = component.createObject(powerConfirmHost, {
+                active: root.powerConfirmActive,
+                blurSource: lockContent
+            });
+            if (!item)
+                return;
+            item.active = Qt.binding(() => root.powerConfirmActive);
+            item.blurSource = Qt.binding(() => lockContent);
+            item.command = Qt.binding(() => root.powerConfirmCommand);
+            item.accepted.connect(() => root.powerConfirmActive = false); // qmllint disable missing-property
+            item.cancelled.connect(() => root.powerConfirmActive = false); // qmllint disable missing-property
+        }
+
         anchors.fill: parent
 
-        sourceComponent: PowerConfirm {
-            active: root.powerConfirmActive
-            blurSource: lockContent
-            command: root.powerConfirmCommand
-            onAccepted: root.powerConfirmActive = false
-            onCancelled: root.powerConfirmActive = false
+        onActiveChanged: {
+            if (active)
+                load();
+        }
+
+        Component.onCompleted: {
+            if (active)
+                load();
         }
     }
 }

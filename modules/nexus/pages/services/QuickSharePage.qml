@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import Aether.Config
 import Aether.I18n
-import qs.services
+import qs.services.cold
 import qs.modules.nexus.common
 
 PageBase {

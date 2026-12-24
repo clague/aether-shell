@@ -99,8 +99,7 @@ StyledRect {
 
                     StyledText {
                         text: tabItem.modelData.name
-                        font.pixelSize: 12
-                        font.weight: tabItem.isSelected ? Font.Bold : Font.Medium
+                        font: Tokens.font.label.builders.large.weight(tabItem.isSelected ? Font.Bold : Font.Medium).build()
                         color: tabItem.isSelected ? Colours.palette.m3onSecondaryContainer : Colours.palette.m3onSurfaceVariant
                         anchors.verticalCenter: parent.verticalCenter
                     }

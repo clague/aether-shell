@@ -36,6 +36,7 @@ Singleton {
 
     // --- Routing & Combined Output ---
     property var streamTargets: ({})
+
     property bool combinedSinkEnabled: false
     property var combinedSinkMembers: []
     property var sinkVolumeTrims: ({})
@@ -348,48 +349,54 @@ Singleton {
         }
     }
 
-    function playSound(sfx: SoundEffect, setting: bool): void {
+    function playSound(name: string, setting: bool): void {
         if (!GlobalConfig.audio.sounds.enabled || !setting)
             return;
-        sfx.play();
+        if (!sounds.active)
+            sounds.active = true;
+        if (sounds.item)
+            sounds.item.play(name);
     }
 
     function playNotification(): void {
-        if (GlobalConfig.audio.sounds.enabled) {
-            notificationSound.play();
-        }
+        if (!GlobalConfig.audio.sounds.enabled)
+            return;
+        if (!sounds.active)
+            sounds.active = true;
+        if (sounds.item)
+            sounds.item.play("notification");
     }
 
     function playCameraClick(): void {
-        playSound(sfxCameraClick, GlobalConfig.audio.sounds.cameraClick);
+        playSound("cameraClick", GlobalConfig.audio.sounds.cameraClick);
     }
 
     function playChargingStarted(): void {
-        playSound(sfxChargingStarted, GlobalConfig.audio.sounds.chargingStarted);
+        playSound("chargingStarted", GlobalConfig.audio.sounds.chargingStarted);
     }
 
     function playEffectTick(): void {
-        playSound(sfxEffectTick, GlobalConfig.audio.sounds.effectTick);
+        playSound("effectTick", GlobalConfig.audio.sounds.effectTick);
     }
 
     function playLock(): void {
-        playSound(sfxLock, GlobalConfig.audio.sounds.lock);
+        playSound("lock", GlobalConfig.audio.sounds.lock);
     }
 
     function playUnlock(): void {
-        playSound(sfxUnlock, GlobalConfig.audio.sounds.unlock);
+        playSound("unlock", GlobalConfig.audio.sounds.unlock);
     }
 
     function playLowBattery(): void {
-        playSound(sfxLowBattery, GlobalConfig.audio.sounds.lowBattery);
+        playSound("lowBattery", GlobalConfig.audio.sounds.lowBattery);
     }
 
     function playVideoRecord(): void {
-        playSound(sfxVideoRecord, GlobalConfig.audio.sounds.screenRecord);
+        playSound("videoRecord", GlobalConfig.audio.sounds.screenRecord);
     }
 
     function playVideoStop(): void {
-        playSound(sfxVideoStop, GlobalConfig.audio.sounds.screenRecord);
+        playSound("videoStop", GlobalConfig.audio.sounds.screenRecord);
     }
 
     onSinkChanged: {
@@ -537,66 +544,93 @@ Singleton {
             }
         }
     }
-    SoundEffect {
-        id: sfxCameraClick
 
-        source: Qt.resolvedUrl("../assets/sounds/camera_click.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+    Loader {
+        id: sounds
 
-    SoundEffect {
-        id: sfxChargingStarted
+        active: false
 
-        source: Qt.resolvedUrl("../assets/sounds/ChargingStarted.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+        sourceComponent: Item {
+            readonly property var soundMap: ({
+                    cameraClick: sfxCameraClick,
+                    chargingStarted: sfxChargingStarted,
+                    effectTick: sfxEffectTick,
+                    lock: sfxLock,
+                    unlock: sfxUnlock,
+                    lowBattery: sfxLowBattery,
+                    videoRecord: sfxVideoRecord,
+                    videoStop: sfxVideoStop,
+                    notification: notificationSound
+                })
 
-    SoundEffect {
-        id: sfxEffectTick
+            function play(name: string): void {
+                const sfx = soundMap[name];
+                if (sfx)
+                    sfx.play();
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/Effect_Tick.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxCameraClick
 
-    SoundEffect {
-        id: sfxLock
+                source: Qt.resolvedUrl("../assets/sounds/camera_click.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/Lock.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxChargingStarted
 
-    SoundEffect {
-        id: sfxUnlock
+                source: Qt.resolvedUrl("../assets/sounds/ChargingStarted.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/Unlock.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxEffectTick
 
-    SoundEffect {
-        id: sfxLowBattery
+                source: Qt.resolvedUrl("../assets/sounds/Effect_Tick.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/LowBattery.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxLock
 
-    SoundEffect {
-        id: sfxVideoRecord
+                source: Qt.resolvedUrl("../assets/sounds/Lock.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/VideoRecord.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxUnlock
 
-    SoundEffect {
-        id: sfxVideoStop
+                source: Qt.resolvedUrl("../assets/sounds/Unlock.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/VideoStop.wav")
-        volume: GlobalConfig.audio.sounds.sfxVolume
-    }
+            SoundEffect {
+                id: sfxLowBattery
 
-    SoundEffect {
-        id: notificationSound
+                source: Qt.resolvedUrl("../assets/sounds/LowBattery.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
 
-        source: Qt.resolvedUrl("../assets/sounds/notifications/" + GlobalConfig.audio.sounds.notificationSound)
-        volume: GlobalConfig.audio.sounds.notificationVolume
+            SoundEffect {
+                id: sfxVideoRecord
+
+                source: Qt.resolvedUrl("../assets/sounds/VideoRecord.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
+
+            SoundEffect {
+                id: sfxVideoStop
+
+                source: Qt.resolvedUrl("../assets/sounds/VideoStop.wav")
+                volume: GlobalConfig.audio.sounds.sfxVolume
+            }
+
+            SoundEffect {
+                id: notificationSound
+
+                source: Qt.resolvedUrl("../assets/sounds/notifications/" + GlobalConfig.audio.sounds.notificationSound)
+                volume: GlobalConfig.audio.sounds.notificationVolume
+            }
+        }
     }
 }

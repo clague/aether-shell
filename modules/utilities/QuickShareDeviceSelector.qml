@@ -11,6 +11,7 @@ import qs.components.controls
 import qs.components.effects
 import qs.components.filedialog
 import qs.services
+import qs.services.cold
 
 Loader {
     id: root

@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -40,9 +41,32 @@ Scope {
                     id: empty
                 }
 
-                Picker {
-                    loader: root
-                    screen: win.modelData
+                Item {
+                    id: pickerHost
+
+                    property var picker: null
+                    property var pickerComponent: null
+
+                    function loadPicker(): void {
+                        if (picker)
+                            return;
+                        if (!pickerComponent)
+                            pickerComponent = Qt.createComponent("Picker.qml");
+                        if (pickerComponent.status !== Component.Ready) {
+                            console.warn("Failed to load screenshot picker:", pickerComponent.errorString());
+                            return;
+                        }
+                        picker = pickerComponent.createObject(pickerHost, {
+                            loader: root,
+                            screen: win.modelData
+                        });
+                        picker.width = Qt.binding(() => pickerHost.width);
+                        picker.height = Qt.binding(() => pickerHost.height);
+                    }
+
+                    anchors.fill: parent
+
+                    Component.onCompleted: loadPicker()
                 }
             }
         }

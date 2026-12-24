@@ -81,6 +81,11 @@ Item {
                 }
                 return client.wayland; // qmllint disable unresolved-type
             }
+            sourceRevision: {
+                const ipc = root.client?.lastIpcObject;
+                return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
+            }
+            sourceTitle: root.client?.title ?? ""
             live: visible
             constraintSize.width: (root.client && root.client.lastIpcObject.size && root.client.lastIpcObject.size[1] > 0) ? parent.height * Math.min(root.screen.width / root.screen.height, root.client.lastIpcObject.size[0] / root.client.lastIpcObject.size[1]) : parent.height
             constraintSize.height: parent.height

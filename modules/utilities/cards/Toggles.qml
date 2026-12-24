@@ -11,8 +11,8 @@ import Aether.State
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.services.cold
 import qs.modules.background
-import qs.modules.nexus
 import qs.modules.bar.popouts as BarPopouts
 
 StyledRect {
@@ -118,7 +118,7 @@ StyledRect {
                         isToggle: false
                         onClicked: {
                             root.screenState.utilities = false;
-                            WindowFactory.create();
+                            NexusTarget.createWindow();
                         }
                     }
                 }

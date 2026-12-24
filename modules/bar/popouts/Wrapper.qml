@@ -6,8 +6,6 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Aether.Config
 import qs.components
-import qs.modules.nexus
-import qs.modules.windowinfo
 
 Item {
     id: root
@@ -22,7 +20,7 @@ Item {
 
     readonly property real nonAnimWidth: content.shouldBeActive ? content.implicitWidth : winfo.shouldBeActive ? winfo.implicitWidth : nexus.shouldBeActive ? nexus.implicitWidth : content.implicitWidth
     readonly property real nonAnimHeight: content.shouldBeActive ? content.implicitHeight : winfo.shouldBeActive ? winfo.implicitHeight : nexus.shouldBeActive ? nexus.implicitHeight : content.implicitHeight
-    readonly property Item current: (content.item as Content)?.current ?? null
+    readonly property Item current: content.item?.current ?? null
     readonly property bool isDetached: detachedMode.length > 0
     readonly property bool sidebarOpen: popoutState.sidebarOpen
     readonly property bool isDockPopout: currentName === "dockhover" || currentName === "dockcontext" || currentName === "activewindow" || currentName === "github"
@@ -74,7 +72,7 @@ Item {
     Keys.onEscapePressed: {
         // Forward escape to password popout if active, otherwise close
         if (currentName === "wirelesspassword" && content.item) {
-            const passwordPopout = (content.item as Content)?.children.find(c => c.name === "wirelesspassword");
+            const passwordPopout = content.item?.children.find(c => c.name === "wirelesspassword");
             if (passwordPopout && passwordPopout.item) {
                 passwordPopout.item.closeDialog();
                 return;
@@ -123,59 +121,166 @@ Item {
         value: WlrKeyboardFocus.OnDemand
     }
 
-    Comp {
+    Item {
         id: content
 
-        shouldBeActive: root.hasCurrent && !root.detachedMode
+        property bool shouldBeActive: root.hasCurrent && !root.detachedMode
+        property var item: null
+        property var component: null
+
+        function ensureLoaded(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load bar popout content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                popouts: popoutState
+            });
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
+
         anchors.fill: parent
-
-        sourceComponent: Content {
-            popouts: popoutState
-        }
-    }
-
-    Comp {
-        id: winfo
-
-        shouldBeActive: root.detachedMode === "winfo"
-        anchors.centerIn: parent
-
-        sourceComponent: WindowInfo {
-            screen: root.screen
-            clientAddress: popoutState.selectedClientAddress
-        }
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
+        visible: opacity > 0
+        opacity: shouldBeActive ? 1 : 0
 
         onShouldBeActiveChanged: {
-            if (!shouldBeActive) {
-                popoutState.selectedClientAddress = "";
+            if (shouldBeActive)
+                ensureLoaded();
+            else if (opacity === 0)
+                unload();
+        }
+
+        onOpacityChanged: {
+            if (opacity === 0 && !shouldBeActive)
+                unload();
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
             }
         }
     }
 
-    Comp {
+    Item {
+        id: winfo
+
+        property bool shouldBeActive: root.detachedMode === "winfo"
+        property var item: null
+        property var component: null
+
+        function ensureLoaded(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("../../windowinfo/WindowInfo.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load window info:", component.errorString());
+                return;
+            }
+            item = component.createObject(winfo, {
+                screen: root.screen,
+                clientAddress: popoutState.selectedClientAddress
+            });
+            item.screen = Qt.binding(() => root.screen);
+            item.clientAddress = Qt.binding(() => popoutState.selectedClientAddress);
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
+
+        anchors.centerIn: parent
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
+        visible: opacity > 0
+        opacity: shouldBeActive ? 1 : 0
+
+        onShouldBeActiveChanged: {
+            if (shouldBeActive) {
+                ensureLoaded();
+            } else {
+                if (opacity === 0)
+                    unload();
+                popoutState.selectedClientAddress = "";
+            }
+        }
+
+        onOpacityChanged: {
+            if (opacity === 0 && !shouldBeActive)
+                unload();
+        }
+
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
+            }
+        }
+    }
+
+    Item {
         id: nexus
 
-        shouldBeActive: root.detachedMode === "any"
+        property bool shouldBeActive: root.detachedMode === "any"
+        property var popout: null
+        property var popoutComponent: null
+
+        function ensureLoaded(): void {
+            if (popout)
+                return;
+            if (!popoutComponent)
+                popoutComponent = Qt.createComponent("NexusPopout.qml");
+            if (popoutComponent.status === Component.Ready)
+                popout = popoutComponent.createObject(nexus, {
+                    wrapper: root
+                });
+            else
+                console.warn("Failed to load NexusPopout.qml:", popoutComponent.errorString());
+        }
+
+        function unload(): void {
+            if (!popout)
+                return;
+            popout.destroy();
+            popout = null;
+        }
+
         anchors.centerIn: parent
+        implicitWidth: popout ? popout.implicitWidth : 0
+        implicitHeight: popout ? popout.implicitHeight : 0
+        visible: opacity > 0
+        opacity: shouldBeActive ? 1 : 0
 
-        sourceComponent: ClipRect {
-            radius: Tokens.rounding.extraLarge
-            implicitWidth: nexusInner.implicitWidth
-            implicitHeight: nexusInner.implicitHeight
+        onShouldBeActiveChanged: {
+            if (shouldBeActive)
+                ensureLoaded();
+            else if (opacity === 0)
+                unload();
+        }
 
-            Nexus {
-                id: nexusInner
+        onOpacityChanged: {
+            if (opacity === 0 && !shouldBeActive)
+                unload();
+        }
 
-                anchors.fill: parent
-                nState.screen: root.screen
-                nState.animatingContainer: nexus.opacity < 1
-                // The bar can detach the popout straight onto a settings page. Look the page up
-                // by its mode so reordering the Nexus sidebar does not silently open the wrong one.
-                nState.currentPageIdx: {
-                    const i = PageRegistry.pages.findIndex(p => p.mode === root.queuedMode);
-                    return i >= 0 ? i : 0;
-                }
-                onClose: root.close()
+        Behavior on opacity {
+            Anim {
+                type: Anim.DefaultEffects
             }
         }
     }
@@ -196,54 +301,9 @@ Item {
         }
     }
 
-    component Comp: Loader {
-        id: comp
-
-        property bool shouldBeActive
-
-        active: false
-        opacity: 0
-
-        // Makes the loader load on the same frame shouldBeActive becomes true, which ensures size is set
-        states: State {
-            name: "active"
-            when: comp.shouldBeActive
-
-            PropertyChanges {
-                comp.opacity: 1
-                comp.active: true
-            }
-        }
-
-        transitions: [
-            Transition {
-                from: ""
-                to: "active"
-
-                SequentialAnimation {
-                    PropertyAction {
-                        property: "active"
-                    }
-                    Anim {
-                        type: Anim.DefaultEffects
-                        property: "opacity"
-                    }
-                }
-            },
-            Transition {
-                from: "active"
-                to: ""
-
-                SequentialAnimation {
-                    Anim {
-                        type: Anim.DefaultEffects
-                        property: "opacity"
-                    }
-                    PropertyAction {
-                        property: "active"
-                    }
-                }
-            }
-        ]
+    Timer {
+        interval: 1100
+        running: true
+        onTriggered: content.ensureLoaded()
     }
 }

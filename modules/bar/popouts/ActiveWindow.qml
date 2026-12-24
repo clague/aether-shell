@@ -102,6 +102,11 @@ Item {
                     }
                     return top.wayland; // qmllint disable unresolved-type
                 }
+                sourceRevision: {
+                    const ipc = Hypr.activeToplevel?.lastIpcObject;
+                    return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
+                }
+                sourceTitle: Hypr.activeToplevel?.title ?? ""
                 live: visible
 
                 constraintSize.width: Tokens.sizes.bar.windowPreviewSize

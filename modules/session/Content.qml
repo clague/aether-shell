@@ -47,6 +47,11 @@ Column {
                         topBtn.forceActiveFocus();
                 }
 
+                function onSessionChanged(): void {
+                    if (topBtn.index === 0 && root.screenState.session)
+                        topBtn.forceActiveFocus();
+                }
+
                 target: root.screenState
             }
         }

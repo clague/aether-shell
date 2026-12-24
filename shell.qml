@@ -16,21 +16,35 @@ import qs.utils
 import qs.modules
 import qs.modules.areapicker
 import qs.modules.background
-import qs.modules.displays
+import qs.modules.displays // qmllint disable unused-imports
 import qs.modules.drawers
 import qs.modules.lock
-import qs.modules.overview
 import qs.modules.polkit
 import qs.modules.quicknote
 import qs.modules.screenshoteditor
-import qs.modules.shimeji
+import qs.modules.shimeji // qmllint disable unused-imports
+import qs.modules.windowinfo // qmllint disable unused-imports
 import qs.daemons
 
 ShellRoot {
     id: root
 
     // Force service initialization
-    property var _arpcInit: DiscordRPC
+    property var _arpcInit: GlobalConfig.services.arpcEnabled ? Qt.createQmlObject(`
+        import QtQuick
+        import qs.services.cold
+
+        QtObject {
+            readonly property var service: DiscordRPC
+        }`, root, "DiscordRPCInit.qml") : null
+
+    property var _vpnInit: GlobalConfig.utilities.vpn.enabled ? Qt.createQmlObject(`
+        import QtQuick
+        import qs.services.cold
+
+        QtObject {
+            readonly property var service: VPN
+        }`, root, "VPNInit.qml") : null
 
     property var _gameModeInit: GameMode
 
@@ -45,10 +59,6 @@ ShellRoot {
         Notifs;
         Players;
         Brightness;
-        Weather.reload();
-
-        if (GlobalConfig.utilities.vpn.enabled)
-            VPN;
 
         // MiDnight's calendar needs its events fetched once at startup.
         PastafarianCalendar.reload();
@@ -65,8 +75,17 @@ ShellRoot {
 
     // Modules
     Background {}
-    DesktopLyricsOverlay {}
-    BadAppleOverlay {}
+
+    Loader {
+        active: GlobalConfig.background.desktopLyrics.enabled && GlobalConfig.background.desktopLyrics.overlay
+
+        source: "modules/background/DesktopLyricsOverlay.qml"
+    }
+    Loader {
+        active: GlobalConfig.aether.features.badApple && BadApplePlayer.shouldPlay
+
+        source: "modules/background/BadAppleOverlay.qml"
+    }
 
     Drawers {}
 
@@ -80,7 +99,7 @@ ShellRoot {
     Loader {
         active: GlobalConfig.aether.features.overview && GlobalConfig.aether.variants.overview === AetherVariant.Op
 
-        sourceComponent: Overview {}
+        source: "modules/overview/Overview.qml"
     }
     AreaPicker {}
     ScreenshotEditor {}
@@ -92,9 +111,21 @@ ShellRoot {
         sourceComponent: QuickNote {}
     }
 
-    DisplayConfirm {}
-    DisplayChooser {}
-    DisplayProfileAsk {}
+    Loader {
+        active: Displays.pending
+
+        source: "modules/displays/DisplayConfirm.qml"
+    }
+    Loader {
+        active: Displays.chooser !== null
+
+        source: "modules/displays/DisplayChooser.qml"
+    }
+    Loader {
+        active: Displays.profileToApply !== null
+
+        source: "modules/displays/DisplayProfileAsk.qml"
+    }
     Lock {
         id: lock
     }
@@ -102,10 +133,43 @@ ShellRoot {
     PolkitModule {}
 
     Variants {
-        model: Quickshell.screens.filter(s => (GlobalConfig.shimeji?.enabled ?? false) && (GlobalConfig.shimeji?.directory.length ?? 0) > 0 && !Strings.testRegexList(GlobalConfig.shimeji?.excludedScreens ?? [], s.name))
+        model: Quickshell.screens
 
-        Shimeji {
-            shimejiCount: GlobalConfig.shimeji?.count ?? 1
+        Item {
+            id: shimejiHost
+
+            required property ShellScreen modelData
+
+            readonly property bool shouldLoad: (GlobalConfig.shimeji?.enabled ?? false) && (GlobalConfig.shimeji?.directory.length ?? 0) > 0 && !Strings.testRegexList(GlobalConfig.shimeji?.excludedScreens ?? [], modelData.name)
+            property var window: null
+            property var component: null
+
+            function loadWindow(): void {
+                if (!component)
+                    component = Qt.createComponent("modules/shimeji/Shimeji.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load shimeji:", component.errorString());
+                    return;
+                }
+                window = component.createObject(shimejiHost, {
+                    modelData: shimejiHost.modelData,
+                    shimejiCount: GlobalConfig.shimeji?.count ?? 1
+                });
+                window.shimejiCount = Qt.binding(() => GlobalConfig.shimeji?.count ?? 1);
+            }
+
+            function sync(): void {
+                if (shouldLoad && !window)
+                    loadWindow();
+                else if (!shouldLoad && window) {
+                    window.destroy();
+                    window = null;
+                }
+            }
+
+            Component.onCompleted: sync()
+
+            onShouldLoadChanged: sync()
         }
     }
 

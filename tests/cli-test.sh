@@ -60,6 +60,21 @@ check "scheme name is written" catppuccin "$name"
 check "scheme flavour is written" mocha "$flavour"
 check "scheme mode is written" dark "$mode"
 
+# The selection background is light; without OSC 19 selecting text leaves it in the
+# default light foreground and nearly unreadable (foot reads 17 as background, 19 as text).
+seq_check=$(python3 - "$ROOT" "$scheme_state" <<'PY'
+import json, sys
+sys.path.insert(0, sys.argv[1] + "/cli")
+from aether_cli.utils.theme import gen_sequences
+colours = json.load(open(sys.argv[2]))["colours"]
+seq = gen_sequences(colours)
+fg = colours["onSecondary"]
+want = f"\x1b]19;rgb:{fg[0:2]}/{fg[2:4]}/{fg[4:6]}\x1b\\"
+print("ok" if want in seq and "\x1b]17;" in seq else "missing")
+PY
+)
+check "terminal palette sets selection foreground" ok "$seq_check"
+
 # The compositor file must be Lua even when Hyprland cannot be reached (this test has no
 # socket): conf content in current.lua breaks the whole config at the next login.
 check "hypr scheme is Lua" "return {" \

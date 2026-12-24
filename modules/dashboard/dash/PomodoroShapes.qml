@@ -4,6 +4,7 @@ import QtQuick
 import M3Shapes
 import qs.components
 import qs.services
+import qs.services.cold
 
 Item {
     id: root

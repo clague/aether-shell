@@ -6,20 +6,24 @@ management or were replaced by Hyprland Lua, and clipboard/emoji are the launche
 
 import sys
 from argparse import ArgumentParser, Namespace
+from importlib import import_module
 
-from aether_cli.subcommands import (
-    browser,
-    clipboard,
-    hypr,
-    record,
-    scheme,
-    screenshot,
-    shell,
-    wallpaper,
-)
-from aether_cli.utils.paths import wallpapers_dir
+from aether_cli.utils.paths import wallpaper_path_path, wallpapers_dir
 from aether_cli.utils.scheme import get_scheme_names, scheme_variants
-from aether_cli.utils.wallpaper import get_wallpaper
+
+
+def _command(module: str, name: str = "Command"):
+    def load(args: Namespace):
+        return getattr(import_module(module), name)(args)
+
+    return load
+
+
+def _current_wallpaper() -> str | None:
+    try:
+        return wallpaper_path_path.read_text()
+    except OSError:
+        return None
 
 
 def parse_args() -> tuple[ArgumentParser, Namespace]:
@@ -32,7 +36,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     shell_parser = command.add_parser("shell", help="start or message the shell")
-    shell_parser.set_defaults(cls=shell.Command)
+    shell_parser.set_defaults(cls=_command("aether_cli.subcommands.shell"))
     shell_parser.add_argument(
         "message", nargs="*", help="a message to send to the shell"
     )
@@ -57,7 +61,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     scheme_command = scheme_parser.add_subparsers(title="subcommands")
 
     listing = scheme_command.add_parser("list", help="list available schemes")
-    listing.set_defaults(cls=scheme.List)
+    listing.set_defaults(cls=_command("aether_cli.subcommands.scheme", "List"))
     listing.add_argument("-n", "--names", action="store_true", help="list scheme names")
     listing.add_argument(
         "-f", "--flavours", action="store_true", help="list scheme flavours"
@@ -68,7 +72,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     get = scheme_command.add_parser("get", help="get scheme properties")
-    get.set_defaults(cls=scheme.Get)
+    get.set_defaults(cls=_command("aether_cli.subcommands.scheme", "Get"))
     get.add_argument(
         "-n", "--name", action="store_true", help="print the current scheme name"
     )
@@ -85,7 +89,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     preview = scheme_command.add_parser(
         "preview", help="print a scheme without applying it"
     )
-    preview.set_defaults(cls=scheme.Preview)
+    preview.set_defaults(cls=_command("aether_cli.subcommands.scheme", "Preview"))
     preview.add_argument(
         "-n",
         "--name",
@@ -101,7 +105,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     setter = scheme_command.add_parser("set", help="set the current scheme")
-    setter.set_defaults(cls=scheme.Set)
+    setter.set_defaults(cls=_command("aether_cli.subcommands.scheme", "Set"))
     setter.add_argument(
         "--notify", action="store_true", help="send a notification on error"
     )
@@ -123,7 +127,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     shot = command.add_parser("screenshot", help="take a screenshot")
-    shot.set_defaults(cls=screenshot.Command)
+    shot.set_defaults(cls=_command("aether_cli.subcommands.screenshot"))
     shot.add_argument(
         "-w",
         "--window",
@@ -148,7 +152,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     rec = command.add_parser("record", help="start a screen recording")
-    rec.set_defaults(cls=record.Command)
+    rec.set_defaults(cls=_command("aether_cli.subcommands.record"))
     rec.add_argument("-r", "--region", nargs="?", const="slurp", help="record a region")
     rec.add_argument("-s", "--sound", action="store_true", help="record audio")
     rec.add_argument(
@@ -162,12 +166,12 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     wall = command.add_parser("wallpaper", help="manage the wallpaper")
-    wall.set_defaults(cls=wallpaper.Command)
+    wall.set_defaults(cls=_command("aether_cli.subcommands.wallpaper"))
     wall.add_argument(
         "-p",
         "--print",
         nargs="?",
-        const=get_wallpaper(),
+        const=_current_wallpaper(),
         metavar="PATH",
         help="print the scheme for a wallpaper",
     )
@@ -197,7 +201,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     )
 
     delete = command.add_parser("clipboard", help="delete a clipboard history entry")
-    delete.set_defaults(cls=clipboard.Command)
+    delete.set_defaults(cls=_command("aether_cli.subcommands.clipboard"))
     delete.add_argument(
         "-d", "--delete", action="store_true", help="delete from clipboard history"
     )
@@ -209,7 +213,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         "install",
         help="link Aether's Hyprland config into ~/.config/hypr, backing up what is there",
     )
-    hypr_install.set_defaults(cls=hypr.Command)
+    hypr_install.set_defaults(cls=_command("aether_cli.subcommands.hypr"))
 
     browser_parser = command.add_parser(
         "browser", help="connect Firefox/Zen extensions to Aether"
@@ -219,7 +223,7 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         "install",
         help="install the CaelestiaFox, Caelestia Startpage and caelestia-tab native hosts",
     )
-    browser_install.set_defaults(cls=browser.Command)
+    browser_install.set_defaults(cls=_command("aether_cli.subcommands.browser"))
 
     ipc = command.add_parser("ipc", help="call a shell IPC target")
     ipc.set_defaults(cls=None)

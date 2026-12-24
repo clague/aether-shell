@@ -10,6 +10,7 @@ import qs.components.containers
 import qs.components.controls
 import qs.components.images
 import qs.services
+import qs.services.cold
 
 Item {
     id: root

@@ -37,8 +37,45 @@ Item {
         Anim {}
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property Props props: root.props
+        property ScreenState screenState: root.screenState
+        property var popouts: root.popouts
+        property var utilities: root.utilities
+        property bool active: root.shouldBeActive || root.visible || root.isStreaming
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load sidebar content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                props: content.props,
+                screenState: content.screenState,
+                popouts: content.popouts,
+                utilities: content.utilities
+            });
+            item.anchors.fill = content;
+            item.implicitWidth = Qt.binding(() => Tokens.sizes.sidebar.width - content.anchors.leftMargin - content.anchors.margins);
+            item.sidebarStreamingChanged.connect(() => {
+                root.isStreaming = item.sidebarStreaming;
+            });
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.top: parent.top
         anchors.bottom: parent.bottom
@@ -46,16 +83,25 @@ Item {
         anchors.leftMargin: Tokens.padding.large
         anchors.margins: CUtils.clamp(anchors.leftMargin - Config.border.thickness, 0, anchors.leftMargin)
         anchors.bottomMargin: 0
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        active: root.shouldBeActive || root.visible || root.isStreaming
-
-        sourceComponent: Content {
-            implicitWidth: Tokens.sizes.sidebar.width - content.anchors.leftMargin - content.anchors.margins
-            props: root.props
-            screenState: root.screenState
-            popouts: root.popouts
-            utilities: root.utilities
-            onSidebarStreamingChanged: root.isStreaming = sidebarStreaming
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+    }
+
+    Timer {
+        interval: 500
+        running: Config.sidebar.enabled
+        onTriggered: content.load()
     }
 }

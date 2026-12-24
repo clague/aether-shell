@@ -283,8 +283,8 @@ Item {
 
                     clip: true
 
-                    NotifDock {
-                        objectName: "sidebarNotifications"
+                    Item {
+                        id: notifSlide
 
                         anchors.top: parent.top
 
@@ -298,10 +298,6 @@ Item {
 
                         visible: opacity > 0
 
-                        props: root.props
-
-                        screenState: root.screenState
-
                         Behavior on x {
                             Anim {
                                 type: Anim.DefaultSpatial
@@ -312,6 +308,14 @@ Item {
                             Anim {
                                 type: Anim.DefaultSpatial
                             }
+                        }
+
+                        NotifDock {
+                            objectName: "sidebarNotifications"
+
+                            props: root.props
+
+                            screenState: root.screenState
                         }
                     }
 

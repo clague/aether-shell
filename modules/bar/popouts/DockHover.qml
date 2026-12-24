@@ -198,6 +198,11 @@ RowLayout {
                                     }
                                     return card.modelData.wayland;
                                 }
+                                sourceRevision: {
+                                    const ipc = card.modelData?.lastIpcObject;
+                                    return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
+                                }
+                                sourceTitle: card.modelData?.title ?? ""
                                 live: visible
                                 constraintSize.width: card.targetWidth
                                 constraintSize.height: card.targetHeight

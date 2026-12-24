@@ -4,6 +4,7 @@ import QtQuick
 import Aether
 import Aether.Config
 import Aether.Services
+import qs.services
 
 QtObject {
     id: root

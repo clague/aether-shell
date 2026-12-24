@@ -43,14 +43,58 @@ Variants {
         anchors.left: true
         anchors.right: true
 
-        Loader {
+        Item {
             id: lyricsLoader
 
             readonly property int lyricsBarZone: Visibilities.bars.get(win.modelData.name)?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
             readonly property int lyricsBaseMargin: Tokens.padding.large * 2
 
-            asynchronous: true
-            active: win.lyricsVisible
+            property bool active: win.lyricsVisible
+            property var item: null
+            property var component: null
+
+            function load(): void {
+                if (item || !active)
+                    return;
+                if (!component)
+                    component = Qt.createComponent("DesktopLyrics.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load desktop lyrics overlay:", component.errorString());
+                    return;
+                }
+                item = component.createObject(lyricsLoader, {
+                    screen: win.modelData,
+                    wallpaper: null,
+                    absX: lyricsLoader.x,
+                    absY: lyricsLoader.y
+                });
+                if (!item)
+                    return;
+                item.absX = Qt.binding(() => lyricsLoader.x);
+                item.absY = Qt.binding(() => lyricsLoader.y);
+            }
+
+            function unload(): void {
+                if (!item)
+                    return;
+                item.destroy();
+                item = null;
+            }
+
+            implicitWidth: item ? item.implicitWidth : 0
+            implicitHeight: item ? item.implicitHeight : 0
+
+            onActiveChanged: {
+                if (active)
+                    load();
+                else
+                    unload();
+            }
+
+            Component.onCompleted: {
+                if (active)
+                    load();
+            }
 
             anchors.margins: lyricsBaseMargin
             anchors.leftMargin: Config.bar.position === "left" ? lyricsBaseMargin + lyricsBarZone : lyricsBaseMargin
@@ -160,13 +204,6 @@ Variants {
 
             transitions: Transition {
                 AnchorAnim {}
-            }
-
-            sourceComponent: DesktopLyrics {
-                screen: win.modelData
-                wallpaper: null
-                absX: lyricsLoader.x
-                absY: lyricsLoader.y
             }
         }
     }

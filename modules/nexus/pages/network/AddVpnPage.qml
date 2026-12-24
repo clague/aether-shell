@@ -8,6 +8,7 @@ import Aether.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.services.cold
 import qs.modules.nexus.common
 
 // Add or edit a VPN provider. editingVpnIndex (-1 = add) is read from NexusState.

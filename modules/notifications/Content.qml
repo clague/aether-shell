@@ -146,7 +146,8 @@ Item {
 
         required property NotifData modelData
         required property int index
-        readonly property alias nonAnimHeight: notif.nonAnimHeight
+        property var notif: null
+        readonly property real nonAnimHeight: notif ? notif.nonAnimHeight : 0
         property int idx
 
         onIndexChanged: {
@@ -154,8 +155,8 @@ Item {
                 idx = index;
         }
 
-        implicitWidth: notif.implicitWidth
-        implicitHeight: notif.implicitHeight + (idx === 0 ? 0 : Tokens.spacing.medium)
+        implicitWidth: notif ? notif.implicitWidth : 0
+        implicitHeight: (notif ? notif.implicitHeight : 0) + (idx === 0 ? 0 : Tokens.spacing.medium)
 
         ListView.onRemove: removeAnim.start()
 
@@ -183,9 +184,9 @@ Item {
                 value: 1
             }
             Anim {
-                target: notif
+                target: notifClip
                 property: "x"
-                to: (notif.x >= 0 ? root.implicitWidth : -root.implicitWidth) * 2
+                to: (notifClip.x >= 0 ? root.implicitWidth : -root.implicitWidth) * 2
                 duration: Tokens.anim.durations.normal
                 easing: Tokens.anim.emphasized
             }
@@ -197,20 +198,37 @@ Item {
         }
 
         ClipRect {
+            id: notifClip
+
+            property var notification: wrapper.notif
+
+            function loadNotification(): void {
+                if (wrapper.notif)
+                    return;
+                const component = Qt.createComponent("Notification.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load notification:", component.errorString());
+                    return;
+                }
+                const item = component.createObject(notifClip, {
+                    modelData: wrapper.modelData,
+                    implicitWidth: root.implicitWidth - root.padding - root.clampedPadding
+                });
+                if (!item)
+                    return;
+                item.implicitWidth = Qt.binding(() => root.implicitWidth - root.padding - root.clampedPadding); // qmllint disable missing-property
+                wrapper.notif = item;
+            }
+
             anchors.top: parent.top
             anchors.topMargin: wrapper.idx === 0 ? 0 : Tokens.spacing.medium
 
             color: "transparent"
-            radius: notif.radius
-            implicitWidth: notif.implicitWidth
-            implicitHeight: notif.implicitHeight
+            radius: notification ? notification.radius : 0
+            implicitWidth: notification ? notification.implicitWidth : 0
+            implicitHeight: notification ? notification.implicitHeight : 0
 
-            Notification {
-                id: notif
-
-                modelData: wrapper.modelData
-                implicitWidth: root.implicitWidth - root.padding - root.clampedPadding
-            }
+            Component.onCompleted: loadNotification()
         }
     }
 

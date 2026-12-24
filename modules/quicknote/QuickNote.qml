@@ -47,15 +47,38 @@ Scope {
 
                     anchors.left: true
 
-                    QuickNoteContent {
-                        id: content
+                    Item {
+                        id: contentHost
+
+                        property var content: null
+                        property var contentComponent: null
+
+                        function loadContent(): void {
+                            if (content)
+                                return;
+                            if (!contentComponent)
+                                contentComponent = Qt.createComponent("QuickNoteContent.qml");
+                            if (contentComponent.status !== Component.Ready) {
+                                console.warn("Failed to load quick note content:", contentComponent.errorString());
+                                return;
+                            }
+                            content = contentComponent.createObject(contentHost, {
+                                screen: win.screen
+                            });
+                            content.width = Qt.binding(() => contentHost.width);
+                            content.height = Qt.binding(() => contentHost.height);
+                        }
 
                         anchors.fill: parent
 
-                        screen: win.screen
+                        Component.onCompleted: loadContent()
 
-                        onCloseRequested: {
-                            scope.screenState.quicknote = false;
+                        Connections {
+                            function onCloseRequested() {
+                                scope.screenState.quicknote = false;
+                            }
+
+                            target: contentHost.content
                         }
                     }
                 }

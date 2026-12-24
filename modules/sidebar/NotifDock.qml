@@ -160,8 +160,10 @@ Item {
             anchors.fill: parent
             active: root.gameActive
             visible: active
-            sourceComponent: DinoGame {
-                onExit: root.gameActive = false
+            source: "../../components/DinoGame.qml"
+
+            onLoaded: {
+                item.exit.connect(() => root.gameActive = false); // qmllint disable missing-property
             }
         }
     }

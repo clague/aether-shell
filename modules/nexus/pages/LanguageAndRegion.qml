@@ -9,6 +9,7 @@ import Aether.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.services.cold.weather
 import qs.modules.nexus.common
 
 PageBase {

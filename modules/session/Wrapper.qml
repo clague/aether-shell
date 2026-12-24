@@ -33,16 +33,56 @@ Item {
         Anim {}
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property ScreenState screenState: root.screenState
+        property bool active: root.shouldBeActive || root.visible
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load session content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                screenState: content.screenState
+            });
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        active: root.shouldBeActive || root.visible
-
-        sourceComponent: Content {
-            screenState: root.screenState
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+    }
+
+    Timer {
+        interval: 800
+        running: Config.session.enabled
+        onTriggered: content.load()
     }
 }

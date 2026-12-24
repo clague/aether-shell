@@ -42,23 +42,26 @@ Item {
             spacing: Tokens.spacing.small
 
             StyledRect {
-                implicitWidth: 20
-                implicitHeight: 18
+                id: escKey
+
+                implicitWidth: escText.implicitWidth + Tokens.padding.small
+                implicitHeight: escText.implicitHeight + Tokens.padding.extraSmall
                 radius: Tokens.rounding.small
                 color: Colours.palette.m3surfaceContainerHighest
 
                 StyledText {
+                    id: escText
+
                     anchors.centerIn: parent
                     text: Tr.tr("Esc")
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
+                    font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                     color: Colours.palette.m3onSurfaceVariant
                 }
             }
 
             StyledText {
                 text: Tr.tr("Close")
-                font.pixelSize: 12
+                font: Tokens.font.label.large
                 color: Colours.palette.m3onSurface
                 anchors.verticalCenter: parent.verticalCenter
             }

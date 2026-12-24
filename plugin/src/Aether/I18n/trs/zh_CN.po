@@ -8036,8 +8036,8 @@ msgstr "在主面板时钟中显示秒数"
 msgid "Download & Set"
 msgstr "下载并设置"
 #: modules/
-msgid "Drag"
-msgstr "拖动"
+msgid "Middle Drag"
+msgstr "中键拖动"
 #: modules/
 msgid "Edit"
 msgstr "编辑"

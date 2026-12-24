@@ -3,7 +3,6 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell.Hyprland
 import Aether.Config
-import qs.components
 import qs.services
 import qs.modules.overview
 
@@ -13,86 +12,178 @@ Item {
     required property HyprlandMonitor monitor
 
     readonly property var workspaces: OverviewState.getNormalWorkspaces(monitor)
-    readonly property real cardWidth: 420
+    readonly property real cardWidth: OverviewState.cardWidth
+    readonly property real cardHeight: OverviewState.cardHeight
     readonly property real cardSpacing: Tokens.spacing.large
-    readonly property real sidePadding: Math.max(Tokens.padding.large, (root.width - cardWidth) / 2)
+    readonly property real rowHeight: cardHeight + 40
+    // Bigger thumbnails, wrapped into rows instead of one long horizontal strip.
+    readonly property int maxColumns: Math.max(1, Math.min(4, Math.floor((root.width - Tokens.padding.large * 2 + cardSpacing) / (cardWidth + cardSpacing))))
+    readonly property int columns: {
+        const count = root.workspaces.length;
+        if (count <= 0)
+            return 1;
+        const limit = count <= 2 ? count : (count <= 4 ? 2 : (count <= 8 ? 3 : 4));
+        return Math.max(1, Math.min(limit, root.maxColumns));
+    }
+    readonly property int rowCount: root.workspaces.length > 0 ? Math.ceil(root.workspaces.length / root.columns) : 0
+    readonly property real rowWidth: root.columns * (cardWidth + cardSpacing) - cardSpacing
+    readonly property int selectedIndex: root.workspaces.length > 0 ? Math.max(0, Math.min(root.workspaces.length - 1, OverviewState.selectedCardIndex)) : 0
+    readonly property int selectedRow: Math.floor(root.selectedIndex / root.columns)
+    readonly property int selectedColumn: root.selectedIndex % root.columns
+    readonly property real selectedCardCenterX: {
+        const rowStart = root.selectedRow * root.columns;
+        const rowCards = Math.min(root.columns, root.workspaces.length - rowStart);
+        const rowContentWidth = rowCards * root.cardWidth + Math.max(0, rowCards - 1) * root.cardSpacing;
+        const rowOffset = (root.rowWidth - rowContentWidth) / 2;
+        return rowOffset + root.selectedColumn * (root.cardWidth + root.cardSpacing) + root.cardWidth / 2;
+    }
+    readonly property real selectedCardCenterY: root.selectedRow * (root.rowHeight + root.cardSpacing) + root.rowHeight / 2
+    property bool animationsReady: false
 
     signal closeRequested
 
-    function centerFocusedWorkspace(): void {
-        const focusedId = Hypr.focusedWorkspace?.id;
-        const idx = root.workspaces.findIndex(w => w && w.id === focusedId);
-        if (idx >= 0) {
-            const targetX = idx * (cardWidth + cardSpacing);
-            flickable.contentX = Math.max(0, Math.min(Math.max(0, flickable.contentWidth - flickable.width), targetX));
-        } else {
-            flickable.contentX = 0;
+    function clampSelection(): void {
+        const count = root.workspaces.length;
+        if (count === 0)
+            return;
+        if (OverviewState.selectedCardIndex < 0 || OverviewState.selectedCardIndex >= count) {
+            const focusedId = Hypr.focusedWorkspace?.id;
+            const idx = root.workspaces.findIndex(w => w && w.id === focusedId);
+            OverviewState.selectedCardIndex = idx >= 0 ? idx : 0;
         }
     }
 
-    implicitWidth: parent.width
-    implicitHeight: 360
-
-    Component.onCompleted: Qt.callLater(centerFocusedWorkspace)
-
-    Connections {
-        function onFocusedWorkspaceChanged(): void {
-            root.centerFocusedWorkspace();
-        }
-
-        target: Hypr
+    function selectIndex(index: int): bool {
+        const count = root.workspaces.length;
+        if (count === 0)
+            return false;
+        const target = Math.max(0, Math.min(count - 1, index));
+        if (OverviewState.selectedCardIndex === target)
+            return false;
+        OverviewState.selectedCardIndex = target;
+        return true;
     }
 
-    Connections {
-        function onWorkspacesChanged(): void {
-            Qt.callLater(root.centerFocusedWorkspace);
-        }
-
-        target: root
+    function stepSelection(steps: int): bool {
+        return root.selectIndex(root.selectedIndex - steps);
     }
 
-    Flickable {
-        id: flickable
+    function moveSelection(dx: int, dy: int): bool {
+        if (dx === 0 && dy === 0)
+            return false;
+        return root.selectIndex(root.selectedIndex + (dy !== 0 ? dy * root.columns : dx));
+    }
 
-        anchors.top: parent.top
-        anchors.bottom: pagination.top
-        anchors.bottomMargin: Tokens.padding.medium
-        anchors.left: parent.left
-        anchors.right: parent.right
-        contentWidth: row.implicitWidth + root.sidePadding * 2
-        contentHeight: height
-        clip: false
-        boundsBehavior: Flickable.StopAtBounds
+    function workspaceOccupied(wsId: int): bool {
+        if (Hypr.toplevels.values.some(t => t && t.workspace && t.workspace.id === wsId))
+            return true;
+        const monId = root.monitor?.id ?? -1;
+        return Hypr.workspaces.values.some(w => {
+            if (!w || w.id !== wsId || (w.name ?? "").startsWith("special:"))
+                return false;
+            return monId >= 0 && w.monitor && w.monitor.id !== monId;
+        });
+    }
 
-        Behavior on contentX {
-            NumberAnimation {
-                duration: 250
-                easing.type: Easing.OutCubic
-            }
+    function edgeWorkspaceId(direction: int): int {
+        const ids = root.workspaces.map(w => w.id).filter(id => id > 0);
+        if (ids.length === 0)
+            return 1;
+        if (direction > 0) {
+            let id = Math.max(...ids) + 1;
+            while (root.workspaceOccupied(id))
+                id++;
+            return id;
         }
+        let id = Math.min(...ids) - 1;
+        while (id >= 1 && root.workspaceOccupied(id))
+            id--;
+        return id >= 1 ? id : -1;
+    }
+
+    function moveToEdgeWorkspace(source: var, direction: int): void {
+        if (!source)
+            return;
+        const target = root.edgeWorkspaceId(direction);
+        if (target >= 1)
+            OverviewState.moveWindowToWorkspace(source, target);
+    }
+
+    Component.onCompleted: {
+        root.clampSelection();
+        Qt.callLater(() => root.animationsReady = true);
+    }
+
+    onWorkspacesChanged: root.clampSelection()
+
+    Item {
+        id: viewport
+
+        anchors.fill: parent
+        clip: true
 
         Item {
             id: container
 
-            width: flickable.contentWidth
-            height: flickable.height
+            anchors.fill: parent
 
-            Row {
-                id: row
+            Column {
+                id: gridColumn
 
-                x: root.sidePadding
-                anchors.verticalCenter: parent.verticalCenter
+                x: Math.round(root.width / 2 - root.selectedCardCenterX)
+                y: Math.round(root.height / 2 - root.selectedCardCenterY)
+                width: root.rowWidth
+                height: implicitHeight
                 spacing: root.cardSpacing
 
+                Behavior on x {
+                    enabled: root.animationsReady
+
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
+                Behavior on y {
+                    enabled: root.animationsReady
+
+                    NumberAnimation {
+                        duration: 180
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
                 Repeater {
-                    model: root.workspaces
+                    model: root.rowCount
 
-                    WorkspaceCard {
-                        baseWidth: root.cardWidth
-                        monitor: root.monitor
+                    Item {
+                        id: rowHost
 
-                        onClicked: {
-                            OverviewState.focusWorkspace(modelData.id, () => root.closeRequested());
+                        required property int index
+                        readonly property int startIndex: this.index * root.columns
+                        readonly property var rowWorkspaces: root.workspaces.slice(startIndex, startIndex + root.columns)
+
+                        width: root.rowWidth
+                        height: root.rowHeight
+
+                        Row {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            spacing: root.cardSpacing
+
+                            Repeater {
+                                model: rowHost.rowWorkspaces
+
+                                WorkspaceCard {
+                                    baseWidth: root.cardWidth
+                                    monitor: root.monitor
+                                    cardIndex: rowHost.startIndex + index
+                                    selected: rowHost.startIndex + index === root.selectedIndex
+
+                                    onClicked: {
+                                        OverviewState.focusWorkspace(modelData.id, () => root.closeRequested());
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -100,34 +191,22 @@ Item {
         }
     }
 
-    // Pagination Dots
-    Row {
-        id: pagination
+    // Detach a window onto an empty workspace on either side of the grid.
+    DropArea {
+        x: 0
+        y: 0
+        width: Math.max(0, gridColumn.x)
+        height: root.height
+        keys: ["window"]
+        onDropped: drop => root.moveToEdgeWorkspace(drop.source, -1)
+    }
 
-        anchors.bottom: parent.bottom
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottomMargin: Tokens.padding.small
-        spacing: Tokens.spacing.small
-        visible: root.workspaces.length > 1
-
-        Repeater {
-            model: root.workspaces.length
-
-            StyledRect {
-                required property int index
-
-                implicitWidth: (Hypr.focusedWorkspace?.id === root.workspaces[this.index]?.id) ? 18 : 6
-                implicitHeight: 6
-                radius: Tokens.rounding.full
-                color: (Hypr.focusedWorkspace?.id === root.workspaces[this.index]?.id) ? Colours.palette.m3primary : Colours.palette.m3surfaceContainerHighest
-
-                Behavior on implicitWidth {
-                    Anim {}
-                }
-                Behavior on color {
-                    CAnim {}
-                }
-            }
-        }
+    DropArea {
+        x: gridColumn.x + gridColumn.width
+        y: 0
+        width: Math.max(0, root.width - x)
+        height: root.height
+        keys: ["window"]
+        onDropped: drop => root.moveToEdgeWorkspace(drop.source, 1)
     }
 }

@@ -33,10 +33,39 @@ Scope {
             anchors.left: true
             anchors.right: true
 
-            Surface {
+            Item {
+                id: surfaceHost
+
+                property var surface: null
+                property var surfaceComponent: null
+
+                function loadSurface(): void {
+                    if (surface)
+                        return;
+                    if (!surfaceComponent)
+                        surfaceComponent = Qt.createComponent("Surface.qml");
+                    if (surfaceComponent.status !== Component.Ready) {
+                        console.warn("Failed to load screenshot editor surface:", surfaceComponent.errorString());
+                        return;
+                    }
+                    surface = surfaceComponent.createObject(surfaceHost, {
+                        imagePath: loader.imagePath
+                    });
+                    surface.width = Qt.binding(() => surfaceHost.width);
+                    surface.height = Qt.binding(() => surfaceHost.height);
+                }
+
                 anchors.fill: parent
-                imagePath: loader.imagePath
-                onClosed: loader.active = false
+
+                Component.onCompleted: loadSurface()
+
+                Connections {
+                    function onClosed() {
+                        loader.active = false;
+                    }
+
+                    target: surfaceHost.surface
+                }
             }
         }
     }

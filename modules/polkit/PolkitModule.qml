@@ -3,26 +3,71 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Services.Polkit 0.1
-import qs.components
 import qs.services
 
 Scope {
     id: root
+
+    property var polkitDialog: null
+    property var askpassDialog: null
+
+    function ensurePolkitDialog(): void {
+        if (root.polkitDialog)
+            return;
+        const component = Qt.createComponent("../../components/PolkitDialog.qml");
+        if (component.status !== Component.Ready) {
+            console.warn("Failed to load polkit dialog:", component.errorString());
+            return;
+        }
+        root.polkitDialog = component.createObject(root, {
+            agent: agent,
+            screen: Quickshell.screens[0]
+        });
+    }
+
+    function ensureAskpassDialog(): void {
+        if (root.askpassDialog)
+            return;
+        const component = Qt.createComponent("AskpassDialog.qml");
+        if (component.status !== Component.Ready) {
+            console.warn("Failed to load askpass dialog:", component.errorString());
+            return;
+        }
+        root.askpassDialog = component.createObject(root, {
+            askpass: Askpass,
+            screen: Quickshell.screens[0]
+        });
+    }
+
+    Component.onCompleted: {
+        if (agent.isActive)
+            ensurePolkitDialog();
+        if (Askpass.active)
+            ensureAskpassDialog();
+    }
 
     PolkitAgent {
         id: agent
         // PolkitAgent handles dbus registration automatically.
     }
 
-    PolkitDialog {
-        agent: agent
-        screen: Quickshell.screens[0]
+    Connections {
+        function onIsActiveChanged() {
+            if (agent.isActive)
+                root.ensurePolkitDialog();
+        }
+
+        target: agent
     }
 
     // The same prompt for programs with no terminal of their own, driven by scripts/askpass.sh
     // (SSH_ASKPASS / SUDO_ASKPASS). It shares the module because both answer the same question.
-    AskpassDialog {
-        askpass: Askpass
-        screen: Quickshell.screens[0]
+    Connections {
+        function onActiveChanged() {
+            if (Askpass.active)
+                root.ensureAskpassDialog();
+        }
+
+        target: Askpass
     }
 }

@@ -8,7 +8,6 @@ import Aether.I18n
 import Aether.Services
 import qs.services
 import qs.utils
-import qs.modules.nexus
 
 Searcher {
     id: root
@@ -57,7 +56,7 @@ Searcher {
                 // CLI's `shell nexus open` sends the call to whichever config the name
                 // resolves to -- not necessarily the one the launcher is running in. See T53.
                 list.screenState.launcher = false;
-                WindowFactory.create();
+                NexusTarget.createWindow();
             } else {
                 list.screenState.launcher = false;
                 if (!SessionManager.exec(command))

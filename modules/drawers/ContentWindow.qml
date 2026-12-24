@@ -10,8 +10,10 @@ import Aether.Blobs
 import Aether.Config
 import qs.components
 import qs.components.containers
+import qs.components.images
 import qs.services
 import qs.modules.bar
+import qs.modules.overview
 
 StyledWindow {
     id: root
@@ -526,6 +528,15 @@ StyledWindow {
 
             fullscreen: root.hasFullscreen
         }
+    }
+
+    // Warm the wallpaper cache at the exact size the OP overview workspace cards draw,
+    // so their desktop background is already available when the overview opens.
+    CachingImage {
+        visible: false
+        width: OverviewState.cardWidth - 2
+        height: OverviewState.cardHeight - 2
+        path: (GlobalConfig.aether.features.overview && GlobalConfig.aether.variants.overview === AetherVariant.Op) ? Wallpapers.getThumbnailPath(Wallpapers.current) : ""
     }
 
     ShellState.ComponentRef {

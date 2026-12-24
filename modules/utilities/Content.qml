@@ -6,6 +6,7 @@ import QtQuick.Layouts
 import Aether.Config
 import qs.components
 import qs.services
+import qs.services.cold
 import qs.modules.bar.popouts as BarPopouts
 
 Item {

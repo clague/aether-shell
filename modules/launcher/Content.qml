@@ -105,6 +105,7 @@ Item {
                         search.text = Visibilities.launcherInitialSearch;
                         Visibilities.launcherInitialSearch = "";
                     }
+                    search.forceActiveFocus();
                 } else {
                     search.text = "";
                 }

@@ -76,6 +76,14 @@ Item {
                 }
                 return win.wayland;
             }
+            sourceRevision: {
+                const win = root.modelData;
+                const ipc = win?.lastIpcObject;
+                if (ipc?.size)
+                    return `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}`;
+                return win?.size ? `${win.size[0]}x${win.size[1]}` : "";
+            }
+            sourceTitle: root.modelData?.title ?? ""
             live: root.list.screenState.launcher && root.opacity > 0
             smooth: !(root.PathView.view?.moving ?? false)
         }

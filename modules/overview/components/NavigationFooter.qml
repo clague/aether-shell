@@ -30,7 +30,7 @@ Item {
 
             StyledText {
                 text: Tr.tr("Navigate")
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -43,7 +43,7 @@ Item {
 
             StyledRect {
                 implicitWidth: enterText.implicitWidth + 14
-                implicitHeight: 22
+                implicitHeight: Math.max(22, enterText.implicitHeight + 4)
                 radius: Tokens.rounding.small
                 color: Colours.palette.m3surfaceContainerHigh
                 border.width: 1
@@ -54,28 +54,27 @@ Item {
 
                     anchors.centerIn: parent
                     text: Tr.tr("Enter")
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
+                    font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                     color: Colours.palette.m3primary
                 }
             }
 
             StyledText {
                 text: Tr.tr("Switch to Workspace")
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
         }
 
-        // 3. Drag Move
+        // 3. Middle Drag Move
         Row {
             spacing: Tokens.spacing.extraSmall
             anchors.verticalCenter: parent.verticalCenter
 
             StyledRect {
                 implicitWidth: dragKeyText.implicitWidth + 14
-                implicitHeight: 22
+                implicitHeight: Math.max(22, dragKeyText.implicitHeight + 4)
                 radius: Tokens.rounding.small
                 color: Colours.palette.m3surfaceContainerHigh
                 border.width: 1
@@ -85,16 +84,15 @@ Item {
                     id: dragKeyText
 
                     anchors.centerIn: parent
-                    text: Tr.tr("Drag")
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
+                    text: Tr.tr("Middle Drag")
+                    font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                     color: Colours.palette.m3primary
                 }
             }
 
             StyledText {
                 text: Tr.tr("Move Window")
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -107,7 +105,7 @@ Item {
 
             StyledRect {
                 implicitWidth: midKeyText.implicitWidth + 14
-                implicitHeight: 22
+                implicitHeight: Math.max(22, midKeyText.implicitHeight + 4)
                 radius: Tokens.rounding.small
                 color: Colours.palette.m3surfaceContainerHigh
                 border.width: 1
@@ -118,15 +116,14 @@ Item {
 
                     anchors.centerIn: parent
                     text: Tr.tr("Middle Click")
-                    font.pixelSize: 10
-                    font.weight: Font.Bold
+                    font: Tokens.font.label.builders.medium.weight(Font.Bold).build()
                     color: Colours.palette.m3primary
                 }
             }
 
             StyledText {
                 text: Tr.tr("Close Window")
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -146,7 +143,7 @@ Item {
 
             StyledText {
                 text: Tr.tr("4-Finger Swipe Gesture")
-                font.pixelSize: 12
+                font: Tokens.font.body.medium
                 color: Colours.palette.m3onSurfaceVariant
                 anchors.verticalCenter: parent.verticalCenter
             }

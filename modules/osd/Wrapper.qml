@@ -99,23 +99,74 @@ Item {
         }
     }
 
-    Loader {
+    Item {
         id: content
+
+        property var item: null
+        property var component: null
+        property Brightness.Monitor monitor: root.monitor
+        property ScreenState screenState: root.screenState
+        property real volume: root.volume
+        property bool muted: root.muted
+        property real sourceVolume: root.sourceVolume
+        property bool sourceMuted: root.sourceMuted
+        property real brightness: root.brightness
+        property bool active: root.shouldBeActive || root.visible
+
+        function load(): void {
+            if (item)
+                return;
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+            if (component.status !== Component.Ready) {
+                console.warn("Failed to load osd content:", component.errorString());
+                return;
+            }
+            item = component.createObject(content, {
+                monitor: content.monitor,
+                screenState: content.screenState,
+                volume: content.volume,
+                muted: content.muted,
+                sourceVolume: content.sourceVolume,
+                sourceMuted: content.sourceMuted,
+                brightness: content.brightness
+            });
+            item.monitor = Qt.binding(() => content.monitor);
+            item.volume = Qt.binding(() => content.volume);
+            item.muted = Qt.binding(() => content.muted);
+            item.sourceVolume = Qt.binding(() => content.sourceVolume);
+            item.sourceMuted = Qt.binding(() => content.sourceMuted);
+            item.brightness = Qt.binding(() => content.brightness);
+        }
+
+        function unload(): void {
+            if (!item)
+                return;
+            item.destroy();
+            item = null;
+        }
 
         anchors.verticalCenter: parent.verticalCenter
         anchors.left: parent.left
+        implicitWidth: item ? item.implicitWidth : 0
+        implicitHeight: item ? item.implicitHeight : 0
 
-        asynchronous: true
-        active: root.shouldBeActive || root.visible
-
-        sourceComponent: Content {
-            monitor: root.monitor
-            screenState: root.screenState
-            volume: root.volume
-            muted: root.muted
-            sourceVolume: root.sourceVolume
-            sourceMuted: root.sourceMuted
-            brightness: root.brightness
+        onActiveChanged: {
+            if (active)
+                load();
+            else
+                unload();
         }
+
+        Component.onCompleted: {
+            if (active)
+                load();
+        }
+    }
+
+    Timer {
+        interval: 700
+        running: Config.osd.enabled
+        onTriggered: content.load()
     }
 }

@@ -155,9 +155,11 @@ ColumnLayout {
             anchors.fill: parent
             active: root.gameActive
             visible: active
-            sourceComponent: DinoGame {
-                dinoSource: Paths.absolutePath(Config.paths.lockNoNotifsPic)
-                onExit: root.gameActive = false
+            source: "../../components/DinoGame.qml"
+
+            onLoaded: {
+                item.dinoSource = Paths.absolutePath(Config.paths.lockNoNotifsPic); // qmllint disable missing-property
+                item.exit.connect(() => root.gameActive = false); // qmllint disable missing-property
             }
         }
     }

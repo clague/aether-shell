@@ -75,22 +75,107 @@ Variants {
                 running: weActive && weDir !== "" && win.contentItem.Config.background.wallpaperEnabled
             }
 
-            Visualiser {
+            Item {
+                id: visualiserHost
+
+                property bool active: Config.background.visualiser.enabled
+                property var item: null
+                property var component: null
+
+                function load(): void {
+                    if (item)
+                        return;
+                    if (!component)
+                        component = Qt.createComponent("Visualiser.qml");
+                    if (component.status !== Component.Ready) {
+                        console.warn("Failed to load background visualiser:", component.errorString());
+                        return;
+                    }
+                    item = component.createObject(visualiserHost, {
+                        screen: win.modelData,
+                        wallpaper: wallpaper
+                    });
+                    if (item)
+                        item.anchors.fill = visualiserHost;
+                }
+
+                function unload(): void {
+                    if (!item)
+                        return;
+                    item.destroy();
+                    item = null;
+                }
+
                 anchors.fill: parent
-                screen: win.modelData
-                wallpaper: wallpaper
                 z: 2
+                visible: active
+
+                onActiveChanged: {
+                    if (active)
+                        load();
+                    else
+                        unload();
+                }
+
+                Component.onCompleted: {
+                    if (active)
+                        load();
+                }
             }
         }
 
-        Loader {
+        Item {
             id: clockLoader
 
             readonly property int clockBarZone: Visibilities.bars.get(win.modelData.name)?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
             readonly property int clockBaseMargin: Tokens.padding.extraLargeIncreased
 
-            asynchronous: true
-            active: Config.background.desktopClock.enabled
+            property bool active: Config.background.desktopClock.enabled
+            property var item: null
+            property var component: null
+
+            function load(): void {
+                if (item || !active)
+                    return;
+                if (!component)
+                    component = Qt.createComponent("DesktopClock.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load desktop clock:", component.errorString());
+                    return;
+                }
+                item = component.createObject(clockLoader, {
+                    wallpaper: behindClock,
+                    absX: clockLoader.x,
+                    absY: clockLoader.y
+                });
+                if (!item)
+                    return;
+                item.wallpaper = behindClock;
+                item.absX = Qt.binding(() => clockLoader.x);
+                item.absY = Qt.binding(() => clockLoader.y);
+            }
+
+            function unload(): void {
+                if (!item)
+                    return;
+                item.destroy();
+                item = null;
+            }
+
+            implicitWidth: item ? item.implicitWidth : 0
+            implicitHeight: item ? item.implicitHeight : 0
+
+            onActiveChanged: {
+                if (active)
+                    load();
+                else
+                    unload();
+            }
+
+            Component.onCompleted: {
+                if (active)
+                    load();
+            }
 
             anchors.margins: clockBaseMargin
             anchors.leftMargin: Config.bar.position === "left" ? clockBaseMargin + clockBarZone : clockBaseMargin
@@ -201,22 +286,60 @@ Variants {
             transitions: Transition {
                 AnchorAnim {}
             }
-
-            sourceComponent: DesktopClock {
-                wallpaper: behindClock
-                absX: clockLoader.x
-                absY: clockLoader.y
-            }
         }
 
-        Loader {
+        Item {
             id: lyricsLoader
 
             readonly property int lyricsBarZone: Visibilities.bars.get(win.modelData.name)?.exclusiveZone ?? (Tokens.sizes.bar.innerWidth + Math.max(Tokens.padding.small, Config.border.thickness))
             readonly property int lyricsBaseMargin: Tokens.padding.large * 2
 
-            asynchronous: true
-            active: Config.background.desktopLyrics.enabled && !Config.background.desktopLyrics.overlay && !(RuntimeState.gameMode && GlobalConfig.utilities.gameMode.disableDesktopLyrics)
+            property bool active: Config.background.desktopLyrics.enabled && !Config.background.desktopLyrics.overlay && !(RuntimeState.gameMode && GlobalConfig.utilities.gameMode.disableDesktopLyrics)
+            property var item: null
+            property var component: null
+
+            function load(): void {
+                if (item || !active)
+                    return;
+                if (!component)
+                    component = Qt.createComponent("DesktopLyrics.qml");
+                if (component.status !== Component.Ready) {
+                    console.warn("Failed to load desktop lyrics:", component.errorString());
+                    return;
+                }
+                item = component.createObject(lyricsLoader, {
+                    screen: win.modelData,
+                    wallpaper: behindClock,
+                    absX: lyricsLoader.x,
+                    absY: lyricsLoader.y
+                });
+                if (!item)
+                    return;
+                item.absX = Qt.binding(() => lyricsLoader.x);
+                item.absY = Qt.binding(() => lyricsLoader.y);
+            }
+
+            function unload(): void {
+                if (!item)
+                    return;
+                item.destroy();
+                item = null;
+            }
+
+            implicitWidth: item ? item.implicitWidth : 0
+            implicitHeight: item ? item.implicitHeight : 0
+
+            onActiveChanged: {
+                if (active)
+                    load();
+                else
+                    unload();
+            }
+
+            Component.onCompleted: {
+                if (active)
+                    load();
+            }
 
             anchors.margins: lyricsBaseMargin
             anchors.leftMargin: Config.bar.position === "left" ? lyricsBaseMargin + lyricsBarZone : lyricsBaseMargin
@@ -326,13 +449,6 @@ Variants {
 
             transitions: Transition {
                 AnchorAnim {}
-            }
-
-            sourceComponent: DesktopLyrics {
-                screen: win.modelData
-                wallpaper: behindClock
-                absX: lyricsLoader.x
-                absY: lyricsLoader.y
             }
         }
     }

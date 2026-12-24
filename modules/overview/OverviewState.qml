@@ -10,17 +10,24 @@ import qs.services
 Singleton {
     id: root
 
+    // Shared by the workspace cards and the thumbnail preloader, so both request the
+    // same image size from the cache provider.
+    readonly property int cardWidth: 600
+    readonly property int cardHeight: Math.round(cardWidth * 9 / 16)
+
     // Tab state: 0 = Workspaces, 1 = Special, 2 = All Windows
     property int activeTab: 0
     property string searchQuery: ""
-    property int selectedCardIndex: 0
+    property int selectedCardIndex: -1
+    property int selectedSpecialIndex: -1
     property int selectedWindowIndex: 0
 
     readonly property list<string> tabNames: [Tr.tr("Workspaces"), Tr.tr("Special"), Tr.tr("All Windows")]
 
     function reset(): void {
         searchQuery = "";
-        selectedCardIndex = 0;
+        selectedCardIndex = -1;
+        selectedSpecialIndex = -1;
         selectedWindowIndex = 0;
     }
 

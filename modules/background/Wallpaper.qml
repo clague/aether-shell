@@ -374,8 +374,7 @@ Item {
                 id: thumbImg
 
                 anchors.fill: parent
-                path: img.verifiedPath
-                source: {
+                path: {
                     if (!img.verifiedPath)
                         return "";
                     if (img.isVideo) {
