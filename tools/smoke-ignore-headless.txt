@@ -69,7 +69,7 @@ Command: QList\("cliphist"
 # watch variables.lua and hyprland/animations.lua. Sway has no Hyprland config to read, and
 # these files are absent in the container by construction. The mirror is inert under sway --
 # that is one of the things this backend trades away, like the hyprland-* protocols above.
-Read of .*/\.config/hypr/(variables\.lua|hyprland/(animations|rules|variables)\.lua) failed: File does not exist
+Read of .*/\.config/hypr/(variables\.lua|hyprland\.lua|hyprland/(animations|rules|variables)\.lua) failed: File does not exist
 
 # The avatar is drawn through Aether's Multimedia image element, which reports a missing
 # file as "Cannot open: file://" rather than the "Source file does not exist" wording the
