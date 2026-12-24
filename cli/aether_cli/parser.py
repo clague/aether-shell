@@ -214,6 +214,9 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         help="link Aether's Hyprland config into ~/.config/hypr, backing up what is there",
     )
     hypr_install.set_defaults(cls=_command("aether_cli.subcommands.hypr"))
+    hypr_install.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
 
     browser_parser = command.add_parser(
         "browser", help="connect Firefox/Zen extensions to Aether"

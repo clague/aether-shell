@@ -382,7 +382,12 @@ check "native hosts read Aether state and push scheme plus wallpaper" "host-ok" 
 mkdir -p "$XDG_CONFIG_HOME/hypr/scheme"
 printf 'return { user = true }\n' >"$XDG_CONFIG_HOME/hypr/hyprland.lua"
 printf 'return {}\n' >"$XDG_CONFIG_HOME/hypr/scheme/current.lua"
-"$AETHER" hypr install >"$work/hypr-install.out" 2>&1
+printf 'n\n' | LANG=C LC_ALL=C "$AETHER" hypr install >"$work/hypr-cancel.out" 2>&1
+grep -q "Install Aether's Hyprland config with these steps?" "$work/hypr-cancel.out" && checks=$((checks + 1))
+grep -q "Cancelled; no configuration was changed." "$work/hypr-cancel.out" && checks=$((checks + 1))
+check "hypr install cancel keeps the old config" "return { user = true }" "$(cat "$XDG_CONFIG_HOME/hypr/hyprland.lua")"
+check "hypr install cancel creates no backup" "0" "$(ls -d "$XDG_CONFIG_HOME"/hypr.aether-backup.* 2>/dev/null | wc -l)"
+LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 "$AETHER" hypr install -y >"$work/hypr-install.out" 2>&1
 check "hypr install links hyprland.lua" "$ROOT/hypr/hyprland.lua" "$(readlink "$XDG_CONFIG_HOME/hypr/hyprland.lua")"
 check "hypr install links the module directory" "$ROOT/hypr/hyprland" "$(readlink "$XDG_CONFIG_HOME/hypr/hyprland")"
 check "hypr install keeps scheme a real directory" "yes" "$([ -d "$XDG_CONFIG_HOME/hypr/scheme" ] && [ ! -L "$XDG_CONFIG_HOME/hypr/scheme" ] && echo yes)"
@@ -390,9 +395,17 @@ check "hypr install links scheme/default.lua" "$ROOT/hypr/scheme/default.lua" "$
 check "hypr install keeps the old scheme colours" "return {}" "$(cat "$XDG_CONFIG_HOME/hypr/scheme/current.lua")"
 backup=$(ls -d "$XDG_CONFIG_HOME"/hypr.aether-backup.* 2>/dev/null | head -1)
 check "hypr install backs the old config up" "return { user = true }" "$(cat "$backup/hyprland.lua" 2>/dev/null)"
-"$AETHER" hypr install >"$work/hypr-install-again.out" 2>&1
+for needle in "这个安装器做了什么" "hypr-vars.lua 的作用" "如何添加自定义配置" "Nexus > Hyprland > 用户配置"; do
+    grep -q "$needle" "$work/hypr-install.out" || { echo "FAIL: missing reminder: $needle" >&2; exit 1; }
+    checks=$((checks + 1))
+done
+LANG=C LC_ALL=C "$AETHER" hypr install >"$work/hypr-install-again.out" 2>&1
 check "hypr install is idempotent" "1" "$(ls -d "$XDG_CONFIG_HOME"/hypr.aether-backup.* 2>/dev/null | wc -l)"
 grep -q "already points at" "$work/hypr-install-again.out" && checks=$((checks + 1))
+for needle in "What this installer does" "What hypr-vars.lua does" "Custom configuration" "Nexus > Hyprland > User configuration"; do
+    grep -q "$needle" "$work/hypr-install-again.out" || { echo "FAIL: missing reminder: $needle" >&2; exit 1; }
+    checks=$((checks + 1))
+done
 
 if "$AETHER" screenshot -w 1 -r >"$work/window-region.out" 2>&1; then
     echo "FAIL: --window and --region were accepted together" >&2
