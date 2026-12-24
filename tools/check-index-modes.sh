@@ -39,7 +39,9 @@ bad=$(printf '%s\n' "$all" | awk '$1 != "100755" { $1=""; $2=""; $3=""; sub(/^ +
     | while IFS= read -r f; do
         # grep -a rather than a command substitution: a $(head -c2) on the repo's binary
         # files (fonts, images) makes bash warn about discarded null bytes on every run.
-        [ -f "$f" ] && head -n 1 "$f" 2>/dev/null | grep -qa '^#!' && echo "$f"
+        # Require an absolute interpreter path: comment banners like "#! ====" in config
+        # files are not shebangs.
+        [ -f "$f" ] && head -n 1 "$f" 2>/dev/null | grep -qaE '^#![[:space:]]*/[^[:space:]]+' && echo "$f"
     done)
 
 if [ -n "$bad" ]; then
