@@ -69,7 +69,6 @@ pkgbase = aether-shell-git
 	optdepends = tesseract: text recognition in the screenshot editor
 	optdepends = tesseract-data-eng: English text recognition
 	optdepends = tesseract-data-chi_sim: Simplified Chinese text recognition
-	optdepends = sddm: optional Aether login theme (installed, not enabled by default)
 	provides = aether-shell
 	conflicts = aether-shell
 	source = aether-shell-git::git+https://github.com/clague/aether-shell.git

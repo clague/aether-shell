@@ -259,15 +259,3 @@ do not change; only the paths that tied them to the installed package were rewri
 | command surface | `cli` | `68d1c64` | `caelestia/data/templates/` (13 of 16 files) | `cli/aether_cli/data/templates/` | `copied` | The three `qtengine` templates (`qtengine.json`, `qtdark.colors`, `qtlight.colors`) are not imported: nothing reads them since the platform theme change. |
 | command surface | `cli` | `68d1c64` | `caelestia/data/emojis.txt` | `cli/aether_cli/data/emojis.txt` | `copied` | 394 KB. Also fixes a hidden dependency: `modules/launcher/services/Emojis.qml` read this file through the absolute `site-packages` path, which pinned the launcher to one Python version. |
 | packaging | `midnight` | `bb7b5657` | `bldit.lua` | _(removed)_ | `superseded` | Unreferenced in this tree (no README or CI mention) and it declared `caelestia-cli` as a global dependency. The shell ships its own command surface now, so both the script and the dependency are gone. |
-
-## Aether SDDM theme — `packaging/sddm-aether/`
-
-Forked from the installed `caelestia-sddm-minimalistv2-git` package (r190.d584aa0,
-`ItsABigIgloo/caelestia-sddm`). Aether owns the working copy here; the old installed theme stays
-as a fallback.
-
-| Area | Decision | Kind | Notes |
-|---|---|---|---|
-| SDDM theme | `caelestia-sddm` | `d584aa0` | `themes/minimalistV2/` | `packaging/sddm-aether/` | `adapted` | Metadata renamed to Aether SDDM; `scripts/sync.sh` rewritten to read `~/.local/state/aether` and render `theme.conf` from `scheme.json` (no `caelestia` CLI); `theme.conf.template` placeholders unchanged. Font stays in `assets/google-sans-flex/` and is copied by the installer. |
-| SDDM password input animation | `aether-lock` | `0d7b47ab` | `modules/lock/center/InputField.qml` | `packaging/sddm-aether/components/PasswordInput.qml` | `adapted` | Ports the lock screen's char pop: shuffled Material 3 shape queue, pop-in, hold, then morph to circle via `ShapeCanvas` and settle. Uses the theme's 15 px dots rather than the lock screen's font-sized glyphs. |
-| SDDM theme install script | _(ours)_ | — | — | `tools/install-sddm-theme.sh` | `reimplemented` | Installs the theme, writes `/etc/sddm.conf.d/zz-aether.conf`, points `cli.json` postHooks at the new sync script, and runs the first sync. |

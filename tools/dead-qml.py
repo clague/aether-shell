@@ -141,12 +141,7 @@ def self_test():
 
 
 def main():
-    files = [
-        f
-        for f in tracked_files("*.qml")
-        # packaging/sddm-aether is a standalone SDDM theme, not shell QML.
-        if not f.startswith("packaging/sddm-aether/")
-    ]
+    files = tracked_files("*.qml")
     texts = {f: (ROOT / f).read_text() for f in files}
     others = tracked_files("*.cpp", "*.hpp", "CMakeLists.txt", "*.json", "qmldir")
     outside = "\n".join((ROOT / f).read_text(errors="ignore") for f in others)

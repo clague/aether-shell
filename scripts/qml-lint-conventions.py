@@ -833,12 +833,8 @@ def main() -> int:
             return 2
         qml_files = [path]
     else:
-        # packaging/sddm-aether is a standalone SDDM theme, not shell QML.
         qml_files = sorted(
-            p
-            for p in REPO_ROOT.rglob("*.qml")
-            if "build" not in p.parts
-            and p.relative_to(REPO_ROOT).parts[:2] != ("packaging", "sddm-aether")
+            p for p in REPO_ROOT.rglob("*.qml") if "build" not in p.parts
         )
 
     fixed = sum(1 for f in qml_files if fix_file(f)) if args.fix else None
