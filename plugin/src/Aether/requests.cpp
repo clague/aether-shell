@@ -67,7 +67,8 @@ void Requests::get(const QUrl& url, const QJSValue& onSuccess, const QJSValue& o
     auto* reply = m_manager->get(request);
 
     QObject::connect(reply, &QNetworkReply::finished, this, [this, reply, onSuccess, onError] {
-        const QString body = QString::fromUtf8(reply->readAll());
+        // A reply that failed before opening still emits finished; readAll() would warn on it.
+        const QString body = reply->isOpen() ? QString::fromUtf8(reply->readAll()) : QString();
 
         QJSValue metadata;
         if (auto* engine = qmlEngine(this))
