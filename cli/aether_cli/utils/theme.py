@@ -43,7 +43,9 @@ def gen_scss(colours: dict[str, str]) -> str:
 def gen_replace(colours: dict[str, str], template: Path, hash: bool = False) -> str:
     new_template = template.read_text()
     for name, colour in colours.items():
-        new_template = new_template.replace(f"{{{{ ${name} }}}}", f"#{colour}" if hash else colour)
+        new_template = new_template.replace(
+            f"{{{{ ${name} }}}}", f"#{colour}" if hash else colour
+        )
     return new_template
 
 
@@ -117,7 +119,20 @@ def gen_sequences(colours: dict[str, str]) -> str:
     )
 
 
-SHELLS = {"sh", "bash", "zsh", "fish", "dash", "ksh", "mksh", "nu", "elvish", "xonsh", "csh", "tcsh"}
+SHELLS = {
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "dash",
+    "ksh",
+    "mksh",
+    "nu",
+    "elvish",
+    "xonsh",
+    "csh",
+    "tcsh",
+}
 
 
 def _comm(pid: int) -> str:
@@ -137,8 +152,7 @@ def _foreground_shell(fd: int) -> bool:
 @log_exception
 def apply_terms(sequences: str) -> None:
     state = c_state_dir / "sequences.txt"
-    state.parent.mkdir(parents=True, exist_ok=True)
-    state.write_text(sequences)
+    atomic_write(state, sequences)
 
     try:
         own_tty = os.ttyname(0)
@@ -267,9 +281,18 @@ def apply_hypr_lua(colours: dict[str, str]) -> None:
 def apply_discord(scss: str) -> None:
     with tempfile.TemporaryDirectory("w") as tmp_dir:
         (Path(tmp_dir) / "_colours.scss").write_text(scss)
-        conf = subprocess.check_output(["sass", "-I", tmp_dir, templates_dir / "discord.scss"], text=True)
+        conf = subprocess.check_output(
+            ["sass", "-I", tmp_dir, templates_dir / "discord.scss"], text=True
+        )
 
-    for client in "Equicord", "Vencord", "BetterDiscord", "equibop", "vesktop", "legcord":
+    for client in (
+        "Equicord",
+        "Vencord",
+        "BetterDiscord",
+        "equibop",
+        "vesktop",
+        "legcord",
+    ):
         atomic_write(config_dir / client / "themes/caelestia.theme.css", conf)
 
 
@@ -315,7 +338,9 @@ def apply_htop(colours: dict[str, str]) -> None:
 def sync_papirus_colors(hex_color: str) -> None:
     """Sync Papirus folder icon colors using hue/saturation analysis"""
     try:
-        result = subprocess.run(["which", "papirus-folders"], capture_output=True, check=False)
+        result = subprocess.run(
+            ["which", "papirus-folders"], capture_output=True, check=False
+        )
         if result.returncode != 0:
             return
     except Exception:
@@ -367,7 +392,9 @@ def sync_papirus_colors(hex_color: str) -> None:
         pass
 
 
-def _determine_hue_color(r: int, g: int, b: int, brightness: int, use_pale: bool) -> str:
+def _determine_hue_color(
+    r: int, g: int, b: int, brightness: int, use_pale: bool
+) -> str:
     if b > r and b > g:
         # Blue dominant
         r_ratio = (r * 100) // b if b > 0 else 0
@@ -418,7 +445,9 @@ def _determine_hue_color(r: int, g: int, b: int, brightness: int, use_pale: bool
 
 
 @log_exception
-def apply_gtk(colours: dict[str, str], mode: str, icon_theme: str | None = None) -> None:
+def apply_gtk(
+    colours: dict[str, str], mode: str, icon_theme: str | None = None
+) -> None:
     gtk_template = gen_replace(colours, templates_dir / "gtk.css", hash=True)
     thunar_template = gen_replace(colours, templates_dir / "thunar.css", hash=True)
 
@@ -427,10 +456,28 @@ def apply_gtk(colours: dict[str, str], mode: str, icon_theme: str | None = None)
         atomic_write_user(gtk_config_dir / "gtk.css", gtk_template)
         atomic_write_user(gtk_config_dir / "thunar.css", thunar_template)
 
-    subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/gtk-theme", "'adw-gtk3-dark'"])
-    subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/color-scheme", f"'prefer-{mode}'"])
-    gtk_icon_theme = icon_theme if icon_theme is not None else f"Papirus-{mode.capitalize()}"
-    subprocess.run(["dconf", "write", "/org/gnome/desktop/interface/icon-theme", f"'{gtk_icon_theme}'"])
+    subprocess.run(
+        ["dconf", "write", "/org/gnome/desktop/interface/gtk-theme", "'adw-gtk3-dark'"]
+    )
+    subprocess.run(
+        [
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/color-scheme",
+            f"'prefer-{mode}'",
+        ]
+    )
+    gtk_icon_theme = (
+        icon_theme if icon_theme is not None else f"Papirus-{mode.capitalize()}"
+    )
+    subprocess.run(
+        [
+            "dconf",
+            "write",
+            "/org/gnome/desktop/interface/icon-theme",
+            f"'{gtk_icon_theme}'",
+        ]
+    )
 
     sync_papirus_colors(colours["primary"])
 
@@ -458,7 +505,10 @@ def apply_chromium(colours: dict[str, str]) -> None:
         if shutil.which(cmd) is None:
             continue
         if not policy_dir.is_dir():
-            subprocess.run(["sudo", "-n", "mkdir", "-p", str(policy_dir)], stderr=subprocess.DEVNULL)
+            subprocess.run(
+                ["sudo", "-n", "mkdir", "-p", str(policy_dir)],
+                stderr=subprocess.DEVNULL,
+            )
         if not policy_dir.is_dir():
             warn(f"Unable to create {policy_dir} directory")
             continue
@@ -466,7 +516,9 @@ def apply_chromium(colours: dict[str, str]) -> None:
         # Use tee instead of atomic_write cause we need sudo
         subprocess.run(
             ["sudo", "-n", "tee", str(policy_dir / "caelestia.json")],
-            input=json.dumps({"BrowserThemeColor": theme_color, "BrowserColorScheme": "device"}),
+            input=json.dumps(
+                {"BrowserThemeColor": theme_color, "BrowserColorScheme": "device"}
+            ),
             text=True,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,

@@ -8,7 +8,13 @@ from pathlib import Path
 
 from aether_cli.utils import hypr
 from aether_cli.utils.notify import close_notification, notify
-from aether_cli.utils.paths import get_config, recording_notif_path, recording_path, recordings_dir
+from aether_cli.utils.paths import (
+    atomic_write,
+    get_config,
+    recording_notif_path,
+    recording_path,
+    recordings_dir,
+)
 
 RECORDER = "gpu-screen-recorder"
 
@@ -56,17 +62,29 @@ class Command:
 
     def run(self) -> None:
         if self.args.pause:
-            subprocess.run(["pkill", "-USR2", "-x", RECORDER], stdout=subprocess.DEVNULL)
+            subprocess.run(
+                ["pkill", "-USR2", "-x", RECORDER], stdout=subprocess.DEVNULL
+            )
         elif self.proc_running():
             self.stop()
         else:
             self.start()
 
     def proc_running(self) -> bool:
-        return subprocess.run(["pidof", RECORDER], stdout=subprocess.DEVNULL).returncode == 0
+        return (
+            subprocess.run(["pidof", RECORDER], stdout=subprocess.DEVNULL).returncode
+            == 0
+        )
 
-    def intersects(self, a: tuple[int, int, int, int], b: tuple[int, int, int, int]) -> bool:
-        return a[0] < b[0] + b[2] and a[0] + a[2] > b[0] and a[1] < b[1] + b[3] and a[1] + a[3] > b[1]
+    def intersects(
+        self, a: tuple[int, int, int, int], b: tuple[int, int, int, int]
+    ) -> bool:
+        return (
+            a[0] < b[0] + b[2]
+            and a[0] + a[2] > b[0]
+            and a[1] < b[1] + b[3]
+            and a[1] + a[3] > b[1]
+        )
 
     def start(self) -> None:
         args = ["-w"]
@@ -91,12 +109,16 @@ class Command:
             r = x, y, w, h
             max_rr = 0
             for monitor in monitors:
-                if self.intersects((monitor["x"], monitor["y"], monitor["width"], monitor["height"]), r):
+                if self.intersects(
+                    (monitor["x"], monitor["y"], monitor["width"], monitor["height"]), r
+                ):
                     rr = round(monitor["refreshRate"])
                     max_rr = max(max_rr, rr)
             args += ["-f", str(max_rr)]
         else:
-            focused_monitor = next(monitor for monitor in monitors if monitor["focused"])
+            focused_monitor = next(
+                monitor for monitor in monitors if monitor["focused"]
+            )
             if focused_monitor:
                 args += [
                     focused_monitor["name"],
@@ -112,7 +134,9 @@ class Command:
             if "record" in config and "extraArgs" in config["record"]:
                 args += config["record"]["extraArgs"]
         except TypeError as e:
-            raise ValueError(f"Config option 'record.extraArgs' should be an array: {e}")
+            raise ValueError(
+                f"Config option 'record.extraArgs' should be an array: {e}"
+            )
 
         recording_path.parent.mkdir(parents=True, exist_ok=True)
         # The recorder outlives this command, so it must not inherit our stdio
@@ -125,7 +149,7 @@ class Command:
         )
 
         notif = notify("-p", "Recording started", "Recording...")
-        recording_notif_path.write_text(notif)
+        atomic_write(recording_notif_path, notif)
 
         try:
             if proc.wait(1) != 0:
@@ -147,7 +171,10 @@ class Command:
             time.sleep(0.1)
 
         # Move to recordings folder
-        new_path = recordings_dir / f"recording_{datetime.now().strftime('%Y%m%d_%H-%M-%S')}.mp4"
+        new_path = (
+            recordings_dir
+            / f"recording_{datetime.now().strftime('%Y%m%d_%H-%M-%S')}.mp4"
+        )
         recordings_dir.mkdir(exist_ok=True, parents=True)
         shutil.move(recording_path, new_path)
 
@@ -159,7 +186,9 @@ class Command:
 
         if self.args.clipboard:
             file_uri = Path(new_path).resolve().as_uri() + "\n"
-            subprocess.run(["wl-copy", "--type", "text/uri-list"], input=file_uri.encode())
+            subprocess.run(
+                ["wl-copy", "--type", "text/uri-list"], input=file_uri.encode()
+            )
 
         recording = new_path.resolve()
 

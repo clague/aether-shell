@@ -1,6 +1,8 @@
 import json
 import shutil
 import subprocess
+import tempfile
+import time
 from argparse import Namespace
 from datetime import datetime
 from pathlib import Path
@@ -14,6 +16,43 @@ from aether_cli.utils.paths import (
     shell_root,
 )
 from aether_cli.utils.windowshot import render, style_from_config
+
+CACHE_KEEP = 100
+CACHE_MAX_AGE = 7 * 24 * 3600
+
+
+def write_bytes_atomic(path: Path, data: bytes) -> None:
+    path.parent.mkdir(exist_ok=True, parents=True)
+    with tempfile.NamedTemporaryFile(
+        dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+    ) as handle:
+        handle.write(data)
+        temp = Path(handle.name)
+    try:
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
+
+
+def prune_cache() -> None:
+    if not screenshots_cache_dir.is_dir():
+        return
+    now = time.time()
+    files = []
+    for path in screenshots_cache_dir.glob("*.png"):
+        try:
+            files.append((path.stat().st_mtime, path))
+        except OSError:
+            continue
+    files.sort(reverse=True)
+    for index, (mtime, path) in enumerate(files):
+        if index < CACHE_KEEP and now - mtime <= CACHE_MAX_AGE:
+            continue
+        try:
+            path.unlink()
+        except OSError:
+            pass
 
 
 class Command:
@@ -115,12 +154,13 @@ class Command:
         self._editor(self._output(cmd), "")
 
     def _editor(self, data: bytes, screen: str = "") -> None:
+        prune_cache()
         screenshots_cache_dir.mkdir(exist_ok=True, parents=True)
         dest = (
             screenshots_cache_dir
             / f"edit-{datetime.now().strftime('%Y%m%d%H%M%S%f')}.png"
         )
-        dest.write_bytes(data)
+        write_bytes_atomic(dest, data)
         self._open_editor(dest, screen)
 
     def _open_editor(self, path: Path, screen: str = "") -> None:
@@ -151,6 +191,7 @@ class Command:
 
     def capture(self, cmd: list[str], label: str, screen: str = "") -> None:
         sc_data = self._output(cmd)
+        prune_cache()
 
         subprocess.run(["wl-copy"], input=sc_data, check=False)
 
@@ -159,8 +200,7 @@ class Command:
         dest = (
             screenshots_cache_dir / f"{datetime.now().strftime('%Y%m%d%H%M%S%f')}.png"
         )
-        screenshots_cache_dir.mkdir(exist_ok=True, parents=True)
-        dest.write_bytes(sc_data)
+        write_bytes_atomic(dest, sc_data)
 
         action = notify(
             "-i",

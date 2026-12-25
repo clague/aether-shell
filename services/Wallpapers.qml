@@ -193,11 +193,11 @@ Searcher {
         if (isVideo(targetPath)) {
             lastAnimated = targetPath;
             wallpaperMode = "animated";
-            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$3"', "sh", `${Paths.state}/wallpaper`, targetPath, `${Paths.state}/wallpaper/last_animated.txt`]);
+            CUtils.writeFile(`${Paths.state}/wallpaper/last_animated.txt`, targetPath + "\n");
         } else {
             lastStatic = targetPath;
             wallpaperMode = "static";
-            Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$3"', "sh", `${Paths.state}/wallpaper`, targetPath, `${Paths.state}/wallpaper/last_static.txt`]);
+            CUtils.writeFile(`${Paths.state}/wallpaper/last_static.txt`, targetPath + "\n");
         }
 
         stopPreview();
@@ -305,7 +305,7 @@ Searcher {
     }
 
     onEnableAnimationChanged: {
-        Quickshell.execDetached(["sh", "-c", 'mkdir -p "$1" && printf "%s\\n" "$2" > "$3"', "sh", `${Paths.state}/wallpaper`, enableAnimation ? "1" : "0", `${Paths.state}/wallpaper/enable_animation.txt`]);
+        CUtils.writeFile(`${Paths.state}/wallpaper/enable_animation.txt`, enableAnimation ? "1\n" : "0\n");
     }
 
     onPreviewColourLockChanged: {

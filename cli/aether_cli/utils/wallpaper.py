@@ -2,6 +2,7 @@ import json
 import os
 import random
 import subprocess
+import tempfile
 from argparse import Namespace
 from pathlib import Path
 from typing import cast
@@ -14,6 +15,7 @@ from aether_cli.utils.colourfulness import get_variant
 from aether_cli.utils.hypr import message
 from aether_cli.utils.material import get_colours_for_image
 from aether_cli.utils.paths import (
+    atomic_write,
     compute_hash,
     get_config,
     wallpaper_link_path,
@@ -38,6 +40,14 @@ def is_animated(path: Path) -> bool:
 
 def is_valid_wallpaper(path: Path) -> bool:
     return path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS + VIDEO_EXTENSIONS
+
+
+def replace_symlink(link: Path, target: Path) -> None:
+    link.parent.mkdir(parents=True, exist_ok=True)
+    temp = link.with_name(f".{link.name}.{os.getpid()}.tmp")
+    temp.unlink(missing_ok=True)
+    temp.symlink_to(target)
+    temp.replace(link)
 
 
 def get_size(wall: Path) -> tuple[int, int]:
@@ -90,7 +100,16 @@ def get_thumb(wall: Path, cache: Path) -> Path:
             img = img.convert("RGB")
             img.thumbnail((128, 128), Image.Resampling.NEAREST)
             thumb.parent.mkdir(parents=True, exist_ok=True)
-            img.save(thumb, "JPEG")
+            fd, tmp = tempfile.mkstemp(
+                dir=thumb.parent, prefix=f".{thumb.name}.", suffix=".tmp"
+            )
+            os.close(fd)
+            try:
+                img.save(tmp, "JPEG")
+                os.replace(tmp, thumb)
+            except OSError:
+                Path(tmp).unlink(missing_ok=True)
+                raise
 
     return thumb
 
@@ -115,9 +134,7 @@ def get_smart_opts(wall: Path, cache: Path) -> dict:
 
         opts["mode"] = "light" if hct.tone > 60 else "dark"
 
-    opts_cache.parent.mkdir(parents=True, exist_ok=True)
-    with opts_cache.open("w") as f:
-        json.dump(opts, f)
+    atomic_write(opts_cache, json.dumps(opts))
 
     return opts
 
@@ -161,23 +178,41 @@ def extract_first_frame(wall: Path) -> Path:
         return output_path
 
     output_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(
+        dir=output_path.parent, prefix=f".{output_path.name}.", suffix=".tmp"
+    )
+    os.close(fd)
+    temp_path = Path(tmp)
+    try:
+        if is_video(wall):
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-y",
+                    "-loglevel",
+                    "error",
+                    "-i",
+                    wall,
+                    "-frames:v",
+                    "1",
+                    temp_path,
+                ],
+                check=True,
+                stdin=subprocess.DEVNULL,
+            )
+        else:
+            with Image.open(wall) as img:
+                try:
+                    img.seek(0)
+                except EOFError:
+                    pass
 
-    if is_video(wall):
-        subprocess.run(
-            ["ffmpeg", "-y", "-loglevel", "error", "-i", wall, "-frames:v", "1", output_path],
-            check=True,
-            stdin=subprocess.DEVNULL,
-        )
-        return output_path
-
-    with Image.open(wall) as img:
-        try:
-            img.seek(0)
-        except EOFError:
-            pass
-
-        img = img.convert("RGB")
-        img.save(output_path, "PNG")
+                img = img.convert("RGB")
+                img.save(temp_path, "PNG")
+        temp_path.replace(output_path)
+    except (OSError, subprocess.CalledProcessError):
+        temp_path.unlink(missing_ok=True)
+        raise
 
     return output_path
 
@@ -194,18 +229,14 @@ def set_wallpaper(wall: Path, no_smart: bool) -> None:
 
     # Update files
     wallpaper_path_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_path_path.write_text(str(wall))
-    wallpaper_link_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_link_path.unlink(missing_ok=True)
-    wallpaper_link_path.symlink_to(wall)
+    atomic_write(wallpaper_path_path, str(wall))
+    replace_symlink(wallpaper_link_path, wall)
 
     cache = wallpapers_cache_dir / compute_hash(wall_cache)
 
     # Generate thumbnail or get from cache
     thumb = get_thumb(wall_cache, cache)
-    wallpaper_thumbnail_path.parent.mkdir(parents=True, exist_ok=True)
-    wallpaper_thumbnail_path.unlink(missing_ok=True)
-    wallpaper_thumbnail_path.symlink_to(thumb)
+    replace_symlink(wallpaper_thumbnail_path, thumb)
 
     scheme = get_scheme()
 
@@ -267,7 +298,10 @@ def set_random(args: Namespace) -> None:
     # folder of 4K wallpapers. The first acceptable one wins.
     try:
         monitors = cast(list[dict[str, int]], message("monitors"))
-        filter_size = min(m["width"] for m in monitors), min(m["height"] for m in monitors)
+        filter_size = (
+            min(m["width"] for m in monitors),
+            min(m["height"] for m in monitors),
+        )
     except Exception:
         # No compositor socket (TTY, CI): size cannot be compared, so accept any candidate.
         monitor_filter = None
