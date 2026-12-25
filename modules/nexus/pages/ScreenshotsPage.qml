@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 
+import "../../sidebar/aiendpoints.js" as AiEndpoints
 import QtQuick
 import QtQuick.Layouts
 import Aether.Config
@@ -260,7 +261,7 @@ PageBase {
             visible: root.ocrService !== "local"
             Layout.fillWidth: true
             label: Tr.tr("OCR endpoint")
-            subtext: Tr.tr("Leave empty for the service's default endpoint")
+            subtext: AiEndpoints.isInsecure(GlobalConfig.aether.screenshotEditor.ocrUrl) ? Tr.tr("Plain HTTP sends the API key unencrypted; use HTTPS or a localhost address") : Tr.tr("Leave empty for the service's default endpoint")
             configNode: GlobalConfig.aether.screenshotEditor
             propertyName: "ocrUrl"
             value: GlobalConfig.aether.screenshotEditor.ocrUrl
@@ -315,7 +316,7 @@ PageBase {
             last: true
             Layout.fillWidth: true
             label: Tr.tr("Endpoint")
-            subtext: Tr.tr("Leave empty for the service's default endpoint")
+            subtext: AiEndpoints.isInsecure(GlobalConfig.aether.screenshotEditor.translateUrl) ? Tr.tr("Plain HTTP sends the API key unencrypted; use HTTPS or a localhost address") : Tr.tr("Leave empty for the service's default endpoint")
             configNode: GlobalConfig.aether.screenshotEditor
             propertyName: "translateUrl"
             value: GlobalConfig.aether.screenshotEditor.translateUrl

@@ -135,7 +135,7 @@ PageBase {
 
         TextFieldRow {
             label: Tr.tr("OpenRouter URL")
-            subtext: Tr.tr("Base URL of the OpenRouter API")
+            subtext: AiEndpoints.isInsecure(root.targetConfig.ai.openRouterUrl) ? Tr.tr("Plain HTTP sends the API key unencrypted; use HTTPS or a localhost address") : Tr.tr("Base URL of the OpenRouter API")
             value: root.targetConfig.ai.openRouterUrl
             placeholderText: "https://openrouter.ai/api/v1"
             onEditingFinished: value => {
@@ -182,7 +182,7 @@ PageBase {
 
         TextFieldRow {
             label: Tr.tr("OpenClaw gateway URL")
-            subtext: Tr.tr("Base URL of the OpenClaw gateway")
+            subtext: AiEndpoints.isInsecure(root.targetConfig.ai.openClawUrl) ? Tr.tr("Plain HTTP sends the API key unencrypted; use HTTPS or a localhost address") : Tr.tr("Base URL of the OpenClaw gateway")
             value: root.targetConfig.ai.openClawUrl
             placeholderText: "http://127.0.0.1:18789"
             onEditingFinished: value => {

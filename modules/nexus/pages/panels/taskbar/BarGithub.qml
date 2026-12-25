@@ -2,13 +2,13 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
-import Quickshell
 import Quickshell.Io
 import Aether.Config
 import Aether.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.modules.bar.components as BarComponents
 import qs.modules.nexus.common
 
 PageBase {
@@ -17,7 +17,7 @@ PageBase {
     property Process readTokenProc: Process {
         id: readTokenProc
 
-        command: ["sh", "-c", "secret-tool lookup service aether-shell account github 2>/dev/null || secret-tool lookup service aether-shell account github 2>/dev/null"]
+        command: ["sh", "-c", "secret-tool lookup service aether-shell account github 2>/dev/null || secret-tool lookup service caelestia-shell account github 2>/dev/null"]
         stdout: StdioCollector {
             onStreamFinished: {
                 tokenInput.text = text.trim();
@@ -25,11 +25,41 @@ PageBase {
         }
     }
 
+    property Process storeTokenProc: Process {
+        id: storeTokenProc
+
+        property string pendingToken: ""
+
+        stdinEnabled: true
+
+        onStarted: {
+            write(pendingToken);
+            pendingToken = "";
+            stdinEnabled = false;
+        }
+
+        onExited: root.notifyTokenChanged()
+    }
+
+    property Process clearTokenProc: Process {
+        id: clearTokenProc
+
+        command: ["sh", "-c", "secret-tool clear service aether-shell account github; secret-tool clear service caelestia-shell account github"]
+        onExited: root.notifyTokenChanged()
+    }
+
+    function notifyTokenChanged(): void {
+        BarComponents.GithubStore.tokenVersion += 1;
+    }
+
     function saveToken(token) {
         if (!token) {
-            Quickshell.execDetached(["sh", "-c", "secret-tool clear service aether-shell account github; secret-tool clear service aether-shell account github"]);
+            clearTokenProc.running = true;
         } else {
-            Quickshell.execDetached(["bash", "-c", "secret-tool store --label=\"Aether GitHub Token\" service aether-shell account github <<< \"$1\"", "--", token]);
+            storeTokenProc.command = ["secret-tool", "store", "--label=Aether GitHub Token", "service", "aether-shell", "account", "github"];
+            storeTokenProc.pendingToken = token;
+            storeTokenProc.stdinEnabled = true;
+            storeTokenProc.running = true;
         }
     }
 

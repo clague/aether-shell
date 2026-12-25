@@ -52,6 +52,10 @@ StyledRect {
         return (value || "").replace(/bearer\s+[A-Za-z0-9_\-.]+/gi, "bearer [redacted]");
     }
 
+    function refreshNow(): void {
+        proc.exec(proc.command);
+    }
+
     function setUnavailable(message: string, quiet: bool): void {
         const msg = root.redact(message);
         root.lastError = msg;
@@ -112,9 +116,17 @@ StyledRect {
 
         command: ["bash", "-c", `
         set -Eeuo pipefail
-        export GITHUB_TOKEN="$(secret-tool lookup service aether-shell account github 2>/dev/null || secret-tool lookup service caelestia-shell account github 2>/dev/null || echo '')"
+        GITHUB_TOKEN="$(secret-tool lookup service aether-shell account github 2>/dev/null || secret-tool lookup service caelestia-shell account github 2>/dev/null || echo '')"
         # Not configured is a normal state: exit quietly and let the widget show nothing.
         [ -n "\${GITHUB_TOKEN:-}" ] || exit 0
+        header="$(mktemp)"
+        tmpv=""
+        tmp=""
+        cleanup() { rm -f -- "\${header:-}" "\${tmpv:-}" "\${tmp:-}"; }
+        trap cleanup EXIT
+        chmod 600 "$header"
+        printf 'Authorization: bearer %s\n' "$GITHUB_TOKEN" > "$header"
+        unset GITHUB_TOKEN
 
         # Resolve login via token if GITHUB_USERNAME is unset
         login="\${GITHUB_USERNAME-}"
@@ -125,13 +137,13 @@ PY
           )"
           tmpv="$(mktemp)"
           vcode="$(curl -sS -o "$tmpv" -w "%{http_code}" \
-                     -H "Authorization: bearer $GITHUB_TOKEN" \
+                     -H @"$header" \
                      -H "Content-Type: application/json" \
                      -X POST https://api.github.com/graphql \
                      --data "$vpayload")"
           case "$vcode" in
             2??) : ;;
-            *)   echo "viewer HTTP $vcode: $(head -c 200 "$tmpv")" >&2; rm -f "$tmpv"; exit 22 ;;
+            *)   echo "viewer HTTP $vcode: $(head -c 200 "$tmpv")" >&2; exit 22 ;;
           esac
           login="$(python -c '
 import json,sys
@@ -163,15 +175,14 @@ PY
 
         tmp="$(mktemp)"
         code="$(curl -sS -o "$tmp" -w "%{http_code}" \
-                 -H "Authorization: bearer $GITHUB_TOKEN" \
+                 -H @"$header" \
                  -H "Content-Type: application/json" \
                  -X POST https://api.github.com/graphql \
                  --data "$payload")"
         case "$code" in
           2??) cat "$tmp" ;;
-          *)   echo "http $code: $(head -c 200 "$tmp")" >&2; rm -f "$tmp"; exit 22 ;;
+          *)   echo "http $code: $(head -c 200 "$tmp")" >&2; exit 22 ;;
         esac
-        rm -f "$tmp"
     `]
 
         stdout: StdioCollector {
@@ -269,6 +280,14 @@ PY
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: proc.exec(proc.command)
+        onTriggered: root.refreshNow()
+    }
+
+    Connections {
+        function onTokenVersionChanged(): void {
+            root.refreshNow();
+        }
+
+        target: BarComponents.GithubStore
     }
 }

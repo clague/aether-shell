@@ -9,4 +9,5 @@ Singleton {
     property string username: ""
     property string lastError: ""
     property bool available: false
+    property int tokenVersion: 0
 }

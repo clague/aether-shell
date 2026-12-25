@@ -13,6 +13,7 @@ import qs.components
 import qs.components.containers
 import qs.components.controls
 import qs.services
+import qs.services.cold
 import qs.modules.nexus.common
 
 PageBase {
@@ -21,7 +22,7 @@ PageBase {
     property Process readTokenProc: Process {
         id: readTokenProc
 
-        command: ["sh", "-c", "secret-tool lookup service aether-shell account steamgriddb 2>/dev/null || secret-tool lookup service aether-shell account steamgriddb 2>/dev/null"]
+        command: ["sh", "-c", "secret-tool lookup service aether-shell account steamgriddb 2>/dev/null || secret-tool lookup service caelestia-shell account steamgriddb 2>/dev/null"]
         stdout: StdioCollector {
             onStreamFinished: {
                 tokenInput.text = text.trim();
@@ -29,11 +30,42 @@ PageBase {
         }
     }
 
+    property Process storeTokenProc: Process {
+        id: storeTokenProc
+
+        property string pendingToken: ""
+
+        stdinEnabled: true
+
+        onStarted: {
+            write(pendingToken);
+            pendingToken = "";
+            stdinEnabled = false;
+        }
+
+        onExited: root.notifyTokenChanged()
+    }
+
+    property Process clearTokenProc: Process {
+        id: clearTokenProc
+
+        command: ["sh", "-c", "secret-tool clear service aether-shell account steamgriddb; secret-tool clear service caelestia-shell account steamgriddb"]
+        onExited: root.notifyTokenChanged()
+    }
+
+    function notifyTokenChanged(): void {
+        if (GlobalConfig.services.arpcEnabled)
+            DiscordRPC.reloadToken();
+    }
+
     function saveToken(token) {
         if (!token) {
-            Quickshell.execDetached(["sh", "-c", "secret-tool clear service aether-shell account steamgriddb; secret-tool clear service aether-shell account steamgriddb"]);
+            clearTokenProc.running = true;
         } else {
-            Quickshell.execDetached(["bash", "-c", "secret-tool store --label=\"Aether SteamGridDB Key\" service aether-shell account steamgriddb <<< \"$1\"", "--", token]);
+            storeTokenProc.command = ["secret-tool", "store", "--label=Aether SteamGridDB Key", "service", "aether-shell", "account", "steamgriddb"];
+            storeTokenProc.pendingToken = token;
+            storeTokenProc.stdinEnabled = true;
+            storeTokenProc.running = true;
         }
     }
 

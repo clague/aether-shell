@@ -34,6 +34,10 @@ Item {
 
     property bool fetchingSteam: false
 
+    function reloadToken(): void {
+        readTokenProc.running = true;
+    }
+
     function testRegexList(list, str) {
         if (!list || !str)
             return false;
