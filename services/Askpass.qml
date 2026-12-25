@@ -101,6 +101,15 @@ Singleton {
     onCurrentChanged: requestTimeout.restart()
 
     Timer {
+        id: expireTimer
+
+        interval: 1000
+        repeat: true
+        running: Object.keys(root.answers).length > 0
+        onTriggered: root.purgeExpired()
+    }
+
+    Timer {
         id: requestTimeout
 
         interval: 120000

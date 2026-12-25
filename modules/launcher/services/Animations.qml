@@ -3,6 +3,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Aether
 import qs.utils // qmllint disable unused-imports
 
 QtObject {
@@ -72,16 +73,19 @@ QtObject {
             list.screenState.launcher = false;
         }
 
-        let userConfig = `${Paths.config}/hypr-user.lua`;
-        let script = `sed -i '/dofile(".*\\/animations\\/.*\\.lua")/d' "${userConfig}"\n`;
-        script += `[ -s "${userConfig}" ] && [ -n "$(tail -c1 "${userConfig}")" ] && echo "" >> "${userConfig}"\n`;
-
+        const userConfig = `${Paths.config}/hypr-user.lua`;
+        const existing = CUtils.fileExists(userConfig) ? CUtils.readFile(userConfig) : "";
+        let next = existing.split("\n").filter(line => !/dofile\(["']?.*\/animations\/.*\.lua["']?\)/.test(line)).join("\n");
         if (path !== "default") {
-            script += `echo "dofile(\\"${path}\\")" >> "${userConfig}"\n`;
+            if (next.length > 0 && !next.endsWith("\n"))
+                next += "\n";
+            const escaped = String(path).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+            next += `dofile("${escaped}")\n`;
+        } else if (existing.length > 0 && next.length > 0 && !next.endsWith("\n")) {
+            next += "\n";
         }
-
-        script += "hyprctl reload\n";
-        Quickshell.execDetached(["sh", "-c", script]);
+        CUtils.writeFile(userConfig, next);
+        Quickshell.execDetached(["hyprctl", "reload"]);
     }
 
     function query(searchText) {

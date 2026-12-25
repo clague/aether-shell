@@ -44,8 +44,31 @@ Singleton {
     readonly property PwNode combinedSinkNode: sinks.find(s => s && s.name === combinedModuleName) ?? null
     readonly property bool isCombinedSinkActive: combinedSinkNode !== null
     property bool routingStateLoaded: false
+    property var audioQueue: []
 
     signal routingChanged
+
+    function runAudioCommand(args: list<string>, done: var): void {
+        audioQueue = audioQueue.concat([
+            {
+                "args": args,
+                "done": done || null
+            }
+        ]);
+        if (!audioCmdProc.running)
+            nextAudioCommand();
+    }
+
+    function nextAudioCommand(): void {
+        if (audioCmdProc.running || audioQueue.length === 0)
+            return;
+        const item = audioQueue[0];
+        audioQueue = audioQueue.slice(1);
+        audioCmdProc.pendingDone = item.done;
+        audioCmdProc.output = "";
+        audioCmdProc.command = ["sh", "-c", 'exec "$@"', "sh"].concat(item.args);
+        audioCmdProc.running = true;
+    }
 
     function getStreamTargetId(stream: PwNode): int {
         if (!stream)
@@ -72,20 +95,15 @@ Singleton {
         streamTargets = newTargets;
         routingChanged();
 
-        let cmd = "";
         if (targetId === -1) {
-            cmd = `pw-metadata -n default ${streamId} -d target.node 2>/dev/null; pw-metadata -n default ${streamId} -d target.object 2>/dev/null`;
-            if (serial && targetName) {
-                cmd += `; pactl move-sink-input ${serial} ${targetName} 2>/dev/null || true`;
-            }
+            runAudioCommand(["pw-metadata", "-n", "default", String(streamId), "-d", "target.node"], null);
+            runAudioCommand(["pw-metadata", "-n", "default", String(streamId), "-d", "target.object"], null);
         } else {
-            cmd = `pw-metadata -n default ${streamId} target.node ${targetId} 2>/dev/null; pw-metadata -n default ${streamId} target.object ${targetId} 2>/dev/null`;
-            if (serial && targetName) {
-                cmd += `; pactl move-sink-input ${serial} ${targetName} 2>/dev/null || true`;
-            }
+            runAudioCommand(["pw-metadata", "-n", "default", String(streamId), "target.node", String(targetId)], null);
+            runAudioCommand(["pw-metadata", "-n", "default", String(streamId), "target.object", String(targetId)], null);
         }
-
-        audioCmdProc.exec(["sh", "-c", cmd]);
+        if (serial && targetName)
+            runAudioCommand(["pactl", "move-sink-input", String(serial), String(targetName)], null);
     }
 
     function toggleCombinedSinkMember(sinkName: string): void {
@@ -129,10 +147,28 @@ Singleton {
         routingStorage.setText(JSON.stringify(data, null, 2));
     }
 
+    function unloadCombinedModules(then: var): void {
+        runAudioCommand(["pactl", "list", "short", "modules"], output => {
+            const ids = output.split("\n").map(line => line.trim().split(/\s+/)).filter(parts => parts.length >= 2 && parts[1] === "module-combine-sink" && /^\d+$/.test(parts[0])).map(parts => parts[0]);
+            if (ids.length === 0) {
+                if (then)
+                    then();
+                return;
+            }
+            let remaining = ids.length;
+            for (const id of ids) {
+                runAudioCommand(["pactl", "unload-module", id], () => {
+                    remaining--;
+                    if (remaining === 0 && then)
+                        then();
+                });
+            }
+        });
+    }
+
     function rebuildCombinedSink(): void {
         if (!combinedSinkEnabled) {
-            const unloadCmd = "for id in $(pactl list short modules 2>/dev/null | grep module-combine-sink | awk '{print $1}'); do pactl unload-module \"$id\" 2>/dev/null || true; done";
-            audioCmdProc.exec(["sh", "-c", unloadCmd]);
+            unloadCombinedModules(null);
             return;
         }
 
@@ -145,8 +181,11 @@ Singleton {
 
         if (activeMembers.length >= 2) {
             const slavesStr = activeMembers.join(",");
-            const cmd = `for id in $(pactl list short modules 2>/dev/null | grep module-combine-sink | awk '{print $1}'); do pactl unload-module "$id" 2>/dev/null || true; done; pactl load-module module-combine-sink sink_name=${combinedModuleName} slaves=${slavesStr} sink_properties=device.description="Combined\\ Output"`;
-            audioCmdProc.exec(["sh", "-c", cmd]);
+            unloadCombinedModules(() => {
+                runAudioCommand(["pactl", "load-module", "module-combine-sink", `sink_name=${combinedModuleName}`, `slaves=${slavesStr}`, "sink_properties=device.description=Combined Output"], null);
+            });
+        } else {
+            unloadCombinedModules(null);
         }
     }
 
@@ -485,6 +524,21 @@ Singleton {
 
     Process {
         id: audioCmdProc
+
+        property var pendingDone: null
+        property string output: ""
+
+        stdout: StdioCollector {
+            onStreamFinished: audioCmdProc.output = text
+        }
+
+        onExited: {
+            const done = audioCmdProc.pendingDone;
+            audioCmdProc.pendingDone = null;
+            if (done)
+                done(audioCmdProc.output);
+            root.nextAudioCommand();
+        }
     }
 
     Process {

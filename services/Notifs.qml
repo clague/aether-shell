@@ -47,6 +47,19 @@ Singleton {
         return true;
     }
 
+    function trimList(): void {
+        if (root.list.length <= root.maxStored)
+            return;
+        const drop = root.list.slice(root.maxStored);
+        root.list = root.list.slice(0, root.maxStored);
+        for (const notif of drop) {
+            if (notif.notification)
+                notif.notification.dismiss();
+            notif.closed = true;
+            notif.destroy();
+        }
+    }
+
     function clear(): void {
         const toClose = [];
         for (let i = 0; i < root.list.length; i++)
@@ -128,6 +141,7 @@ Singleton {
                 notification: notif
             });
             root.list = [comp, ...root.list];
+            root.trimList();
 
             if (!PersistentState.doNotDisturb && notif.appName !== "aether" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
                 Audio.playNotification();
