@@ -9,6 +9,8 @@
 #include "QuickShareCrypto.hpp"
 #include "wire_format.pb.h"
 
+class QTimer;
+
 namespace aether::services {
 
 class QuickShareConnection : public QObject {
@@ -33,8 +35,11 @@ public:
     void sendFile(const QString& filePath);
     void acceptTransfer();
     void rejectTransfer();
+    void abort();
 
     [[nodiscard]] QString incomingFileName() const { return m_incomingFileName; }
+
+    [[nodiscard]] QString incomingSavePath() const { return m_incomingSavePath; }
 
     [[nodiscard]] QString deviceName() const { return m_deviceName; }
 
@@ -60,20 +65,22 @@ private:
     void handleSharingFrame(const sharing::nearby::Frame& frame);
     void handleIncomingFileChunk(const QByteArray& chunkBody, qint64 offset, qint32 flags);
     void cancelIncomingFile();
+    void finishTransfer(bool success);
+    void startTimeout();
 
     QByteArray wrapInSecureMessage(const QByteArray& offlineFrameData);
     QByteArray unwrapSecureMessage(const QByteArray& secureMessageData);
     void sendEncryptedSharingFrame(sharing::nearby::V1Frame::FrameType type);
     void sendEncryptedSharingFrame(const sharing::nearby::Frame& frame);
-    static QByteArray buildPayloadTransferFrame(const QByteArray& sharingFrameData, bool lastChunk, qint64 offset);
-    static QByteArray buildOfflineFrame(const QByteArray& payloadTransferData);
     void encryptAndSendOfflineFrameBytes(const QByteArray& offlineFrameData);
 
     QTcpSocket* m_socket;
     State m_state = Disconnected;
-    bool m_encryptionEnabled = false;
+    QTimer* m_timeout = nullptr;
+    bool m_finished = false;
     int m_sendSeq = 1;
-    int m_recvSeq = 1;
+    int m_recvSeq = 0;
+    bool m_hasRecvSeq = false;
     QuickShareCrypto m_crypto;
     QByteArray m_buffer;
 
@@ -87,6 +94,7 @@ private:
 
     QMap<qint64, QByteArray> m_payloadBuffers;
     QMap<qint64, qint64> m_payloadTotalSizes;
+    bool m_incomingRequested = false;
 
     std::unique_ptr<QSaveFile> m_incomingFile;
     QString m_incomingSavePath;

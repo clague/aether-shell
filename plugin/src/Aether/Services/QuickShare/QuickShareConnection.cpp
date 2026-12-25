@@ -19,7 +19,9 @@ Q_LOGGING_CATEGORY(lcQuickShareConn, "aether.quickshare.connection", QtInfoMsg)
 #include <qmimetype.h>
 #include <qrandom.h>
 #include <qsysinfo.h>
+#include <qtimer.h>
 
+#include <openssl/crypto.h>
 #include <openssl/hmac.h>
 #include <openssl/rand.h>
 
@@ -39,6 +41,10 @@ namespace aether::services {
 using Qt::StringLiterals::operator""_s;
 
 namespace {
+
+constexpr quint32 k_maxFrameSize = 4 * 1024 * 1024;
+constexpr qsizetype k_maxPayloadBytes = 4LL * 1024 * 1024;
+constexpr int k_maxPayloadBuffers = 4;
 
 void writeLengthPrefixed(QTcpSocket* socket, const QByteArray& data) {
     uint32_t length = qToBigEndian(static_cast<uint32_t>(data.size()));
@@ -113,6 +119,8 @@ QuickShareConnection::QuickShareConnection(QTcpSocket* socket, QObject* parent)
     connect(m_socket, QOverload<QAbstractSocket::SocketError>::of(&QTcpSocket::error), this,
         &QuickShareConnection::onError);
 #endif
+
+    startTimeout();
 }
 
 QuickShareConnection::QuickShareConnection(const QString& host, int port, QObject* parent)
@@ -171,6 +179,7 @@ QuickShareConnection::QuickShareConnection(const QString& host, int port, QObjec
     });
 
     m_socket->connectToHost(host, static_cast<quint16>(port));
+    startTimeout();
 }
 
 QuickShareConnection::~QuickShareConnection() {
@@ -186,12 +195,14 @@ void QuickShareConnection::sendFile(const QString& filePath) {
     QFileInfo const fileInfo(filePath);
     if (!fileInfo.exists()) {
         qWarning() << u"QuickShareConnection: File to send does not exist:"_s << filePath;
-        emit transferFinished(false);
+        finishTransfer(false);
         return;
     }
 
     m_state = Transferring;
     emit stateChanged(m_state);
+    if (m_timeout)
+        m_timeout->stop();
 
     sharing::nearby::Frame frame;
     frame.set_version(sharing::nearby::Frame::V1);
@@ -310,62 +321,26 @@ void QuickShareConnection::sendEncryptedSharingFrame(const sharing::nearby::Fram
     encryptAndSendOfflineFrameBytes(out2);
 }
 
-QByteArray QuickShareConnection::buildPayloadTransferFrame(
-    const QByteArray& sharingFrameData, bool lastChunk, qint64 offset) {
-    location::nearby::connections::PayloadTransferFrame ptf;
-
-    auto* header = ptf.mutable_payload_header();
-    header->set_id(QRandomGenerator::global()->generate());
-    header->set_type(location::nearby::connections::PayloadTransferFrame::PayloadHeader::BYTES);
-    header->set_total_size(sharingFrameData.size());
-    header->set_is_sensitive(false);
-
-    ptf.set_packet_type(location::nearby::connections::PayloadTransferFrame::DATA);
-
-    auto* chunk = ptf.mutable_payload_chunk();
-    chunk->set_offset(offset);
-    chunk->set_flags(lastChunk ? 1 : 0);
-    if (!sharingFrameData.isEmpty()) {
-        chunk->set_body(sharingFrameData.constData(), sharingFrameData.size());
-    }
-
-    QByteArray out;
-    out.resize(static_cast<qsizetype>(ptf.ByteSizeLong()));
-    (void)ptf.SerializeToArray(out.data(), static_cast<int>(out.size()));
-    return out;
-}
-
-QByteArray QuickShareConnection::buildOfflineFrame(const QByteArray& payloadTransferData) {
-    location::nearby::connections::OfflineFrame offlineFrame;
-    offlineFrame.set_version(location::nearby::connections::OfflineFrame::V1);
-    auto* v1 = offlineFrame.mutable_v1();
-    v1->set_type(location::nearby::connections::V1Frame::PAYLOAD_TRANSFER);
-    if (!v1->mutable_payload_transfer()->ParseFromArray(
-            payloadTransferData.constData(), static_cast<int>(payloadTransferData.size())))
-        qCWarning(lcQuickShareConn, "Failed to parse the payload transfer frame");
-
-    QByteArray out;
-    out.resize(static_cast<qsizetype>(offlineFrame.ByteSizeLong()));
-    (void)offlineFrame.SerializeToArray(out.data(), static_cast<int>(out.size()));
-    return out;
-}
-
 void QuickShareConnection::encryptAndSendOfflineFrameBytes(const QByteArray& offlineFrameData) {
     writeLengthPrefixed(m_socket, wrapInSecureMessage(offlineFrameData));
 }
 
 void QuickShareConnection::acceptTransfer() {
-    if (m_state != ConnectionAccepted)
+    if (m_state != ConnectionAccepted || !m_incomingRequested)
         return;
 
     sendEncryptedSharingFrame(sharing::nearby::V1Frame::RESPONSE);
     m_state = Transferring;
     emit stateChanged(m_state);
+    if (m_timeout)
+        m_timeout->stop();
 }
 
 void QuickShareConnection::rejectTransfer() {
     if (m_state != ConnectionAccepted)
         return;
+
+    m_incomingRequested = false;
 
     sharing::nearby::Frame frame;
     frame.set_version(sharing::nearby::Frame::V1);
@@ -375,7 +350,14 @@ void QuickShareConnection::rejectTransfer() {
     respS->set_status(sharing::nearby::ConnectionResponseFrame::REJECT);
     sendEncryptedSharingFrame(frame);
 
-    emit transferFinished(false);
+    finishTransfer(false);
+}
+
+void QuickShareConnection::abort() {
+    cancelIncomingFile();
+    finishTransfer(false);
+    if (m_socket && m_socket->isOpen())
+        m_socket->close();
 }
 
 void QuickShareConnection::onReadyRead() {
@@ -386,12 +368,19 @@ void QuickShareConnection::onReadyRead() {
         memcpy(&length, m_buffer.constData(), 4);
         length = qFromBigEndian(length);
 
-        if (static_cast<uint32_t>(m_buffer.size()) < 4 + length) {
-            break;
+        if (length > k_maxFrameSize) {
+            qCWarning(lcQuickShareConn) << "Refusing inbound frame larger than" << k_maxFrameSize;
+            m_buffer.clear();
+            m_socket->close();
+            return;
         }
 
-        QByteArray const frameData = m_buffer.mid(4, length);
-        m_buffer.remove(0, 4 + length);
+        const qsizetype frameSize = 4 + static_cast<qsizetype>(length);
+        if (m_buffer.size() < frameSize)
+            break;
+
+        QByteArray const frameData = m_buffer.mid(4, static_cast<qsizetype>(length));
+        m_buffer.remove(0, frameSize);
 
         switch (m_state) {
         case OfflineFrameExchange:
@@ -454,12 +443,17 @@ void QuickShareConnection::handleUkey2(const QByteArray& data) {
             if (msg.message_type() == securegcm::Ukey2Message::CLIENT_INIT) {
                 QByteArray const serverInit = m_crypto.processClientInit(data);
                 if (serverInit.isEmpty()) {
-                    qWarning() << u"QuickShareConnection: m_crypto.processClientInit failed"_s;
-                } else {
-                    writeLengthPrefixed(m_socket, serverInit);
+                    qCWarning(lcQuickShareConn, "m_crypto.processClientInit failed");
+                    m_socket->close();
+                    return;
                 }
+                writeLengthPrefixed(m_socket, serverInit);
             } else if (msg.message_type() == securegcm::Ukey2Message::SERVER_INIT) {
-                (void)m_crypto.processServerInit(data);
+                if (m_crypto.processServerInit(data).isEmpty()) {
+                    qCWarning(lcQuickShareConn, "processServerInit failed");
+                    m_socket->close();
+                    return;
+                }
                 QByteArray const clientFinished = m_crypto.generateClientFinished();
                 writeLengthPrefixed(m_socket, clientFinished);
 
@@ -476,19 +470,19 @@ void QuickShareConnection::handleUkey2(const QByteArray& data) {
                 (void)respFrame.SerializeToArray(responseData.data(), static_cast<int>(responseData.size()));
 
                 writeLengthPrefixed(m_socket, responseData);
-                m_encryptionEnabled = true;
 
                 m_state = PostHandshake;
                 emit stateChanged(m_state);
             } else if (msg.message_type() == securegcm::Ukey2Message::CLIENT_FINISH) {
                 if (!m_crypto.processClientFinished(data)) {
                     qWarning() << u"QuickShareConnection: m_crypto.processClientFinished failed!"_s;
-                } else {
-                    m_state = PostHandshake;
-                    emit stateChanged(m_state);
-                    QString const pin = m_crypto.pinCode();
-                    emit pinCodeReady(pin);
+                    m_socket->close();
+                    return;
                 }
+                m_state = PostHandshake;
+                emit stateChanged(m_state);
+                QString const pin = m_crypto.pinCode();
+                emit pinCodeReady(pin);
             }
         } else {
             qWarning() << u"QuickShareConnection: Failed to parse Ukey2Message!"_s;
@@ -520,8 +514,6 @@ void QuickShareConnection::handlePostHandshake(const QByteArray& data) {
         responseData.resize(static_cast<qsizetype>(respFrame.ByteSizeLong()));
         (void)respFrame.SerializeToArray(responseData.data(), static_cast<int>(responseData.size()));
         writeLengthPrefixed(m_socket, responseData);
-
-        m_encryptionEnabled = true;
     }
 
     sendEncryptedSharingFrame(sharing::nearby::V1Frame::PAIRED_KEY_ENCRYPTION);
@@ -612,7 +604,7 @@ QByteArray QuickShareConnection::unwrapSecureMessage(const QByteArray& secureMes
         static_cast<size_t>(headerAndBodyBytes.size()), hmacResult, &hmacLen);
 
     if (static_cast<size_t>(hmacLen) != secMsg.signature().size() ||
-        memcmp(hmacResult, secMsg.signature().data(), hmacLen) != 0) {
+        CRYPTO_memcmp(hmacResult, secMsg.signature().data(), hmacLen) != 0) {
         qWarning() << "QuickShareConnection: HMAC verification failed";
         return {};
     }
@@ -626,8 +618,16 @@ QByteArray QuickShareConnection::unwrapSecureMessage(const QByteArray& secureMes
     const auto& header = headerAndBody.header();
     QByteArray const iv(header.iv().data(), static_cast<qsizetype>(header.iv().size()));
     QByteArray const ciphertext(headerAndBody.body().data(), static_cast<qsizetype>(headerAndBody.body().size()));
+    if (iv.size() != 16 || ciphertext.isEmpty() || ciphertext.size() % EVP_CIPHER_block_size(EVP_aes_256_cbc()) != 0) {
+        qWarning() << "QuickShareConnection: Malformed encrypted frame IV or ciphertext size";
+        return {};
+    }
 
     EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) {
+        qWarning() << "QuickShareConnection: Could not allocate the decryption context";
+        return {};
+    }
     EVP_DecryptInit_ex(ctx, EVP_aes_256_cbc(), nullptr,
         reinterpret_cast<const unsigned char*>(m_crypto.decodeKey().constData()),
         reinterpret_cast<const unsigned char*>(iv.constData()));
@@ -647,6 +647,12 @@ QByteArray QuickShareConnection::unwrapSecureMessage(const QByteArray& secureMes
         qWarning() << "QuickShareConnection: Failed to parse DeviceToDeviceMessage";
         return {};
     }
+    if (!d2dMsg.has_sequence_number() || (m_hasRecvSeq && d2dMsg.sequence_number() <= m_recvSeq)) {
+        qWarning() << "QuickShareConnection: Unexpected DeviceToDeviceMessage sequence number";
+        return {};
+    }
+    m_hasRecvSeq = true;
+    m_recvSeq = d2dMsg.sequence_number();
 
     // Not a braced init list: protobuf's size() is size_t and QByteArray's is qsizetype,
     // and braces make that narrowing an error rather than a conversion.
@@ -655,6 +661,9 @@ QByteArray QuickShareConnection::unwrapSecureMessage(const QByteArray& secureMes
 }
 
 void QuickShareConnection::handleEncryptedFrame(const QByteArray& data) {
+    if (m_finished)
+        return;
+
     QByteArray const plaintext = unwrapSecureMessage(data);
     if (plaintext.isEmpty()) {
         qWarning() << u"QuickShareConnection: Failed to unwrap encrypted frame"_s;
@@ -671,7 +680,7 @@ void QuickShareConnection::handleEncryptedFrame(const QByteArray& data) {
     if (v1.has_payload_transfer()) {
         handlePayloadTransfer(plaintext);
     } else if (v1.type() == location::nearby::connections::V1Frame::DISCONNECTION) {
-        emit transferFinished(true);
+        finishTransfer(false);
     }
     // Everything else, KEEP_ALIVE included, needs no action.
 }
@@ -681,10 +690,13 @@ void QuickShareConnection::handleEncryptedFrame(const QByteArray& data) {
 // RESPONSE/ACCEPT case, where it sat eight levels deep and was most of that function's
 // cognitive complexity of 70.
 void QuickShareConnection::sendOutgoingFile() {
+    if (m_finished)
+        return;
+
     QFile file(m_outgoingFilePath);
     if (!file.open(QIODevice::ReadOnly)) {
         qCWarning(lcQuickShareConn, "Failed to open the file to send");
-        emit transferFinished(false);
+        finishTransfer(false);
         return;
     }
 
@@ -709,7 +721,7 @@ void QuickShareConnection::sendOutgoingFile() {
 
     send(fileChunkFrame(m_outgoingFilePayloadId, m_outgoingFileSize, fileName, m_outgoingFileSize, {}, 1));
     send(disconnectionFrame());
-    emit transferFinished(true);
+    finishTransfer(true);
 }
 
 void QuickShareConnection::handlePayloadTransfer(const QByteArray& plaintext) {
@@ -725,25 +737,45 @@ void QuickShareConnection::handlePayloadTransfer(const QByteArray& plaintext) {
     QByteArray const chunkBody(payloadChunk.body().data(), static_cast<qsizetype>(payloadChunk.body().size()));
 
     if (payloadHeader.type() == location::nearby::connections::PayloadTransferFrame::PayloadHeader::FILE) {
+        if (!m_incomingRequested || m_state != Transferring) {
+            qCWarning(lcQuickShareConn) << "Ignoring unrequested incoming file payload";
+            return;
+        }
         handleIncomingFileChunk(chunkBody, payloadChunk.offset(), payloadChunk.flags());
         return;
     }
 
+    const qint64 totalSize = payloadHeader.total_size();
     if (!m_payloadBuffers.contains(payloadId)) {
+        if (m_payloadBuffers.size() >= k_maxPayloadBuffers || totalSize < 0 || totalSize > k_maxPayloadBytes) {
+            qCWarning(lcQuickShareConn) << "Refusing oversized or too many BYTES payloads";
+            m_socket->close();
+            return;
+        }
         m_payloadBuffers[payloadId] = QByteArray();
-        m_payloadTotalSizes[payloadId] = payloadHeader.total_size();
+        m_payloadTotalSizes[payloadId] = totalSize;
     }
 
-    if (payloadChunk.offset() != m_payloadBuffers[payloadId].size()) {
+    QByteArray& buffer = m_payloadBuffers[payloadId];
+    if (payloadChunk.offset() != buffer.size())
+        return;
+
+    const qint64 declaredSize = m_payloadTotalSizes.value(payloadId, -1);
+    if (buffer.size() + chunkBody.size() > k_maxPayloadBytes ||
+        (declaredSize > 0 && buffer.size() + chunkBody.size() > declaredSize)) {
+        qCWarning(lcQuickShareConn) << "Refusing oversized BYTES payload";
+        m_payloadBuffers.remove(payloadId);
+        m_payloadTotalSizes.remove(payloadId);
+        m_socket->close();
         return;
     }
 
     if (!chunkBody.isEmpty()) {
-        m_payloadBuffers[payloadId].append(chunkBody);
+        buffer.append(chunkBody);
     }
 
     if ((static_cast<unsigned>(payloadChunk.flags()) & 0x1u) == 1) {
-        const QByteArray& complete = m_payloadBuffers[payloadId];
+        const QByteArray& complete = buffer;
         sharing::nearby::Frame frame;
         if (!complete.isEmpty() && frame.ParseFromArray(complete.constData(), static_cast<int>(complete.size())))
             handleSharingFrame(frame);
@@ -777,6 +809,7 @@ void QuickShareConnection::handleSharingFrame(const sharing::nearby::Frame& fram
             if (m_incomingFileName.isEmpty())
                 m_incomingFileName = u"download"_s;
             m_incomingFileSize = fileMeta.size();
+            m_incomingRequested = true;
             emit transferRequested(m_incomingFileName, m_incomingFileSize);
         }
         break;
@@ -787,8 +820,8 @@ void QuickShareConnection::handleSharingFrame(const sharing::nearby::Frame& fram
         // transfer case, where the peer is accepting our connection and the file arrives
         // as payload chunks. So only a rejection finishes the transfer here.
         if (frame.v1().connection_response().status() != sharing::nearby::ConnectionResponseFrame::ACCEPT) {
-            emit transferFinished(false);
-        } else if (!m_outgoingFilePath.isEmpty()) {
+            finishTransfer(false);
+        } else if (!m_finished && !m_outgoingFilePath.isEmpty()) {
             sendOutgoingFile();
         }
         break;
@@ -807,6 +840,7 @@ constexpr qint64 k_maxIncomingFileSize = 4LL * 1024 * 1024 * 1024;
 } // namespace
 
 void QuickShareConnection::cancelIncomingFile() {
+    m_incomingRequested = false;
     if (m_incomingFile) {
         m_incomingFile->cancelWriting();
         m_incomingFile = nullptr;
@@ -831,7 +865,7 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
         if (m_incomingFileSize > k_maxIncomingFileSize) {
             qCWarning(lcQuickShareConn) << "Refusing incoming file larger than" << k_maxIncomingFileSize;
             cancelIncomingFile();
-            emit transferFinished(false);
+            finishTransfer(false);
             return;
         }
 
@@ -839,7 +873,7 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
         if (!QDir().mkpath(downloads)) {
             qCWarning(lcQuickShareConn) << "Failed to create" << downloads;
             cancelIncomingFile();
-            emit transferFinished(false);
+            finishTransfer(false);
             return;
         }
 
@@ -858,7 +892,7 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
         if (!reserved) {
             qCWarning(lcQuickShareConn) << "Failed to reserve a name in" << downloads;
             cancelIncomingFile();
-            emit transferFinished(false);
+            finishTransfer(false);
             return;
         }
         m_incomingReserved = true;
@@ -867,7 +901,7 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
         if (!m_incomingFile->open(QIODevice::WriteOnly)) {
             qCWarning(lcQuickShareConn) << "Failed to open" << m_incomingSavePath;
             cancelIncomingFile();
-            emit transferFinished(false);
+            finishTransfer(false);
             return;
         }
     }
@@ -880,7 +914,7 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
             m_incomingBytes + chunkBody.size() > k_maxIncomingFileSize) {
             qCWarning(lcQuickShareConn) << "Failed to write incoming file";
             cancelIncomingFile();
-            emit transferFinished(false);
+            finishTransfer(false);
             return;
         }
         m_incomingBytes += chunkBody.size();
@@ -897,13 +931,13 @@ void QuickShareConnection::handleIncomingFileChunk(const QByteArray& chunkBody, 
     m_incomingFile = nullptr;
     if (saved) {
         m_incomingReserved = false;
-        m_incomingSavePath.clear();
     } else {
         cancelIncomingFile();
     }
+    m_incomingRequested = false;
     m_incomingBytes = 0;
     m_fileTransferActive = false;
-    emit transferFinished(saved);
+    finishTransfer(saved);
 }
 
 void QuickShareConnection::onDisconnected() {
@@ -912,6 +946,7 @@ void QuickShareConnection::onDisconnected() {
     m_payloadTotalSizes.clear();
     cancelIncomingFile();
     emit stateChanged(m_state);
+    finishTransfer(false);
 }
 
 void QuickShareConnection::onError(QAbstractSocket::SocketError socketError) {
@@ -922,7 +957,32 @@ void QuickShareConnection::onError(QAbstractSocket::SocketError socketError) {
     m_payloadBuffers.clear();
     m_payloadTotalSizes.clear();
     cancelIncomingFile();
-    emit transferFinished(false);
+    finishTransfer(false);
+}
+
+void QuickShareConnection::finishTransfer(bool success) {
+    if (m_finished)
+        return;
+    m_finished = true;
+    if (m_timeout)
+        m_timeout->stop();
+    emit transferFinished(success);
+}
+
+void QuickShareConnection::startTimeout() {
+    m_timeout = new QTimer(this);
+    m_timeout->setSingleShot(true);
+    m_timeout->setInterval(120000);
+    connect(m_timeout, &QTimer::timeout, this, [this] {
+        if (m_finished)
+            return;
+        qCWarning(lcQuickShareConn, "Quick Share connection timed out");
+        cancelIncomingFile();
+        finishTransfer(false);
+        if (m_socket && m_socket->isOpen())
+            m_socket->close();
+    });
+    m_timeout->start();
 }
 
 } // namespace aether::services

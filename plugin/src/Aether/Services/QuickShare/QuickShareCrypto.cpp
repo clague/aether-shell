@@ -11,6 +11,7 @@ Q_LOGGING_CATEGORY(lcQuickShareCrypto, "aether.quickshare.crypto", QtInfoMsg)
 #include <qdebug.h>
 
 #include <openssl/core_names.h>
+#include <openssl/crypto.h>
 #include <openssl/ec.h>
 #include <openssl/evp.h>
 #include <openssl/hmac.h>
@@ -197,22 +198,31 @@ void QuickShareCrypto::generateDhKeypair() {
     EVP_PKEY_CTX_free(pctx);
 }
 
-void QuickShareCrypto::deriveKeys(const QByteArray& peerPublicKeyBytes) {
+bool QuickShareCrypto::deriveKeys(const QByteArray& peerPublicKeyBytes) {
     EVP_PKEY* peerKey = importP256PublicKey(peerPublicKeyBytes);
-
+    if (!peerKey) {
+        qCWarning(lcQuickShareCrypto, "Peer public key is invalid");
+        return false;
+    }
     QByteArray const sharedSecret = extractSharedSecret(peerKey);
-
-    if (peerKey) {
-        EVP_PKEY_free(peerKey);
+    EVP_PKEY_free(peerKey);
+    if (sharedSecret.isEmpty()) {
+        qCWarning(lcQuickShareCrypto, "Failed to derive the shared secret");
+        return false;
     }
 
     QByteArray derivedSecret;
     derivedSecret.resize(32);
     unsigned int mdLen = 0;
     EVP_MD_CTX* mdctx = EVP_MD_CTX_new();
-    EVP_DigestInit_ex(mdctx, EVP_sha256(), nullptr);
-    EVP_DigestUpdate(mdctx, sharedSecret.constData(), static_cast<size_t>(sharedSecret.size()));
-    EVP_DigestFinal_ex(mdctx, reinterpret_cast<unsigned char*>(derivedSecret.data()), &mdLen);
+    if (!mdctx)
+        return false;
+    if (EVP_DigestInit_ex(mdctx, EVP_sha256(), nullptr) <= 0 ||
+        EVP_DigestUpdate(mdctx, sharedSecret.constData(), static_cast<size_t>(sharedSecret.size())) <= 0 ||
+        EVP_DigestFinal_ex(mdctx, reinterpret_cast<unsigned char*>(derivedSecret.data()), &mdLen) <= 0) {
+        EVP_MD_CTX_free(mdctx);
+        return false;
+    }
     EVP_MD_CTX_free(mdctx);
 
     QByteArray const ukeyInfo = m_clientInitMsgData + m_serverInitMsgData;
@@ -243,6 +253,7 @@ void QuickShareCrypto::deriveKeys(const QByteArray& peerPublicKeyBytes) {
         m_decodeKey = serverKey;
         m_hmacDecodeKey = serverHmacKey;
     }
+    return !m_encodeKey.isEmpty() && !m_hmacEncodeKey.isEmpty() && !m_decodeKey.isEmpty() && !m_hmacDecodeKey.isEmpty();
 }
 
 QString QuickShareCrypto::pinCode() const {
@@ -267,13 +278,23 @@ QByteArray QuickShareCrypto::extractSharedSecret(EVP_PKEY* peerKey) {
     if (!m_dhKey || !peerKey)
         return {};
     EVP_PKEY_CTX* ctx = EVP_PKEY_CTX_new(m_dhKey, nullptr);
-    EVP_PKEY_derive_init(ctx);
-    EVP_PKEY_derive_set_peer(ctx, peerKey);
+    if (!ctx)
+        return {};
+    if (EVP_PKEY_derive_init(ctx) <= 0 || EVP_PKEY_derive_set_peer(ctx, peerKey) <= 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return {};
+    }
     size_t secretLen = 0;
-    EVP_PKEY_derive(ctx, nullptr, &secretLen);
+    if (EVP_PKEY_derive(ctx, nullptr, &secretLen) <= 0 || secretLen == 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return {};
+    }
     QByteArray secret;
     secret.resize(static_cast<qsizetype>(secretLen));
-    EVP_PKEY_derive(ctx, reinterpret_cast<unsigned char*>(secret.data()), &secretLen);
+    if (EVP_PKEY_derive(ctx, reinterpret_cast<unsigned char*>(secret.data()), &secretLen) <= 0) {
+        EVP_PKEY_CTX_free(ctx);
+        return {};
+    }
     EVP_PKEY_CTX_free(ctx);
     return secret;
 }
@@ -281,17 +302,20 @@ QByteArray QuickShareCrypto::extractSharedSecret(EVP_PKEY* peerKey) {
 void QuickShareCrypto::initClient() {
     m_isServer = false;
     m_handshakeComplete = false;
+    m_clientCommitment.clear();
     generateDhKeypair();
 }
 
 void QuickShareCrypto::initServer() {
     m_isServer = true;
     m_handshakeComplete = false;
+    m_clientCommitment.clear();
     generateDhKeypair();
 }
 
 QByteArray QuickShareCrypto::processClientInit(const QByteArray& data) {
     m_clientInitMsgData = data;
+    m_clientCommitment.clear();
     securegcm::Ukey2Message msg;
     if (!msg.ParseFromArray(data.constData(), static_cast<int>(data.size())))
         return {};
@@ -301,6 +325,18 @@ QByteArray QuickShareCrypto::processClientInit(const QByteArray& data) {
     securegcm::Ukey2ClientInit clientInit;
     if (!clientInit.ParseFromString(msg.message_data()))
         return {};
+
+    for (const auto& commitment : clientInit.cipher_commitments()) {
+        if (commitment.handshake_cipher() == securegcm::P256_SHA512) {
+            m_clientCommitment =
+                QByteArray(commitment.commitment().data(), static_cast<qsizetype>(commitment.commitment().size()));
+            break;
+        }
+    }
+    if (m_clientCommitment.size() != SHA512_DIGEST_LENGTH) {
+        qCWarning(lcQuickShareCrypto, "Client init has no usable P-256 commitment");
+        return {};
+    }
 
     return generateServerInit();
 }
@@ -337,12 +373,27 @@ QByteArray QuickShareCrypto::processServerInit(const QByteArray& data) {
     peerPublicKeyBytes.append(xRaw.data(), static_cast<qsizetype>(xRaw.size()));
     peerPublicKeyBytes.append(yRaw.data(), static_cast<qsizetype>(yRaw.size()));
 
-    deriveKeys(peerPublicKeyBytes);
+    if (!deriveKeys(peerPublicKeyBytes)) {
+        qCWarning(lcQuickShareCrypto, "Failed to derive keys from peer server init");
+        return {};
+    }
     m_handshakeComplete = true;
     return generateClientFinished();
 }
 
 bool QuickShareCrypto::processClientFinished(const QByteArray& data) {
+    if (m_clientCommitment.size() != SHA512_DIGEST_LENGTH) {
+        qCWarning(lcQuickShareCrypto, "Client finished arrived without a commitment");
+        return false;
+    }
+
+    unsigned char digest[SHA512_DIGEST_LENGTH];
+    SHA512(reinterpret_cast<const unsigned char*>(data.constData()), static_cast<size_t>(data.size()), digest);
+    if (CRYPTO_memcmp(digest, m_clientCommitment.constData(), SHA512_DIGEST_LENGTH) != 0) {
+        qCWarning(lcQuickShareCrypto, "Client finished does not match its commitment");
+        return false;
+    }
+
     securegcm::Ukey2Message msg;
     if (!msg.ParseFromArray(data.constData(), static_cast<int>(data.size())))
         return false;
@@ -373,8 +424,10 @@ bool QuickShareCrypto::processClientFinished(const QByteArray& data) {
     peerPublicKeyBytes.append(xRaw2.data(), static_cast<qsizetype>(xRaw2.size()));
     peerPublicKeyBytes.append(yRaw2.data(), static_cast<qsizetype>(yRaw2.size()));
 
-    deriveKeys(peerPublicKeyBytes);
-
+    if (!deriveKeys(peerPublicKeyBytes)) {
+        qCWarning(lcQuickShareCrypto, "Failed to derive keys from client finished");
+        return false;
+    }
     m_handshakeComplete = true;
     return true;
 }

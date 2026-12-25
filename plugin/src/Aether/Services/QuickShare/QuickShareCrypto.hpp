@@ -42,7 +42,7 @@ public:
 
 private:
     void generateDhKeypair();
-    void deriveKeys(const QByteArray& peerPublicKeyBytes);
+    bool deriveKeys(const QByteArray& peerPublicKeyBytes);
     QByteArray extractSharedSecret(EVP_PKEY* peerKey);
 
     bool m_handshakeComplete = false;
@@ -53,6 +53,7 @@ private:
     QByteArray m_clientInitMsgData;
     QByteArray m_serverInitMsgData;
     QByteArray m_clientFinishedMsgData;
+    QByteArray m_clientCommitment;
 
     QByteArray m_encodeKey;
     QByteArray m_decodeKey;

@@ -15,8 +15,11 @@
 #include <qstring.h>
 
 #include <cstdio>
+#include <string>
 
 #include "QuickShare/QuickShareCrypto.hpp"
+#include "securemessage.pb.h"
+#include "ukey.pb.h"
 
 using aether::services::QuickShareCrypto;
 
@@ -70,6 +73,23 @@ int main(int argc, char** argv) {
         check(client.decryptPayload(server.encryptPayload(down)) == down, "server -> client payload");
     }
 
+    // The server must reject a client finished message that does not match the commitment
+    // sent in ClientInit; otherwise an active attacker can substitute the client's key.
+    {
+        QuickShareCrypto client, server, other;
+        client.initClient();
+        server.initServer();
+        other.initClient();
+        const QByteArray ci = client.generateClientInit();
+        const QByteArray si = server.processClientInit(ci);
+        const QByteArray cf = client.processServerInit(si);
+        const QByteArray otherCf = other.processServerInit(si);
+        check(cf != otherCf, "different clients produce different finishes");
+        check(!server.processClientFinished(otherCf), "client finish must match commitment");
+        check(!server.isHandshakeComplete(), "mismatched finish leaves handshake incomplete");
+        check(server.processClientFinished(cf), "matching client finish is accepted");
+    }
+
     // A third party's key must not open the channel.
     {
         QuickShareCrypto client, server, stranger;
@@ -96,6 +116,43 @@ int main(int argc, char** argv) {
         check(!s.processClientFinished(QByteArray()), "empty client finish refused");
         check(!s.processClientFinished(QByteArray("\x08\xff\xff", 3)), "truncated client finish refused");
         check(!s.isHandshakeComplete(), "malformed input leaves the handshake incomplete");
+    }
+
+    // A syntactically valid Message with a malformed P-256 key must not derive empty-secret keys.
+    {
+        securemessage::GenericPublicKey badKey;
+        badKey.set_type(securemessage::EC_P256);
+        badKey.mutable_ec_p256_public_key()->set_x(std::string(1, '\x01'));
+        badKey.mutable_ec_p256_public_key()->set_y(std::string(1, '\x02'));
+
+        securegcm::Ukey2ServerInit serverInit;
+        serverInit.set_version(1);
+        serverInit.set_random(std::string(32, '\0'));
+        serverInit.set_handshake_cipher(securegcm::P256_SHA512);
+        serverInit.set_public_key(badKey.SerializeAsString());
+        securegcm::Ukey2Message serverMsg;
+        serverMsg.set_message_type(securegcm::Ukey2Message::SERVER_INIT);
+        serverMsg.set_message_data(serverInit.SerializeAsString());
+        QByteArray invalidServer(static_cast<qsizetype>(serverMsg.ByteSizeLong()), '\0');
+        serverMsg.SerializeToArray(invalidServer.data(), static_cast<int>(invalidServer.size()));
+
+        QuickShareCrypto client;
+        client.initClient();
+        check(client.processServerInit(invalidServer).isEmpty(), "malformed server key refused");
+        check(!client.isHandshakeComplete(), "malformed server key leaves handshake incomplete");
+
+        securegcm::Ukey2ClientFinished clientFinished;
+        clientFinished.set_public_key(badKey.SerializeAsString());
+        securegcm::Ukey2Message finishMsg;
+        finishMsg.set_message_type(securegcm::Ukey2Message::CLIENT_FINISH);
+        finishMsg.set_message_data(clientFinished.SerializeAsString());
+        QByteArray invalidFinish(static_cast<qsizetype>(finishMsg.ByteSizeLong()), '\0');
+        finishMsg.SerializeToArray(invalidFinish.data(), static_cast<int>(invalidFinish.size()));
+
+        QuickShareCrypto server;
+        server.initServer();
+        check(!server.processClientFinished(invalidFinish), "malformed client key refused");
+        check(!server.isHandshakeComplete(), "malformed client key leaves handshake incomplete");
     }
 
     std::printf("%s: %d failure(s)\n", fails ? "FAIL" : "PASS", fails);

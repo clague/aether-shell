@@ -3,9 +3,11 @@
 #include <qdebug.h>
 #include <qdir.h>
 #include <qfile.h>
+#include <qfileinfo.h>
 #include <qjsonarray.h>
 #include <qjsondocument.h>
 #include <qjsonobject.h>
+#include <qsavefile.h>
 #include <qstandardpaths.h>
 #include <qsysinfo.h>
 #include <qtimer.h>
@@ -17,6 +19,14 @@ using Qt::StringLiterals::operator""_s;
 namespace aether::services {
 
 using Qt::StringLiterals::operator""_s;
+
+namespace {
+
+QString historyPath() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + u"/aether/quickshare_history.json"_s;
+}
+
+} // namespace
 
 QuickShareService::QuickShareService(QObject* parent)
     : QObject(parent)
@@ -69,6 +79,16 @@ void QuickShareService::setEnabled(bool enabled) {
         m_bleScanner->stopScanning();
         m_server->close();
         setVisible(false);
+
+        if (m_pendingIncomingConnection) {
+            auto* pending = m_pendingIncomingConnection;
+            m_pendingIncomingConnection = nullptr;
+            pending->abort();
+            pending->deleteLater();
+        }
+        const auto active = m_activeConnections;
+        for (auto* conn : active)
+            conn->abort();
     }
 }
 
@@ -118,13 +138,13 @@ void QuickShareService::sendFile(const QString& deviceId, const QString& filePat
         return;
 
     auto* conn = new QuickShareConnection(it->address, it->port, this);
-    m_activeConnections.insert(deviceId, conn);
+    m_activeConnections.append(conn);
 
     connect(conn, &QuickShareConnection::transferProgress, this, [this, deviceId](qint64 sent, qint64 total) {
         emit transferProgress(deviceId, sent, total);
     });
 
-    connect(conn, &QuickShareConnection::transferFinished, this, [this, deviceId, filePath](bool success) {
+    connect(conn, &QuickShareConnection::transferFinished, this, [this, conn, deviceId, filePath](bool success) {
         emit transferFinished(deviceId, success);
 
         if (success) {
@@ -139,10 +159,8 @@ void QuickShareService::sendFile(const QString& deviceId, const QString& filePat
             saveHistory();
         }
 
-        if (m_activeConnections.contains(deviceId)) {
-            QuickShareConnection const* c = m_activeConnections.take(deviceId);
-            QTimer::singleShot(2000, c, &QObject::deleteLater);
-        }
+        m_activeConnections.removeOne(conn);
+        QTimer::singleShot(2000, conn, &QObject::deleteLater);
     });
 
     // We send file once handshake completes
@@ -160,10 +178,13 @@ void QuickShareService::acceptIncomingTransfer() {
 }
 
 void QuickShareService::rejectIncomingTransfer() {
-    if (m_pendingIncomingConnection) {
-        m_pendingIncomingConnection->rejectTransfer();
-        m_pendingIncomingConnection->deleteLater();
+    auto* conn = m_pendingIncomingConnection;
+    if (!conn)
+        return;
+    conn->rejectTransfer();
+    if (m_pendingIncomingConnection == conn) {
         m_pendingIncomingConnection = nullptr;
+        conn->deleteLater();
         emit transferFinished(u"incoming"_s, false);
     }
 }
@@ -201,6 +222,12 @@ void QuickShareService::onNewConnection() {
     QTcpSocket* socket = m_server->nextPendingConnection();
     if (!socket)
         return;
+    if (m_pendingIncomingConnection) {
+        qWarning() << "Ignoring an incoming Quick Share connection while another is pending";
+        socket->close();
+        socket->deleteLater();
+        return;
+    }
 
     auto* conn = new QuickShareConnection(socket, this);
     m_pendingIncomingConnection = conn;
@@ -214,27 +241,24 @@ void QuickShareService::onNewConnection() {
         emit incomingTransferPinReady(pinCode);
     });
 
-    connect(conn, &QuickShareConnection::transferFinished, this, [this](bool success) {
-        if (success && m_pendingIncomingConnection) {
+    connect(conn, &QuickShareConnection::transferFinished, this, [this, conn](bool success) {
+        if (success && !conn->incomingSavePath().isEmpty()) {
+            const QString filePath = conn->incomingSavePath();
             QVariantMap entry;
-            QString const fileName = m_pendingIncomingConnection->incomingFileName();
-            entry[u"fileName"_s] = fileName;
-            entry[u"filePath"_s] = QDir::homePath() + u"/Downloads/"_s + fileName;
+            entry[u"fileName"_s] = QFileInfo(filePath).fileName();
+            entry[u"filePath"_s] = filePath;
             entry[u"timestamp"_s] = QDateTime::currentSecsSinceEpoch();
             entry[u"direction"_s] = u"received"_s;
-            entry[u"deviceName"_s] = m_pendingIncomingConnection->deviceName().isEmpty()
-                                         ? u"Nearby Device"_s
-                                         : m_pendingIncomingConnection->deviceName();
+            entry[u"deviceName"_s] = conn->deviceName().isEmpty() ? u"Nearby Device"_s : conn->deviceName();
             m_transferHistory.prepend(entry);
             emit transferHistoryChanged();
             saveHistory();
         }
         emit transferFinished(u"incoming"_s, success);
 
-        if (m_pendingIncomingConnection) {
-            m_pendingIncomingConnection->deleteLater();
+        if (m_pendingIncomingConnection == conn)
             m_pendingIncomingConnection = nullptr;
-        }
+        conn->deleteLater();
     });
 }
 
@@ -259,26 +283,37 @@ void QuickShareService::stopBleWakeupBroadcast() {
 }
 
 void QuickShareService::loadHistory() {
-    QString const path =
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/quickshare_history.json"_s;
-    QFile file(path);
-    if (file.open(QIODevice::ReadOnly)) {
-        QJsonDocument const doc = QJsonDocument::fromJson(file.readAll());
-        if (doc.isArray()) {
-            m_transferHistory = doc.array().toVariantList();
-        }
+    QFile file(historyPath());
+    if (!file.open(QIODevice::ReadOnly)) {
+        return;
+    }
+    QJsonDocument const doc = QJsonDocument::fromJson(file.readAll());
+    if (doc.isArray()) {
+        m_transferHistory = doc.array().toVariantList();
     }
 }
 
 void QuickShareService::saveHistory() {
-    QString const path =
-        QStandardPaths::writableLocation(QStandardPaths::AppDataLocation) + u"/quickshare_history.json"_s;
-    QFile file(path);
-    if (file.open(QIODevice::WriteOnly)) {
-        QJsonArray const arr = QJsonArray::fromVariantList(m_transferHistory);
-        QJsonDocument const doc(arr);
-        file.write(doc.toJson());
+    const QString path = historyPath();
+    if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
+        qWarning() << "Could not create Quick Share history directory";
+        return;
     }
+
+    QSaveFile file(path);
+    if (!file.open(QIODevice::WriteOnly)) {
+        qWarning() << "Could not open Quick Share history for writing";
+        return;
+    }
+
+    QJsonArray const arr = QJsonArray::fromVariantList(m_transferHistory);
+    QJsonDocument const doc(arr);
+    file.write(doc.toJson());
+    if (!file.commit()) {
+        qWarning() << "Could not save Quick Share history";
+        return;
+    }
+    QFile::setPermissions(path, QFileDevice::ReadOwner | QFileDevice::WriteOwner);
 }
 
 } // namespace aether::services

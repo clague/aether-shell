@@ -78,7 +78,7 @@ private:
     QVariantList m_transferHistory;
 
     // Active connections
-    QMap<QString, QuickShareConnection*> m_activeConnections;
+    QList<QuickShareConnection*> m_activeConnections;
     QuickShareConnection* m_pendingIncomingConnection = nullptr;
 };
 
