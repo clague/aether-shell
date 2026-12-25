@@ -218,6 +218,45 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         "-y", "--yes", action="store_true", help="skip confirmation prompts"
     )
 
+    hypr_restore = hypr_command.add_parser(
+        "restore",
+        help="restore ~/.config/hypr from a backup made by `aether hypr install`",
+    )
+    hypr_restore.set_defaults(cls=_command("aether_cli.subcommands.hypr", "Restore"))
+    hypr_restore.add_argument(
+        "backup",
+        nargs="?",
+        help="backup directory (default: newest hypr.aether-backup.*)",
+    )
+    hypr_restore.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+
+    doctor_parser = command.add_parser(
+        "doctor", help="check system health and run safe fixes"
+    )
+    doctor_parser.set_defaults(cls=_command("aether_cli.subcommands.doctor"))
+    doctor_parser.add_argument(
+        "--json", action="store_true", help="print the raw JSON from scripts/doctor.py"
+    )
+    doctor_parser.add_argument(
+        "action",
+        nargs="?",
+        choices=("check", "fix"),
+        default="check",
+        help="check (default) or fix <id> [arg]",
+    )
+    doctor_parser.add_argument("id", nargs="?", help="fix id")
+    doctor_parser.add_argument("arg", nargs="?", help="optional fix argument")
+
+    setup_parser = command.add_parser(
+        "setup", help="guide through Hyprland config, aetherfox and SDDM setup"
+    )
+    setup_parser.set_defaults(cls=_command("aether_cli.subcommands.setup"))
+    setup_parser.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+
     browser_parser = command.add_parser(
         "browser", help="connect Firefox/Zen extensions to Aether"
     )
