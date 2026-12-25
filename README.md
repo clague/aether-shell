@@ -1,5 +1,7 @@
 <h1 align=center>Aether</h1>
 
+<p align=center>English | <a href="README.zh-CN.md">简体中文</a></p>
+
 <div align=center>
 
 Aether is a Quickshell desktop shell merging **MiDnight Shell** and **OP-Caelestia** on top of
@@ -18,6 +20,29 @@ upstream **Caelestia**. One shell, one config, one CLI — features toggled, not
 > (upstream), [dim-ghub/midnight-shell](https://github.com/dim-ghub/midnight-shell) (the
 > baseline), and [OVERxPOWERED/op-caelestia-shell](https://github.com/OVERxPOWERED/op-caelestia-shell).
 > See [Credits](#credits) and `docs/provenance.md`.
+
+## The Aether suite
+
+Aether Shell is this repository. Two optional companion projects live in their own repositories:
+
+| project | what it is | how to install / manage |
+|---|---|---|
+| **Aether Shell** (this repo) | the Quickshell desktop shell, the in-tree `aether` CLI (scheme, wallpaper, screenshots, recording, Hyprland config, Firefox native-messaging hosts, setup and doctor), the Hyprland config in `hypr/`, the Qt platform theme, and the Doctor checks | AUR `aether-shell-git`, or build from source below |
+| **[aether-sddm](https://github.com/clague/aether-sddm)** | standalone SDDM login theme that follows Aether's colour scheme, wallpaper and avatar | optional; AUR `aether-sddm-git`, then `aether-sddm-setup` |
+| **[aetherfox](https://github.com/clague/aetherfox)** | standalone Firefox UI theme (userChrome/userContent and fx-autoconfig) | optional; `aether aetherfox install` / `aether aetherfox uninstall` |
+
+Recommended order:
+
+1. Install Aether Shell, then run `aether setup` (or `aether hypr install` followed by
+   `aether doctor`) to link the Hyprland config and check the desktop.
+2. Optionally install `aether-sddm-git` and run `aether-sddm-setup` to select the login theme and
+   sync colours, wallpaper and avatar to SDDM.
+3. Optionally run `aether aetherfox install` to put the aetherfox theme into a Firefox profile.
+
+Both companions are optional and independent of each other. `aether browser install` (the
+native-messaging hosts used by the Firefox/Zen extensions) is separate from aetherfox. `aether
+setup` walks through the Hyprland, aetherfox and SDDM steps; `aether doctor` reports what is
+missing or unhealthy afterwards.
 
 ## Features
 
@@ -117,14 +142,30 @@ aether hypr install
 ```
 
 It links the package's config into `~/.config/hypr` and moves whatever was there to
-`~/.config/hypr.aether-backup.<timestamp>`, so `mv` puts it back. **Do this before using
-Nexus → Hyprland:** those pages write `~/.config/aether/hypr-vars.lua`, and only this config
-reads it. Without it the pages save settings that never reach Hyprland, and the page says so.
+`~/.config/hypr.aether-backup.<timestamp>`. Install and backup are confirmed before anything
+changes; `-y` / `--yes` skips the prompts for scripts. To put the previous config back later,
+run:
+
+```sh
+aether hypr restore [BACKUP]
+```
+
+`aether hypr restore` uses the newest `~/.config/hypr.aether-backup.*` when `BACKUP` is
+omitted. It asks before changing anything unless `-y` / `--yes` is passed, restores the backup
+through a staging copy, and removes the restored backup afterwards. A current `~/.config/hypr`
+that contains files not created by Aether is moved to
+`~/.config/hypr.aether-replaced.<timestamp>` rather than deleted; when it contains only
+Aether's symlinks, those are removed. **Do this before using Nexus → Hyprland:** those pages
+write `~/.config/aether/hypr-vars.lua`, and only this config reads it. Without it the pages save
+settings that never reach Hyprland, and the page says so.
+
+`aether setup` guides you through the Hyprland config, optional aetherfox and optional SDDM
+steps (see [Setup, Doctor and Hyprland restore](#setup-doctor-and-hyprland-restore)).
 
 Your own tweaks belong in `~/.config/aether/hypr-user.lua`, which loads last and which
 **Nexus → Hyprland → User configuration** edits. Port what you still need from the backup there
-and delete the backup. [`hypr/README.md`](hypr/README.md) has the layout and the variables the
-settings pages write.
+and remove the backup with `aether hypr restore` when you are done with it.
+[`hypr/README.md`](hypr/README.md) has the layout and the variables the settings pages write.
 
 ### From source
 
@@ -218,15 +259,22 @@ shell with `aether`, and the keybinds use the same name.
 > [!WARNING]
 > Limited/no support for NixOS. Proceed at your own risk.
 
-The flake is inherited from upstream and builds, but there is no URL to fetch it from yet, so
-it has to be referenced by path:
+The flake is inherited from upstream and builds, but it is not a full NixOS module or a NixOS
+support promise. Run it from GitHub or from a local checkout:
 
 ```sh
+nix run github:clague/aether-shell
+# or, from a local checkout
 nix run /path/to/this/repo
 ```
 
 The package is exposed as `packages.<system>.default` and includes the in-tree command
-surface (`bin/aether`); there is no separate CLI package.
+surface (`bin/aether`); there is no separate CLI package. A Home Manager module is also
+available (see [Home Manager Module](#home-manager-module)).
+
+To refresh the locked inputs, run `nix flake update` in the checkout and commit the updated
+`flake.lock` if you want to pin the result. This fork does not enable the upstream weekly flake
+input bot, which depended on upstream-specific app credentials.
 
 ### Development
 
@@ -362,13 +410,32 @@ bind = SUPER, M, global, aether:utilities
 
 - `aether aetherfox install` installs the separate
   [aetherfox](https://github.com/clague/aetherfox) Firefox UI theme into a Firefox profile. It
-  downloads the repository's `main` archive, or reads a local checkout with `--source DIR`;
+  downloads a pinned commit archive, or reads a local checkout with `--source DIR`;
   `--profile PATH` picks a profile and otherwise `FIREFOX_PROFILE` or `profiles.ini` is used.
 - It replaces `user.js`, files in `chrome/`, and the system fx-autoconfig files under
   `/usr/lib/firefox`, warning and listing every existing file it is about to overwrite.
   Originals are kept under `~/.local/state/aether/aetherfox/backups` and restored by
   `aether aetherfox uninstall`. Both commands ask for confirmation unless `-y` / `--yes` is
   passed; writing the system files may invoke `sudo`. Restart Firefox afterwards.
+
+### aether-sddm
+
+- The matching login screen is the separate
+  [aether-sddm](https://github.com/clague/aether-sddm) repository. Install the AUR package
+  `aether-sddm-git`, then wire it to Aether with `aether-sddm-setup`.
+- `aether-sddm-setup` selects the theme, writes `/etc/sddm.conf.d/zz-aether.conf`, points
+  Aether's `theme.postHook` and `wallpaper.postHook` in `~/.config/aether/cli.json` at the
+  theme, and runs the first sync. If you select **Aether SDDM** in KDE's Login Screen (SDDM)
+  settings instead, run `aether-sddm-setup --no-sddm-config` so it only wires the postHooks and
+  syncs. `zz-aether.conf` takes precedence over KDE's login screen config while it exists.
+- The postHook runs on every scheme or wallpaper change and invokes the theme's sync script as
+  root. Sync renders `theme.conf` from `~/.config/aether/templates/sddm-theme.conf` when present
+  (otherwise the shipped template) using `~/.local/state/aether/scheme.json`, copies
+  `~/.face.icon` / `~/.face` and the current wallpaper or video into the theme, and clears the
+  SDDM greeter cache so the next greeter start reads the new files.
+- The theme needs `qt6-m3shapes-git`; without the M3Shapes QML module the greeter cannot load
+  it. Restart SDDM (`sudo systemctl restart sddm`) or reboot after setup. `aether doctor`
+  reports whether the theme and its postHooks are configured.
 
 ## Migration from upstream Caelestia
 
@@ -377,9 +444,9 @@ below is additive and every one of them has a default. On first start the shell 
 `~/.config/caelestia`, `~/.local/state/caelestia` and `~/.local/share/caelestia` to the
 matching `aether` directories once, and leaves the old ones in place.
 
-The Hyprland config is yours and is never rewritten. If it still uses `caelestia:*` global
+The Hyprland config is yours and is never rewritten automatically. If it still uses `caelestia:*` global
 shortcuts or `~/.config/caelestia/hypr-vars.lua`, update it with the values in
-`hypr/` — otherwise the new shell starts but your keybinds and Nexus settings do not reach it. Add them only if you want to set them
+`hypr/` — otherwise the new shell starts but your keybinds and Nexus settings do not reach it. `aether hypr install` links Aether's version after asking and backs the existing directory up; `aether hypr restore` puts that backup back. Add them only if you want to set them
 to something other than that default:
 
 ```json
@@ -439,6 +506,46 @@ though you likely want it to be detached (so it doesn't close when the terminal 
 After `aether hypr install`, Hyprland starts the shell on login from `hyprland/execs.lua`, and
 the keybinds are already wired.
 
+### Setup, Doctor and Hyprland restore
+
+- `aether setup` prints the current state of the Hyprland config, aetherfox and the SDDM theme,
+  asks before continuing, then installs the missing steps one by one (asking before each unless
+  `-y` / `--yes` is passed): it links the Hyprland config, offers aetherfox when a Firefox
+  profile is found (asks before downloading the pinned archive, then lists overwritten files
+  first), and prints the SDDM instructions. Already installed steps are skipped, so it is safe
+  to rerun. It does not install the SDDM package for you.
+- `aether doctor` runs the read-only health checks and prints one line per check with hints and
+  any safe fix it offers. Checks cover NetworkManager and Bluetooth, radios, the Bluetooth
+  pairing agent, PipeWire/WirePlumber, monitors, duplicate shell instances, saved Wi-Fi
+  duplicate profiles, the polkit agent, screen-share portals, the Qt platform theme, cursor
+  theme, Wayland environment hints, the Hyprland config, aetherfox, the SDDM theme and
+  postHooks, recent crashes, the local plugin build and disk space. It exits non-zero when a
+  check reports a problem (`bad`); warnings do not fail the command.
+- `aether doctor --json` prints the raw JSON array from `scripts/doctor.py` for scripts and
+  keeps the same exit status.
+- `aether doctor fix <id> [arg]` runs only the safe fix advertised by a check. Known IDs are
+  `rfkill`, `btagent`, `polkit`, `portal`, `audio`, `crashes`, plus `forget <uuid>` and
+  `keep <uuid>` for the leftover Wi-Fi profiles that the duplicate-profile check lists. It
+  prints the result and exits non-zero if the fix failed. The same checks power **Nexus →
+  Doctor**.
+- `aether hypr restore [BACKUP] [-y | --yes]` restores `~/.config/hypr` from a backup made by
+  `aether hypr install`. Without `BACKUP` it chooses the newest
+  `~/.config/hypr.aether-backup.*`; an explicit name/path is accepted only when it is such a
+  backup directory under `~/.config` (not a symlink), so arbitrary paths are refused.
+  It shows the plan and asks first unless `-y` / `--yes` is passed, copies the backup to a
+  staging path before swapping, moves a current config containing non-Aether files to
+  `~/.config/hypr.aether-replaced.<timestamp>` instead of deleting them, removes only
+  Aether-owned symlinks when the current config is Aether's, and removes the restored backup
+  after success. A backup overlapping the target is refused.
+
+```sh
+aether setup
+aether doctor
+aether doctor --json
+aether doctor fix audio
+aether hypr restore -y
+```
+
 ### Shortcuts/IPC
 
 All keybinds are accessible via Hyprland [global shortcuts](https://wiki.hypr.land/Configuring/Basics/Binds#dbus-global-shortcuts).
@@ -484,13 +591,44 @@ sudo cmake --install build
 ```
 
 Restart the shell afterwards with `aether shell -r -d`, which kills the running instance and
-starts the new one.
+starts the new one. Then run `aether doctor` to check the updated install. `aether hypr install`
+is idempotent; rerun it if the Hyprland config warning appears.
+
+### Releases and the stable branch
+
+Releases are GitHub tags matching `v*`. Pushing such a tag runs the release workflow, which
+builds and publishes two source archives on the GitHub release:
+
+- `aether-shell-v<version>.tar.gz` — the tagged tree with a `REVISION` file containing the
+  commit SHA (VCS/CI metadata, build and cache directories, Nix files and lockfiles are left out
+  of the archive);
+- `aether-shell-latest.tar.gz` — a copy of the same archive for the latest tag.
+
+The same workflow force-updates the `stable` branch to the tagged commit. `aether-shell-git` on
+the AUR tracks `main`, not `stable`. To build from the latest release instead of `main`, clone
+`stable` or download the release tarball and build it with the same CMake commands as
+[From source](#from-source):
+
+```sh
+git clone --branch stable https://github.com/clague/aether-shell.git
+```
+
+There are no prebuilt binaries on the release page.
 
 ## Uninstalling
 
+Before removing the package, undo the Hyprland links if you installed them. `aether hypr
+restore` puts the previous `~/.config/hypr` back (and asks for confirmation unless `-y` /
+`--yes` is passed); if you want to keep Aether's current config as your own, copy it out before
+removing the package. Otherwise Hyprland starts with symlinks pointing at deleted files. The
+AUR package's pre-remove message repeats this warning.
+
 With the package: `sudo pacman -Rns aether-shell-git`. Your settings in `~/.config/aether`,
 `~/.local/state/aether` and `~/.local/share/aether` are not touched, so a reinstall picks them
-up again; delete those three directories yourself if you want a clean slate.
+up again; delete those three directories yourself if you want a clean slate. The optional
+companions uninstall separately: `aether aetherfox uninstall` restores the Firefox files it
+replaced, and `aether-sddm-git` can be removed with SDDM config and postHook entries cleaned up
+by you.
 
 From source, `cmake --install` writes no manifest that can be replayed, so removal is manual:
 delete the clone at `$XDG_CONFIG_HOME/quickshell/aether` and the files listed in
@@ -1620,10 +1758,12 @@ hl.layer_rule({ match = { namespace = "aether-polkit" }, blur = true, ignore_alp
 
 ### I want to make my own changes to the hyprland config!
 
-`~/.config/hypr` is yours; nothing here rewrites it. The shell writes exactly one file,
-`~/.config/aether/hypr-vars.lua`, which the dotfiles merge over `variables.lua`. For anything
-the settings pages do not cover, edit `~/.config/aether/hypr-user.lua`: it is loaded after the
-modules, and it is also the file **Nexus → Hyprland → User configuration** opens.
+`~/.config/hypr` is yours; the shell only writes `~/.config/aether/hypr-vars.lua` during normal
+use. `aether hypr install` links Aether's config into it only after asking and moves the old
+directory to a backup; `aether hypr restore [BACKUP]` puts that backup back safely. The
+hypr-vars file is merged over `variables.lua`. For anything the settings pages do not cover,
+edit `~/.config/aether/hypr-user.lua`: it is loaded after the modules, and it is also the file
+**Nexus → Hyprland → User configuration** opens.
 
 ### I want to make my own changes to other stuff!
 
