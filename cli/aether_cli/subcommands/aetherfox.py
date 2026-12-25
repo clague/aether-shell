@@ -25,7 +25,9 @@ from aether_cli.utils.io import confirm, fatal, info, warn
 from aether_cli.utils.paths import atomic_write, c_state_dir
 
 REPO_URL = "https://github.com/clague/aetherfox"
-ARCHIVE_URL = f"{REPO_URL}/archive/refs/heads/main.tar.gz"
+PINNED_COMMIT = "fb3b0845f160d5c9e1b11a25452e76d260407e35"
+ARCHIVE_URL = f"{REPO_URL}/archive/{PINNED_COMMIT}.tar.gz"
+MAX_ARCHIVE_BYTES = 20 * 1024 * 1024
 FALLBACK_PROFILE = Path(".config/mozilla/firefox/dta72rsa.default-nightly")
 SYSTEM_FILES = (
     ("system/firefox/config.js", Path("usr/lib/firefox/config.js")),
@@ -106,28 +108,34 @@ def validate_source(root: Path) -> None:
         )
 
 
+def explicit_source(path_arg: str | None) -> Path | None:
+    explicit = path_arg or os.getenv("AETHERFOX_SOURCE", "").strip()
+    return Path(explicit).expanduser().resolve() if explicit else None
+
+
 @contextmanager
 def source_tree(path_arg: str | None):
-    explicit = path_arg or os.getenv("AETHERFOX_SOURCE", "").strip()
-    if explicit:
-        root = Path(explicit).expanduser().resolve()
-        validate_source(root)
-        yield root
+    explicit = explicit_source(path_arg)
+    if explicit is not None:
+        validate_source(explicit)
+        yield explicit
         return
 
     info(
         tr(
-            f"Downloading aetherfox from {REPO_URL} …",
-            f"正在从 {REPO_URL} 下载 aetherfox…",
+            f"Downloading aetherfox {PINNED_COMMIT[:7]} from {REPO_URL} …",
+            f"正在从 {REPO_URL} 下载 aetherfox {PINNED_COMMIT[:7]}…",
         )
     )
     try:
         with urllib.request.urlopen(ARCHIVE_URL, timeout=30) as response:
-            archive = response.read()
+            archive = response.read(MAX_ARCHIVE_BYTES + 1)
     except OSError as error:
         fatal(
             tr(f"could not download aetherfox: {error}", f"无法下载 aetherfox：{error}")
         )
+    if len(archive) > MAX_ARCHIVE_BYTES:
+        fatal(tr("aetherfox archive is too large", "aetherfox 压缩包过大"))
 
     with tempfile.TemporaryDirectory(prefix="aetherfox-") as tmp:
         try:
@@ -188,6 +196,42 @@ def profiles_ini(path: Path) -> tuple[list[Path], Path | None]:
     return candidates, default
 
 
+def known_profiles() -> tuple[list[Path], Path | None]:
+    seen: list[Path] = []
+    default: Path | None = None
+    for base in (
+        Path.home() / ".config" / "mozilla" / "firefox",
+        Path.home() / ".mozilla" / "firefox",
+    ):
+        ini = base / "profiles.ini"
+        if not ini.is_file():
+            continue
+        profiles, found_default = profiles_ini(ini)
+        if default is None and found_default is not None:
+            default = found_default
+        for profile in profiles:
+            if profile not in seen:
+                seen.append(profile)
+    return seen, default
+
+
+def detect_profile() -> Path | None:
+    explicit = os.getenv("FIREFOX_PROFILE", "").strip()
+    if explicit:
+        profile = Path(explicit).expanduser().resolve()
+        return profile if profile.is_dir() else None
+
+    seen, default = known_profiles()
+    if default is not None:
+        return default
+    if len(seen) == 1:
+        return seen[0]
+    fallback = Path.home() / FALLBACK_PROFILE
+    if not seen and fallback.is_dir():
+        return fallback.resolve()
+    return None
+
+
 def resolve_profile(
     profile_arg: str | None, language: str, must_exist: bool = True
 ) -> Path:
@@ -203,21 +247,9 @@ def resolve_profile(
             )
         return profile
 
-    seen: list[Path] = []
-    for base in (
-        Path.home() / ".config" / "mozilla" / "firefox",
-        Path.home() / ".mozilla" / "firefox",
-    ):
-        ini = base / "profiles.ini"
-        if not ini.is_file():
-            continue
-        profiles, default = profiles_ini(ini)
-        if default is not None:
-            return default
-        for profile in profiles:
-            if profile not in seen:
-                seen.append(profile)
-
+    seen, default = known_profiles()
+    if default is not None:
+        return default
     if len(seen) == 1:
         return seen[0]
 
@@ -324,6 +356,118 @@ def ask(language: str, english: str, chinese: str) -> bool:
         return False
 
 
+def install_plan(
+    source: Path, profile: Path
+) -> tuple[dict[Path, Path], list[Path], list[Path]]:
+    targets = target_files(source, profile)
+    collisions = sorted(target for target in targets if exists(target))
+    system_paths = {system_root() / target_rel for _, target_rel in SYSTEM_FILES}
+    system_targets = sorted(target for target in targets if target in system_paths)
+    return targets, collisions, system_targets
+
+
+def show_install_plan(
+    language: str,
+    source: Path,
+    profile: Path,
+    targets: dict[Path, Path],
+    collisions: list[Path],
+    system_targets: list[Path],
+) -> None:
+    info(
+        tr(
+            f"\naetherfox install\n  Source: {source}\n  Profile: {profile}\n"
+            f"  Files to install: {len(targets)}",
+            f"\naetherfox 安装\n  来源：{source}\n  Firefox profile：{profile}\n"
+            f"  待安装文件数：{len(targets)}",
+            language,
+        ),
+        prefix=False,
+    )
+    if system_targets:
+        info(
+            tr(
+                "  System fx-autoconfig files (may ask for sudo):",
+                "  系统级 fx-autoconfig 文件（可能需要 sudo）：",
+                language,
+            ),
+            prefix=False,
+        )
+        for target in system_targets:
+            info(f"    {target}", prefix=False)
+    if collisions:
+        info(
+            tr(
+                "Warning: these existing files will be overwritten:",
+                "警告：以下现有文件将被覆盖：",
+                language,
+            ),
+            prefix=False,
+        )
+        for target in collisions:
+            info(f"  {target}", prefix=False)
+        info(
+            tr(
+                f"Backups are kept in {backup_dir()} and restored by uninstall.",
+                f"原文件会备份到 {backup_dir()}，卸载时会恢复。",
+                language,
+            ),
+            prefix=False,
+        )
+    else:
+        info(
+            tr(
+                "No existing files will be overwritten.",
+                "不会覆盖现有文件。",
+                language,
+            ),
+            prefix=False,
+        )
+
+
+def install_prepared(
+    source: Path, profile: Path, language: str, manifest: dict | None = None
+) -> None:
+    targets = target_files(source, profile)
+    manifest = load_manifest() if manifest is None else manifest
+    key = str(profile)
+    old_entries = {
+        entry["target"]: entry
+        for entry in manifest["profiles"].get(key, {}).get("entries", [])
+        if isinstance(entry, dict) and isinstance(entry.get("target"), str)
+    }
+
+    entries = []
+    for target, source_file in targets.items():
+        old_entry = old_entries.get(str(target))
+        backup: Path | None = None
+        if old_entry is not None:
+            value = old_entry.get("backup")
+            backup = Path(value) if isinstance(value, str) and value else None
+        if backup is None and exists(target):
+            backup = backup_dir() / hashlib.sha256(str(target).encode()).hexdigest()
+        if backup is not None and not backup.is_file() and exists(target):
+            backup_file(target, backup)
+
+        copy_file(source_file, target)
+        entries.append(
+            {
+                "target": str(target),
+                "backup": str(backup) if backup else None,
+            }
+        )
+
+    manifest["profiles"][key] = {"entries": entries}
+    save_manifest(manifest)
+    info(
+        tr(
+            f"Installed aetherfox into {profile}. Restart Firefox to apply.",
+            f"已将 aetherfox 安装到 {profile}，重启 Firefox 后生效。",
+            language,
+        )
+    )
+
+
 class Install:
     args: Namespace
 
@@ -332,74 +476,30 @@ class Install:
 
     def run(self) -> None:
         language = current_language()
-        with source_tree(self.args.source) as source:
-            profile = resolve_profile(self.args.profile, language)
-            targets = target_files(source, profile)
-            manifest = load_manifest()
-            key = str(profile)
-            old_entries = {
-                entry["target"]: entry
-                for entry in manifest["profiles"].get(key, {}).get("entries", [])
-                if isinstance(entry, dict) and isinstance(entry.get("target"), str)
-            }
-
-            collisions = sorted(target for target in targets if exists(target))
-            system_paths = {
-                system_root() / target_rel for _, target_rel in SYSTEM_FILES
-            }
-            system_targets = sorted(
-                target for target in targets if target in system_paths
+        if (
+            explicit_source(self.args.source) is None
+            and not self.args.yes
+            and not ask(
+                language,
+                "Download the pinned aetherfox archive from GitHub and continue?",
+                "从 GitHub 下载固定版本的 aetherfox 压缩包并继续？",
             )
-
+        ):
             info(
                 tr(
-                    f"\naetherfox install\n  Source: {source}\n  Profile: {profile}\n"
-                    f"  Files to install: {len(targets)}",
-                    f"\naetherfox 安装\n  来源：{source}\n  Firefox profile：{profile}\n"
-                    f"  待安装文件数：{len(targets)}",
+                    "Cancelled; no files were changed.",
+                    "已取消；没有修改任何文件。",
                     language,
-                ),
-                prefix=False,
+                )
             )
-            if system_targets:
-                info(
-                    tr(
-                        "  System fx-autoconfig files (may ask for sudo):",
-                        "  系统级 fx-autoconfig 文件（可能需要 sudo）：",
-                        language,
-                    ),
-                    prefix=False,
-                )
-                for target in system_targets:
-                    info(f"    {target}", prefix=False)
-            if collisions:
-                info(
-                    tr(
-                        "Warning: these existing files will be overwritten:",
-                        "警告：以下现有文件将被覆盖：",
-                        language,
-                    ),
-                    prefix=False,
-                )
-                for target in collisions:
-                    info(f"  {target}", prefix=False)
-                info(
-                    tr(
-                        f"Backups are kept in {backup_dir()} and restored by uninstall.",
-                        f"原文件会备份到 {backup_dir()}，卸载时会恢复。",
-                        language,
-                    ),
-                    prefix=False,
-                )
-            else:
-                info(
-                    tr(
-                        "No existing files will be overwritten.",
-                        "不会覆盖现有文件。",
-                        language,
-                    ),
-                    prefix=False,
-                )
+            return
+        with source_tree(self.args.source) as source:
+            profile = resolve_profile(self.args.profile, language)
+            manifest = load_manifest()
+            targets, collisions, system_targets = install_plan(source, profile)
+            show_install_plan(
+                language, source, profile, targets, collisions, system_targets
+            )
 
             if not self.args.yes and not ask(
                 language,
@@ -415,37 +515,7 @@ class Install:
                 )
                 return
 
-            entries = []
-            for target, source_file in targets.items():
-                old_entry = old_entries.get(str(target))
-                backup: Path | None = None
-                if old_entry is not None:
-                    value = old_entry.get("backup")
-                    backup = Path(value) if isinstance(value, str) and value else None
-                elif exists(target):
-                    backup = (
-                        backup_dir() / hashlib.sha256(str(target).encode()).hexdigest()
-                    )
-                    if not backup.is_file():
-                        backup_file(target, backup)
-
-                copy_file(source_file, target)
-                entries.append(
-                    {
-                        "target": str(target),
-                        "backup": str(backup) if backup else None,
-                    }
-                )
-
-            manifest["profiles"][key] = {"entries": entries}
-            save_manifest(manifest)
-            info(
-                tr(
-                    f"Installed aetherfox into {profile}. Restart Firefox to apply.",
-                    f"已将 aetherfox 安装到 {profile}，重启 Firefox 后生效。",
-                    language,
-                )
-            )
+            install_prepared(source, profile, language, manifest)
 
 
 class Uninstall:
