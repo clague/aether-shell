@@ -88,7 +88,7 @@ in {
           After = [cfg.systemd.target];
           PartOf = [cfg.systemd.target];
           X-Restart-Triggers = lib.mkIf (cfg.settings != {}) [
-            "${config.xdg.configFile."caelestia/shell.json".source}"
+            "${config.xdg.configFile."aether/shell.json".source}"
           ];
         };
 
@@ -125,10 +125,10 @@ in {
           ];
         shouldGenerate = c: c.extraConfig != "" || c.settings != {};
       in {
-        "caelestia/shell.json" = lib.mkIf (shouldGenerate cfg) {
+        "aether/shell.json" = lib.mkIf (shouldGenerate cfg) {
           text = mkConfig cfg;
         };
-        "caelestia/cli.json" = lib.mkIf (shouldGenerate cfg.cli) {
+        "aether/cli.json" = lib.mkIf (shouldGenerate cfg.cli) {
           text = mkConfig cfg.cli;
         };
       };

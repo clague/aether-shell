@@ -44,8 +44,15 @@
   version = "1.0.0";
 
   qs = quickshell.withModules [qt6.qtimageformats qt6.qtmultimedia m3shapes];
-  # The in-tree command surface (bin/aether) imports these two at runtime.
-  cliPython = python3.withPackages (ps: [ps.materialyoucolor ps.pillow]);
+  # The in-tree command surface (bin/aether) and the helper scripts import these at runtime.
+  # bt-agent.py and nm_psk.py/nm_hotspot.py need dbus/GLib, which the shell wrapper's python3
+  # must provide too.
+  cliPython = python3.withPackages (ps: [
+    ps.materialyoucolor
+    ps.pillow
+    ps.dbus-python
+    ps.pygobject3
+  ]);
 
   runtimeDeps =
     [
@@ -66,6 +73,11 @@
       libnotify
       procps
       gpu-screen-recorder
+      libsecret
+      dconf
+      glib
+      fontconfig
+      libxml2
     ]
     ++ extraRuntimeDeps;
 
