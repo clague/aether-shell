@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Aether
+import qs.utils
 import "hyprvars.js" as HyprVarsCode
 
 // Read/write access to ~/.config/aether/hypr-vars.lua, the override table that the Hyprland
@@ -21,8 +22,8 @@ Singleton {
     property var defaults: ({})
     property bool loaded: false
 
-    readonly property string configPath: Quickshell.env("HOME") + "/.config/aether/hypr-vars.lua"
-    readonly property string defaultsPath: Quickshell.env("HOME") + "/.config/hypr/variables.lua"
+    readonly property string configPath: `${Paths.config}/hypr-vars.lua`
+    readonly property string defaultsPath: `${Paths.configHome}/hypr/variables.lua`
 
     function write(currentVars: var): void {
         if (!CUtils.writeFile(root.configPath, HyprVarsCode.serializeVars(currentVars)))

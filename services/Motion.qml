@@ -188,7 +188,7 @@ Singleton {
     }
 
     FileView {
-        path: `${Paths.home}/.config/hypr/hyprland/animations.lua`
+        path: `${Paths.configHome}/hypr/hyprland/animations.lua`
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

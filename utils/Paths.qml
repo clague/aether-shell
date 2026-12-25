@@ -17,7 +17,8 @@ Singleton {
     readonly property string themes: `${data}/themes`
     readonly property string state: `${Quickshell.env("XDG_STATE_HOME") || `${home}/.local/state`}/aether`
     readonly property string cache: `${Quickshell.env("XDG_CACHE_HOME") || `${home}/.cache`}/aether`
-    readonly property string config: `${Quickshell.env("XDG_CONFIG_HOME") || `${home}/.config`}/aether`
+    readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || `${home}/.config`
+    readonly property string config: `${configHome}/aether`
 
     readonly property string imagecache: `${cache}/imagecache`
     readonly property string notifimagecache: `${imagecache}/notifs`

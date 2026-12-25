@@ -28,6 +28,11 @@ failed to register listener on path "/org/quickshell/PolkitAgent"
 # the CLI's job and the shell falls back correctly.
 Read of .*/state/aether/scheme\.json failed: File does not exist
 
+# Fresh isolated XDG_CONFIG_HOME genuinely has no Hyprland config yet. Hypr, Glass, Motion,
+# Density and HyprVars read their defaults and fall back correctly.
+Read of .*/hypr/(variables\.lua|hyprland\.lua|hyprland/(animations|rules|variables)\.lua) failed: File does not exist
+Read of .*/aether/hypr-vars\.lua failed: File does not exist
+
 # Qt Quick's own image-loading thread, not ours. The full message names the participants:
 #
 #   QObject: Cannot create children for a parent that is in a different thread.

@@ -188,7 +188,7 @@ Singleton {
     }
 
     FileView {
-        path: `${Paths.home}/.config/hypr/variables.lua`
+        path: `${Paths.configHome}/hypr/variables.lua`
         watchChanges: true
         onFileChanged: reload()
         onLoaded: {

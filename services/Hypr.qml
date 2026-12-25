@@ -17,9 +17,10 @@ Singleton {
     readonly property var monitors: Hyprland.monitors
     readonly property bool usingLua: Hyprland.usingLua
 
-    // Whether ~/.config/hypr is the config this repository ships. The Nexus pages write
-    // hypr-vars.lua, and only that hyprland.lua reads it, so they do nothing without it.
-    readonly property string configPath: Quickshell.env("HOME") + "/.config/hypr/hyprland.lua"
+    // Whether the Hyprland config directory (XDG_CONFIG_HOME/hypr, ~/.config/hypr by
+    // default) is the config this repository ships. The Nexus pages write hypr-vars.lua,
+    // and only that hyprland.lua reads it, so they do nothing without it.
+    readonly property string configPath: `${Quickshell.env("XDG_CONFIG_HOME") || `${Quickshell.env("HOME")}/.config`}/hypr/hyprland.lua`
     property bool configInstalled: false
 
     readonly property HyprlandToplevel activeToplevel: {
