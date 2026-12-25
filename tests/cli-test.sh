@@ -135,6 +135,27 @@ case "$("$AETHER" wallpaper -p "$WALL" -N)" in
     *) echo "FAIL: wallpaper -p did not print a scheme" >&2; exit 1 ;;
 esac
 
+score_cache=$(find "$XDG_CACHE_HOME/aether/schemes" -name score.json -print -quit)
+check "wallpaper score cache stores an integer" "yes" \
+    "$([[ -n "$score_cache" && "$(cat "$score_cache")" =~ ^[0-9]+$ ]] && echo yes || echo no)"
+touch -d '1 hour ago' "$score_cache"
+score_before=$(stat -c %Y "$score_cache")
+"$AETHER" wallpaper -p "$WALL" -N >/dev/null
+check "wallpaper score cache is reused" "$score_before" "$(stat -c %Y "$score_cache")"
+
+mkdir -p "$XDG_CONFIG_HOME/hyprmoncfg/profiles"
+cat >"$XDG_CONFIG_HOME/hyprmoncfg/profiles/test.json" <<'JSON'
+{"name":"__test_draft","outputs":[{"name":"DP-1","key":"dp1","width":2560,"height":1440,"refresh":60,"scale":1,"transform":0,"x":0,"y":0,"enabled":true}]}
+JSON
+python3 "$ROOT/scripts/display-draft.py" __test_draft '{"DP-1":{"disabled":true,"x":10}}'
+draft_info=$(python3 - "$XDG_CONFIG_HOME/hyprmoncfg/profiles/test.json" <<'PY2'
+import json, sys
+o = json.load(open(sys.argv[1]))["outputs"][0]
+print(str(o["width"]) + "x" + str(o["height"]) + "@" + str(int(o["refresh"])), str(o["enabled"]), o["x"])
+PY2
+)
+check "display draft applies patches" "2560x1440@60 False 10" "$draft_info"
+
 # The settings page greys a selector from this: catppuccin ships a light-only and a dark-only
 # flavour, so the mode list has to come from the scheme data rather than a guess.
 modes=$("$AETHER" scheme list | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps([d["catppuccin"]["latte"]["modes"], d["catppuccin"]["mocha"]["modes"]]))')
@@ -236,6 +257,17 @@ assert all(abs(a - b) <= 6 for a, b in zip(got, want)), (got, want)
 assert all(b < a for a, b in zip(got, got[1:])), got  # no full-alpha plateau under the window
 print("profile-ok")' "$work/swappy-shadow.png")
 check "shadow follows Hyprland falloff" "profile-ok" "$shadow"
+
+shot_cache=$XDG_CACHE_HOME/aether/screenshots
+mkdir -p "$shot_cache"
+printf 'old' >"$shot_cache/old.png"
+touch -d '8 days ago' "$shot_cache/old.png"
+printf 'keep' >"$shot_cache/keep.png"
+PYTHONPATH="$ROOT/cli" python3 -c 'from aether_cli.subcommands.screenshot import prune_cache; prune_cache()'
+check "screenshot cache prunes expired files" "no" \
+    "$([ -e "$shot_cache/old.png" ] && echo yes || echo no)"
+check "screenshot cache keeps recent files" "yes" \
+    "$([ -e "$shot_cache/keep.png" ] && echo yes || echo no)"
 
 scale=$(python3 -c 'import sys
 sys.path.insert(0, sys.argv[1] + "/cli")
@@ -436,6 +468,15 @@ LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 FIREFOX_PROFILE="$fox_profile" \
     AETHERFOX_SOURCE="$fox_src" AETHERFOX_SYSTEM_ROOT="$fox_root" \
     "$AETHER" aetherfox install -y >"$work/fox-install.out" 2>&1
 grep -q "警告：以下现有文件将被覆盖：" "$work/fox-install.out" && checks=$((checks + 1))
+printf 'n\n' | LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_profile" \
+    AETHERFOX_SOURCE= \
+    "$AETHER" aetherfox install >"$work/fox-download-cancel.out" 2>&1
+grep -q "Cancelled; no files were changed." "$work/fox-download-cancel.out" && checks=$((checks + 1))
+if grep -q "Downloading aetherfox" "$work/fox-download-cancel.out"; then
+    echo "FAIL: aetherfox downloaded before the user confirmed" >&2
+    exit 1
+fi
+checks=$((checks + 1))
 check "aetherfox install writes chrome files" "new chrome" "$(cat "$fox_profile/chrome/userChrome.css")"
 check "aetherfox install writes nested chrome files" "new script" "$(cat "$fox_profile/chrome/JS/aether-sync.uc.mjs")"
 check "aetherfox install overwrites user.js" "new user.js" "$(cat "$fox_profile/user.js")"
@@ -457,6 +498,477 @@ check "aetherfox uninstall removes installed files" "no" \
     "$([ -e "$fox_profile/chrome/userChrome.css" ] || [ -e "$fox_root/usr/lib/firefox/defaults/pref/config-prefs.js" ] && echo yes || echo no)"
 check "aetherfox uninstall clears its manifest" "no" \
     "$([ -e "$XDG_STATE_HOME/aether/aetherfox/installed.json" ] && echo yes || echo no)"
+
+# A file created by aetherfox has no backup. If the user edits it and reinstalls, the edit
+# must still be backed up and restored by uninstall instead of being deleted.
+fox_edit_profile=$work/aetherfox-edit-profile
+mkdir -p "$fox_edit_profile"
+LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_edit_profile" \
+    AETHERFOX_SOURCE="$fox_src" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox install -y >"$work/fox-edit-install.out" 2>&1
+printf 'my custom user.js\n' >"$fox_edit_profile/user.js"
+LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_edit_profile" \
+    AETHERFOX_SOURCE="$fox_src" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox install -y >"$work/fox-edit-reinstall.out" 2>&1
+check "aetherfox reinstall overwrites the theme copy" "new user.js" \
+    "$(cat "$fox_edit_profile/user.js")"
+LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_edit_profile" AETHERFOX_SYSTEM_ROOT="$fox_root" \
+    "$AETHER" aetherfox uninstall -y >"$work/fox-edit-uninstall.out" 2>&1
+check "aetherfox uninstall restores edits made after a clean install" "my custom user.js" \
+    "$(cat "$fox_edit_profile/user.js" 2>/dev/null)"
+
+# `aether hypr restore`: cancel, no backup, normal restore, latest selection, and a current
+# config containing files the user added after install.
+restore_cfg=$work/restore-config
+mkdir -p "$restore_cfg/hypr/scheme"
+printf 'return { old = true }\n' >"$restore_cfg/hypr/hyprland.lua"
+printf 'return { colours = true }\n' >"$restore_cfg/hypr/scheme/current.lua"
+XDG_CONFIG_HOME=$restore_cfg LANG=C LC_ALL=C "$AETHER" hypr install -y >"$work/restore-install.out" 2>&1
+restore_backup=$(ls -d "$restore_cfg"/hypr.aether-backup.* | head -1)
+check "hypr restore fixture backed up old config" "return { old = true }" \
+    "$(cat "$restore_backup/hyprland.lua")"
+older_backup=$restore_cfg/hypr.aether-backup.19990101-000000
+mkdir -p "$older_backup"
+printf 'return { older = true }\n' >"$older_backup/hyprland.lua"
+printf 'my notes\n' >"$restore_cfg/hypr/notes.txt"
+printf 'n\n' | XDG_CONFIG_HOME=$restore_cfg LANG=C LC_ALL=C \
+    "$AETHER" hypr restore >"$work/restore-cancel.out" 2>&1
+grep -q "Restore plan" "$work/restore-cancel.out" && checks=$((checks + 1))
+grep -q "contains files not created by Aether" "$work/restore-cancel.out" && checks=$((checks + 1))
+grep -q "Cancelled; no configuration was changed." "$work/restore-cancel.out" && checks=$((checks + 1))
+check "hypr restore cancel keeps links" "$ROOT/hypr/hyprland.lua" \
+    "$(readlink "$restore_cfg/hypr/hyprland.lua")"
+check "hypr restore cancel keeps user notes" "my notes" "$(cat "$restore_cfg/hypr/notes.txt")"
+check "hypr restore cancel keeps backups" "2" \
+    "$(ls -d "$restore_cfg"/hypr.aether-backup.* 2>/dev/null | wc -l)"
+
+XDG_CONFIG_HOME=$restore_cfg LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 \
+    "$AETHER" hypr restore -y >"$work/restore-run.out" 2>&1
+check "hypr restore restores the latest backup" "return { old = true }" \
+    "$(cat "$restore_cfg/hypr/hyprland.lua")"
+check "hypr restore restores the old scheme" "return { colours = true }" \
+    "$(cat "$restore_cfg/hypr/scheme/current.lua")"
+check "hypr restore removes Aether links" "no" \
+    "$([ -L "$restore_cfg/hypr/hyprland.lua" ] && echo yes || echo no)"
+check "hypr restore consumes the restored backup" "1" \
+    "$(ls -d "$restore_cfg"/hypr.aether-backup.* 2>/dev/null | wc -l)"
+check "hypr restore keeps the older backup" "return { older = true }" \
+    "$(cat "$older_backup/hyprland.lua")"
+restore_displaced=$(ls -d "$restore_cfg"/hypr.aether-replaced.* | head -1)
+check "hypr restore moves user files aside safely" "my notes" \
+    "$(cat "$restore_displaced/notes.txt")"
+grep -q "$restore_displaced" "$work/restore-run.out" && checks=$((checks + 1))
+grep -q "没有删除任何文件" "$work/restore-run.out" && checks=$((checks + 1))
+
+explicit_backup=$restore_cfg/hypr.aether-backup.20000101-000000
+mkdir -p "$explicit_backup"
+printf 'return { explicit = true }\n' >"$explicit_backup/hyprland.lua"
+XDG_CONFIG_HOME=$restore_cfg LANG=C LC_ALL=C \
+    "$AETHER" hypr restore -y "$explicit_backup" >"$work/restore-explicit.out" 2>&1
+check "hypr restore accepts an explicit backup" "return { explicit = true }" \
+    "$(cat "$restore_cfg/hypr/hyprland.lua")"
+check "hypr restore consumes the explicit backup" "no" \
+    "$([ -e "$explicit_backup" ] && echo yes || echo no)"
+
+not_backup=$restore_cfg/not-a-backup
+mkdir -p "$not_backup"
+printf 'keep me\n' >"$not_backup/keep.txt"
+reject_backup_rc=0
+XDG_CONFIG_HOME=$restore_cfg LANG=C LC_ALL=C \
+    "$AETHER" hypr restore -y "$not_backup" >"$work/restore-reject.out" 2>&1 || reject_backup_rc=$?
+check "hypr restore rejects a non-backup path" "1" "$reject_backup_rc"
+grep -q "not a valid hypr backup" "$work/restore-reject.out" && checks=$((checks + 1))
+check "hypr restore leaves a rejected path alone" "keep me" \
+    "$(cat "$not_backup/keep.txt")"
+
+clean_cfg=$work/clean-restore-config
+mkdir -p "$clean_cfg"
+XDG_CONFIG_HOME=$clean_cfg LANG=C LC_ALL=C "$AETHER" hypr install -y >/dev/null 2>&1
+clean_backup=$clean_cfg/hypr.aether-backup.19990102-000000
+mkdir -p "$clean_backup"
+printf 'return { clean = true }\n' >"$clean_backup/hyprland.lua"
+XDG_CONFIG_HOME=$clean_cfg LANG=C LC_ALL=C \
+    "$AETHER" hypr restore -y >"$work/restore-clean.out" 2>&1
+check "hypr restore restores from an Aether-only config" "return { clean = true }" \
+    "$(cat "$clean_cfg/hypr/hyprland.lua")"
+check "hypr restore leaves no displaced dir for Aether-only config" "0" \
+    "$(ls -d "$clean_cfg"/hypr.aether-replaced.* 2>/dev/null | wc -l)"
+
+mkdir -p "$work/no-backup-config"
+restore_none_rc=0
+XDG_CONFIG_HOME=$work/no-backup-config LANG=C LC_ALL=C \
+    "$AETHER" hypr restore >"$work/restore-none.out" 2>&1 || restore_none_rc=$?
+check "hypr restore without a backup fails" "1" "$restore_none_rc"
+grep -q "no hypr.aether-backup" "$work/restore-none.out" && checks=$((checks + 1))
+if grep -q "Traceback" "$work/restore-none.out"; then
+    echo "FAIL: traceback for restore without a backup" >&2
+    exit 1
+fi
+checks=$((checks + 1))
+
+# `aether doctor`: human summary, JSON passthrough, exit status on bad checks, the new
+# companion checks, and a safe fix in a temporary state directory.
+doctor_home=$work/doctor-home
+doctor_cfg=$work/doctor-config
+doctor_state=$work/doctor-state
+doctor_data=$work/doctor-data
+doctor_cache=$work/doctor-cache
+doctor_bin=$work/doctor-bin
+mkdir -p "$doctor_home/.config/hypr" "$doctor_cfg/hypr" "$doctor_cfg/aether" \
+    "$doctor_state" "$doctor_data" "$doctor_cache" "$doctor_bin"
+printf -- '-- decoy\n' >"$doctor_home/.config/hypr/hyprland.lua"
+printf -- '-- hypr-vars\n' >"$doctor_cfg/hypr/hyprland.lua"
+ln -s "$(command -v python3)" "$doctor_bin/python3"
+cat >"$doctor_bin/systemctl" <<'EOF'
+#!/bin/sh
+echo active
+EOF
+cat >"$doctor_bin/rfkill" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+cat >"$doctor_bin/nmcli" <<'EOF'
+#!/bin/sh
+exit 0
+EOF
+chmod +x "$doctor_bin/systemctl" "$doctor_bin/rfkill" "$doctor_bin/nmcli"
+
+doctor_clean_rc=0
+env -i PATH="$doctor_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/doctor.json" 2>"$work/doctor.err" || doctor_clean_rc=$?
+check "doctor clean environment exits zero" "0" "$doctor_clean_rc"
+doctor_json=$(python3 - "$work/doctor.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+assert checks["hypr_config"]["status"] == "ok", checks["hypr_config"]
+assert checks["aetherfox"]["status"] == "info", checks["aetherfox"]
+assert checks["sddm_theme"]["status"] == "info", checks["sddm_theme"]
+assert not any(c["status"] == "bad" for c in checks.values()), [
+    c for c in checks.values() if c["status"] == "bad"
+]
+print("doctor-json-ok")
+PY
+)
+check "doctor --json reports the companion checks" "doctor-json-ok" "$doctor_json"
+
+doctor_fallback_home=$work/doctor-fallback-home
+doctor_fallback_cfg=$work/doctor-fallback-cwd
+mkdir -p "$doctor_fallback_home/.config/hypr" "$doctor_fallback_cfg"
+printf -- '-- hypr-vars\n' >"$doctor_fallback_home/.config/hypr/hyprland.lua"
+(
+    cd "$doctor_fallback_cfg"
+    env -i PATH="$doctor_bin" HOME="$doctor_fallback_home" XDG_CONFIG_HOME= \
+        XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+        XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+        AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+        "$AETHER" doctor --json >"$work/doctor-fallback.json" 2>&1
+)
+doctor_fallback=$(python3 - "$work/doctor-fallback.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+assert checks["hypr_config"]["status"] == "ok", checks["hypr_config"]
+print("doctor-fallback-ok")
+PY
+)
+check "doctor uses ~/.config when XDG_CONFIG_HOME is empty" \
+    "doctor-fallback-ok" "$doctor_fallback"
+
+env -i PATH="$doctor_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor >"$work/doctor.txt" 2>&1
+grep -q "\[ok\] Hyprland config: Aether's Hyprland config is installed" "$work/doctor.txt" && checks=$((checks + 1))
+grep -q "\[info\] aetherfox: Not installed" "$work/doctor.txt" && checks=$((checks + 1))
+grep -q "\[info\] SDDM theme: Aether SDDM theme is not installed" "$work/doctor.txt" && checks=$((checks + 1))
+grep -q "problem(s)" "$work/doctor.txt" && checks=$((checks + 1))
+
+doctor_bad_bin=$work/doctor-bad-bin
+mkdir -p "$doctor_bad_bin"
+ln -s "$(command -v python3)" "$doctor_bad_bin/python3"
+cp "$doctor_bin/rfkill" "$doctor_bin/nmcli" "$doctor_bad_bin/"
+cat >"$doctor_bad_bin/systemctl" <<'EOF'
+#!/bin/sh
+echo inactive
+exit 3
+EOF
+chmod +x "$doctor_bad_bin/systemctl"
+doctor_bad_rc=0
+env -i PATH="$doctor_bad_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/doctor-bad.json" 2>"$work/doctor-bad.err" || doctor_bad_rc=$?
+check "doctor exits nonzero when a check is bad" "1" "$doctor_bad_rc"
+python3 - "$work/doctor-bad.json" <<'PY'
+import json, sys
+checks = json.load(open(sys.argv[1]))
+assert any(c["status"] == "bad" for c in checks), checks
+PY
+checks=$((checks + 1))
+
+doctor_missing_home=$work/doctor-missing-home
+doctor_cfg2=$work/doctor-config2
+doctor_state2=$work/doctor-state2
+mkdir -p "$doctor_missing_home" "$doctor_cfg2/aether" \
+    "$doctor_state2/aether/aetherfox" "$work/doctor-sddm"
+printf '{"profiles":{"/tmp/profile":{"entries":[]}}}\n' \
+    >"$doctor_state2/aether/aetherfox/installed.json"
+python3 - "$doctor_cfg2/aether/cli.json" "$work/doctor-sddm/scripts/sync.sh" <<'PY'
+import json, sys
+hook = "sudo " + sys.argv[2] + " --posthook"
+json.dump({"theme": {"postHook": hook}, "wallpaper": {"postHook": hook}}, open(sys.argv[1], "w"))
+PY
+env -i PATH="$doctor_bin" HOME="$doctor_missing_home" XDG_CONFIG_HOME="$doctor_cfg2" \
+    XDG_STATE_HOME="$doctor_state2" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/doctor-configured.json" 2>&1
+doctor_configured=$(python3 - "$work/doctor-configured.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+assert checks["hypr_config"]["status"] == "warn", checks["hypr_config"]
+assert checks["aetherfox"]["status"] == "ok", checks["aetherfox"]
+assert checks["sddm_theme"]["status"] == "ok", checks["sddm_theme"]
+print("doctor-configured-ok")
+PY
+)
+check "doctor detects missing Hyprland, installed aetherfox and synced SDDM" \
+    "doctor-configured-ok" "$doctor_configured"
+env -i PATH="$doctor_bin" HOME="$doctor_missing_home" XDG_CONFIG_HOME="$work/doctor-config3" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/doctor-sddm-unsynced.json" 2>&1
+doctor_sddm=$(python3 - "$work/doctor-sddm-unsynced.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+assert checks["sddm_theme"]["status"] == "warn", checks["sddm_theme"]
+print("doctor-sddm-unsynced-ok")
+PY
+)
+check "doctor notices an installed SDDM theme without postHooks" \
+    "doctor-sddm-unsynced-ok" "$doctor_sddm"
+
+doctor_fix_rc=0
+env -i PATH="$doctor_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor fix crashes >"$work/doctor-fix.out" 2>&1 || doctor_fix_rc=$?
+check "doctor fix succeeds" "0" "$doctor_fix_rc"
+grep -q "Crashes dismissed" "$work/doctor-fix.out" && checks=$((checks + 1))
+check "doctor fix writes only in the temporary state" "yes" \
+    "$([ -s "$doctor_state/aether/doctor-crashes-dismissed" ] && echo yes || echo no)"
+doctor_fix_fail_rc=0
+env -i PATH="$doctor_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$doctor_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor fix keep not-a-uuid >"$work/doctor-fix-fail.out" 2>&1 || doctor_fix_fail_rc=$?
+check "doctor fix failure exits nonzero" "1" "$doctor_fix_fail_rc"
+grep -q "That profile is not listed any more" "$work/doctor-fix-fail.out" && checks=$((checks + 1))
+
+# `aether setup`: cancel changes nothing; -y installs Hyprland config and (when a Firefox
+# profile exists) aetherfox, and prints the SDDM instructions. Re-running reports completed
+# steps and skips them.
+setup_home=$work/setup-home
+setup_cfg=$work/setup-config
+setup_state=$work/setup-state
+setup_data=$work/setup-data
+setup_cache=$work/setup-cache
+mkdir -p "$setup_home" "$setup_cfg/aether" "$setup_cfg/hypr" "$setup_state" \
+    "$setup_data" "$setup_cache"
+printf 'return { user = true }\n' >"$setup_cfg/hypr/hyprland.lua"
+printf 'n\n' | HOME="$setup_home" XDG_CONFIG_HOME="$setup_cfg" \
+    XDG_STATE_HOME="$setup_state" XDG_DATA_HOME="$setup_data" \
+    XDG_CACHE_HOME="$setup_cache" LANG=C LC_ALL=C FIREFOX_PROFILE= \
+    "$AETHER" setup >"$work/setup-cancel.out" 2>&1
+grep -q "Cancelled; no configuration was changed." "$work/setup-cancel.out" && checks=$((checks + 1))
+check "setup cancel keeps existing hypr config" "return { user = true }" \
+    "$(cat "$setup_cfg/hypr/hyprland.lua")"
+check "setup cancel creates no backup" "0" \
+    "$(ls -d "$setup_cfg"/hypr.aether-backup.* 2>/dev/null | wc -l)"
+check "setup cancel installs no aetherfox" "no" \
+    "$([ -e "$setup_state/aether/aetherfox/installed.json" ] && echo yes || echo no)"
+
+setup_fox_src=$work/setup-fox-src
+setup_fox_profile=$work/setup-fox-profile
+setup_fox_root=$work/setup-fox-root
+mkdir -p "$setup_fox_src/chrome/JS" "$setup_fox_src/system/firefox/defaults/pref" \
+    "$setup_fox_profile/chrome" "$setup_fox_root/usr/lib/firefox"
+printf 'new chrome\n' >"$setup_fox_src/chrome/userChrome.css"
+printf 'new script\n' >"$setup_fox_src/chrome/JS/aether-sync.uc.mjs"
+printf 'new user.js\n' >"$setup_fox_src/user.js"
+printf 'new config\n' >"$setup_fox_src/system/firefox/config.js"
+printf 'new pref\n' >"$setup_fox_src/system/firefox/defaults/pref/config-prefs.js"
+printf 'old user.js\n' >"$setup_fox_profile/user.js"
+HOME="$setup_home" XDG_CONFIG_HOME="$setup_cfg" XDG_STATE_HOME="$setup_state" \
+    XDG_DATA_HOME="$setup_data" XDG_CACHE_HOME="$setup_cache" \
+    LANG=C LC_ALL=C FIREFOX_PROFILE="$setup_fox_profile" \
+    AETHERFOX_SOURCE="$setup_fox_src" AETHERFOX_SYSTEM_ROOT="$setup_fox_root" \
+    AETHER_SDDM_THEME_DIR="$work/setup-sddm" \
+    "$AETHER" setup -y >"$work/setup-run.out" 2>&1
+check "setup links the Hyprland config" "$ROOT/hypr/hyprland.lua" \
+    "$(readlink "$setup_cfg/hypr/hyprland.lua")"
+setup_backup=$(ls -d "$setup_cfg"/hypr.aether-backup.* | head -1)
+check "setup backs up the old hypr config" "return { user = true }" \
+    "$(cat "$setup_backup/hyprland.lua")"
+check "setup installs aetherfox when a profile is found" "new chrome" \
+    "$(cat "$setup_fox_profile/chrome/userChrome.css")"
+check "setup installs aetherfox system files" "new config" \
+    "$(cat "$setup_fox_root/usr/lib/firefox/config.js")"
+grep -q "aether-sddm-git" "$work/setup-run.out" && checks=$((checks + 1))
+grep -q "aether-sddm-setup" "$work/setup-run.out" && checks=$((checks + 1))
+grep -q "Log out and back in" "$work/setup-run.out" && checks=$((checks + 1))
+check "setup shows the files aetherfox will overwrite" "yes" \
+    "$(grep -q 'Warning: these existing files will be overwritten:' "$work/setup-run.out" &&
+        grep -q "$setup_fox_profile/user.js" "$work/setup-run.out" && echo yes || echo no)"
+
+backups_before=$(ls -d "$setup_cfg"/hypr.aether-backup.* | wc -l)
+HOME="$setup_home" XDG_CONFIG_HOME="$setup_cfg" XDG_STATE_HOME="$setup_state" \
+    XDG_DATA_HOME="$setup_data" XDG_CACHE_HOME="$setup_cache" \
+    LANG=C LC_ALL=C FIREFOX_PROFILE="$setup_fox_profile" \
+    AETHERFOX_SOURCE="$setup_fox_src" AETHERFOX_SYSTEM_ROOT="$setup_fox_root" \
+    AETHER_SDDM_THEME_DIR="$work/setup-sddm" \
+    "$AETHER" setup -y >"$work/setup-again.out" 2>&1
+grep -q "already installed; skipping" "$work/setup-again.out" && checks=$((checks + 1))
+check "setup rerun does not add another backup" "$backups_before" \
+    "$(ls -d "$setup_cfg"/hypr.aether-backup.* | wc -l)"
+
+setup_nofox_home=$work/setup-nofox-home
+setup_nofox_cfg=$work/setup-nofox-config
+setup_nofox_state=$work/setup-nofox-state
+mkdir -p "$setup_nofox_home" "$setup_nofox_cfg" "$setup_nofox_state"
+HOME="$setup_nofox_home" XDG_CONFIG_HOME="$setup_nofox_cfg" \
+    XDG_STATE_HOME="$setup_nofox_state" XDG_DATA_HOME="$setup_data" \
+    XDG_CACHE_HOME="$setup_cache" LANG=C LC_ALL=C FIREFOX_PROFILE= \
+    "$AETHER" setup -y >"$work/setup-nofox.out" 2>&1
+grep -q "No Firefox profile found; skipping aetherfox." "$work/setup-nofox.out" && checks=$((checks + 1))
+check "setup skips aetherfox without a Firefox profile" "no" \
+    "$([ -e "$setup_nofox_state/aether/aetherfox/installed.json" ] && echo yes || echo no)"
+
+setup_int_cfg=$work/setup-int-config
+setup_int_state=$work/setup-int-state
+mkdir -p "$setup_int_cfg" "$setup_int_state"
+printf 'y\ny\nn\n' | HOME="$setup_nofox_home" XDG_CONFIG_HOME="$setup_int_cfg" \
+    XDG_STATE_HOME="$setup_int_state" XDG_DATA_HOME="$setup_data" \
+    XDG_CACHE_HOME="$setup_cache" LANG=C LC_ALL=C \
+    FIREFOX_PROFILE="$setup_fox_profile" AETHERFOX_SOURCE="$setup_fox_src" \
+    AETHERFOX_SYSTEM_ROOT="$setup_fox_root" \
+    "$AETHER" setup >"$work/setup-interactive.out" 2>&1
+check "setup interactive installs hypr" "$ROOT/hypr/hyprland.lua" \
+    "$(readlink "$setup_int_cfg/hypr/hyprland.lua")"
+grep -q "Skipped aetherfox." "$work/setup-interactive.out" && checks=$((checks + 1))
+check "setup interactive honours skipping aetherfox" "no" \
+    "$([ -e "$setup_int_state/aether/aetherfox/installed.json" ] && echo yes || echo no)"
+setup_order=$(python3 - "$work/setup-interactive.out" "$setup_fox_profile/user.js" <<'PY'
+import sys
+text = open(sys.argv[1]).read()
+path = sys.argv[2]
+warning = "Warning: these existing files will be overwritten:"
+prompt = "Install aetherfox into"
+ok = (
+    warning in text
+    and path in text
+    and prompt in text
+    and text.index(warning) < text.index(path) < text.index(prompt)
+)
+print("yes" if ok else "no")
+PY
+)
+check "setup shows overwrite files before asking to install aetherfox" "yes" "$setup_order"
+
+wifi_bin=$work/wifi-bin
+wifi_dbus=$work/wifi-dbus
+mkdir -p "$wifi_bin" "$wifi_dbus"
+cat >"$wifi_dbus/dbus.py" <<'PY'
+import os
+
+
+class DBusException(Exception):
+    pass
+
+
+class String(str):
+    pass
+
+
+class UInt32(int):
+    pass
+
+
+class Dictionary(dict):
+    def __init__(self, value=(), signature=None, **kwargs):
+        super().__init__(value, **kwargs)
+
+
+class Connection:
+    def GetSettings(self):
+        return {"802-11-wireless-security": {"key-mgmt": "wpa-psk"}}
+
+    def Update2(self, data, flags):
+        psk = data["802-11-wireless-security"]["psk"]
+        with open(os.environ["FAKE_PSK_OUT"], "w") as handle:
+            handle.write(str(psk))
+
+
+class Settings:
+    def GetConnectionByUuid(self, uuid):
+        return "/org/freedesktop/NetworkManager/Settings/1"
+
+
+class _Object:
+    pass
+
+
+class SystemBus:
+    def get_object(self, service, path):
+        return _Object()
+
+
+def Interface(obj, name):
+    if name.endswith(".Connection"):
+        return Connection()
+    return Settings()
+PY
+cat >"$wifi_bin/nmcli" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$FAKE_NM_LOG"
+case "$*" in
+  "-g connection.uuid connection show id "*) echo "test-uuid" ;;
+esac
+exit 0
+SH
+chmod +x "$wifi_bin/nmcli"
+
+wifi_log=$work/wifi-nm.log
+wifi_psk=$work/wifi-psk
+WIFI_PASSWORD='p@ss:with\slash' WIFI_HIDDEN=1 PATH="$wifi_bin:$PATH" \
+    PYTHONPATH="$wifi_dbus" FAKE_NM_LOG="$wifi_log" FAKE_PSK_OUT="$wifi_psk" \
+    "$ROOT/scripts/wifi-connect.sh" HiddenNet >/dev/null 2>&1
+check "hidden wifi profile is marked hidden" "yes" \
+    "$(grep -q '802-11-wireless.hidden yes' "$wifi_log" && echo yes || echo no)"
+check "hidden wifi password reaches NetworkManager intact" 'p@ss:with\slash' "$(cat "$wifi_psk")"
+check "hidden wifi password stays out of argv" "no" \
+    "$(grep -qF 'p@ss:with\slash' "$wifi_log" && echo yes || echo no)"
+wifi_passwd_file=$(awk '/passwd-file/{print $NF}' "$wifi_log" | tail -1)
+check "hidden wifi temp password file is removed" "no" \
+    "$([ -e "$wifi_passwd_file" ] && echo yes || echo no)"
+
+hotspot_log=$work/hotspot-nm.log
+hotspot_psk=$work/hotspot-psk
+printf 'hotspot-pass-1234\n' | PATH="$wifi_bin:$PATH" PYTHONPATH="$wifi_dbus" \
+    FAKE_NM_LOG="$hotspot_log" FAKE_PSK_OUT="$hotspot_psk" \
+    python3 "$ROOT/cli/aether_cli/utils/nm_hotspot.py" wlan0 HotspotName bg >/dev/null 2>&1
+check "hotspot script saves the password" "hotspot-pass-1234" "$(cat "$hotspot_psk")"
+check "hotspot script creates an AP profile" "yes" \
+    "$(grep -q '802-11-wireless.mode ap' "$hotspot_log" && grep -q 'ipv4.method shared' "$hotspot_log" && echo yes || echo no)"
+check "hotspot password stays out of argv" "no" \
+    "$(grep -qF 'hotspot-pass-1234' "$hotspot_log" && echo yes || echo no)"
 
 if "$AETHER" screenshot -w 1 -r >"$work/window-region.out" 2>&1; then
     echo "FAIL: --window and --region were accepted together" >&2
