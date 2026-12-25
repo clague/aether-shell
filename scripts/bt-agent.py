@@ -5,18 +5,18 @@ Registers as a BlueZ Agent1 on the system D-Bus and communicates
 with the Quickshell UI via a Unix domain socket using newline-delimited JSON.
 
 Protocol (agent → QML):
-  {"type": "request_confirmation", "device": "...", "name": "...", "passkey": "123456"}
-  {"type": "request_passkey",      "device": "...", "name": "..."}
-  {"type": "request_pin",          "device": "...", "name": "..."}
-  {"type": "request_authorization","device": "...", "name": "..."}
+  {"type": "request_confirmation", "id": "...", "device": "...", "name": "...", "passkey": "123456"}
+  {"type": "request_passkey",      "id": "...", "device": "...", "name": "..."}
+  {"type": "request_pin",          "id": "...", "device": "...", "name": "..."}
+  {"type": "request_authorization","id": "...", "device": "...", "name": "..."}
   {"type": "display_passkey",      "device": "...", "name": "...", "passkey": "123456", "entered": 3}
   {"type": "cancel"}
 
 Protocol (QML → agent):
-  {"type": "confirm"}
-  {"type": "reject"}
-  {"type": "passkey", "value": "123456"}
-  {"type": "pin",     "value": "1234"}
+  {"type": "confirm", "id": "..."}
+  {"type": "reject",  "id": "..."}
+  {"type": "passkey", "id": "...", "value": "123456"}
+  {"type": "pin",     "id": "...", "value": "1234"}
 """
 
 import ctypes
@@ -40,6 +40,10 @@ SOCKET_PATH = os.path.join(
     "aether-bt-agent.sock",
 )
 RESPONSE_TIMEOUT = 30  # seconds
+
+
+def new_request_id() -> str:
+    return os.urandom(8).hex()
 
 
 def get_device_name(device_path: str) -> str:
@@ -119,30 +123,43 @@ class SocketBridge:
                 print(f"[bt-agent] Send error: {e}", flush=True)
                 self._client = None
 
-    def wait_for_response(self, timeout: float = RESPONSE_TIMEOUT) -> dict | None:
-        """Block until a JSON response arrives from the QML client, or timeout."""
+    def wait_for_response(
+        self, request_id: str, timeout: float = RESPONSE_TIMEOUT
+    ) -> dict | None:
+        """Block until a response for request_id arrives from the QML client, or timeout."""
         with self._lock:
             client = self._client
         if not client:
             return None
 
-        client.settimeout(timeout)
+        deadline = time.monotonic() + timeout
         try:
             while True:
-                # Check buffer first
                 if "\n" in self._recv_buffer:
                     line, self._recv_buffer = self._recv_buffer.split("\n", 1)
-                    return json.loads(line)
+                    try:
+                        message = json.loads(line)
+                    except json.JSONDecodeError:
+                        continue
+                    if isinstance(message, dict) and message.get("id") == request_id:
+                        return message
+                    # A late answer to an older prompt must not approve this request.
+                    continue
 
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise socket.timeout()
+                client.settimeout(remaining)
                 chunk = client.recv(4096)
                 if not chunk:
                     # Client disconnected
                     with self._lock:
                         self._client = None
                     return None
-                self._recv_buffer += chunk.decode("utf-8")
+                self._recv_buffer += chunk.decode("utf-8", errors="replace")
         except socket.timeout:
             print("[bt-agent] Response timeout", flush=True)
+            self.send({"type": "cancel"})
             return None
         except (json.JSONDecodeError, OSError) as e:
             print(f"[bt-agent] Response error: {e}", flush=True)
@@ -173,23 +190,27 @@ class BluezAgent(dbus.service.Object):
         super().__init__(bus, AGENT_PATH)
         self._bridge = bridge
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="os", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
     def RequestConfirmation(self, device, passkey):
         """Ask user to confirm a numeric passkey for pairing."""
         name = get_device_name(device)
         passkey_str = f"{passkey:06d}"
-        print(f"[bt-agent] RequestConfirmation: {name} passkey={passkey_str}", flush=True)
+        request_id = new_request_id()
+        print(
+            f"[bt-agent] RequestConfirmation: {name} passkey={passkey_str}", flush=True
+        )
 
-        self._bridge.send({
-            "type": "request_confirmation",
-            "device": str(device),
-            "name": name,
-            "passkey": passkey_str,
-        })
+        self._bridge.send(
+            {
+                "type": "request_confirmation",
+                "id": request_id,
+                "device": str(device),
+                "name": name,
+                "passkey": passkey_str,
+            }
+        )
 
-        response = self._bridge.wait_for_response()
+        response = self._bridge.wait_for_response(request_id)
         if response and response.get("type") == "confirm":
             print(f"[bt-agent] User confirmed pairing with {name}", flush=True)
             return  # Success — BlueZ continues pairing
@@ -199,21 +220,23 @@ class BluezAgent(dbus.service.Object):
                 "org.bluez.Error.Rejected", "Pairing rejected by user"
             )
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="o", out_signature="u"
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="u")
     def RequestPasskey(self, device):
         """Ask user to enter a numeric passkey."""
         name = get_device_name(device)
+        request_id = new_request_id()
         print(f"[bt-agent] RequestPasskey: {name}", flush=True)
 
-        self._bridge.send({
-            "type": "request_passkey",
-            "device": str(device),
-            "name": name,
-        })
+        self._bridge.send(
+            {
+                "type": "request_passkey",
+                "id": request_id,
+                "device": str(device),
+                "name": name,
+            }
+        )
 
-        response = self._bridge.wait_for_response()
+        response = self._bridge.wait_for_response(request_id)
         if response and response.get("type") == "passkey":
             value = int(response["value"])
             print(f"[bt-agent] User entered passkey for {name}", flush=True)
@@ -224,21 +247,23 @@ class BluezAgent(dbus.service.Object):
                 "org.bluez.Error.Rejected", "Passkey entry cancelled"
             )
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="o", out_signature="s"
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="s")
     def RequestPinCode(self, device):
         """Ask user to enter a PIN code."""
         name = get_device_name(device)
+        request_id = new_request_id()
         print(f"[bt-agent] RequestPinCode: {name}", flush=True)
 
-        self._bridge.send({
-            "type": "request_pin",
-            "device": str(device),
-            "name": name,
-        })
+        self._bridge.send(
+            {
+                "type": "request_pin",
+                "id": request_id,
+                "device": str(device),
+                "name": name,
+            }
+        )
 
-        response = self._bridge.wait_for_response()
+        response = self._bridge.wait_for_response(request_id)
         if response and response.get("type") == "pin":
             value = str(response["value"])
             print(f"[bt-agent] User entered PIN for {name}", flush=True)
@@ -249,21 +274,23 @@ class BluezAgent(dbus.service.Object):
                 "org.bluez.Error.Rejected", "PIN entry cancelled"
             )
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="o", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="o", out_signature="")
     def RequestAuthorization(self, device):
         """Ask user to authorize a pairing request (no passkey)."""
         name = get_device_name(device)
+        request_id = new_request_id()
         print(f"[bt-agent] RequestAuthorization: {name}", flush=True)
 
-        self._bridge.send({
-            "type": "request_authorization",
-            "device": str(device),
-            "name": name,
-        })
+        self._bridge.send(
+            {
+                "type": "request_authorization",
+                "id": request_id,
+                "device": str(device),
+                "name": name,
+            }
+        )
 
-        response = self._bridge.wait_for_response()
+        response = self._bridge.wait_for_response(request_id)
         if response and response.get("type") == "confirm":
             print(f"[bt-agent] User authorized {name}", flush=True)
             return
@@ -273,43 +300,43 @@ class BluezAgent(dbus.service.Object):
                 "org.bluez.Error.Rejected", "Authorization rejected"
             )
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="os", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
     def AuthorizeService(self, device, uuid):
         """Auto-authorize service access (standard behavior)."""
         name = get_device_name(device)
-        print(f"[bt-agent] AuthorizeService: {name} uuid={uuid} (auto-accepted)", flush=True)
+        print(
+            f"[bt-agent] AuthorizeService: {name} uuid={uuid} (auto-accepted)",
+            flush=True,
+        )
         return
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="ouq", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="ouq", out_signature="")
     def DisplayPasskey(self, device, passkey, entered):
         """Display a passkey and progress for the user to enter on the remote device."""
         name = get_device_name(device)
         passkey_str = f"{passkey:06d}"
-        print(f"[bt-agent] DisplayPasskey: {name} passkey={passkey_str} entered={entered}", flush=True)
+        print(
+            f"[bt-agent] DisplayPasskey: {name} passkey={passkey_str} entered={entered}",
+            flush=True,
+        )
 
-        self._bridge.send({
-            "type": "display_passkey",
-            "device": str(device),
-            "name": name,
-            "passkey": passkey_str,
-            "entered": int(entered),
-        })
+        self._bridge.send(
+            {
+                "type": "display_passkey",
+                "device": str(device),
+                "name": name,
+                "passkey": passkey_str,
+                "entered": int(entered),
+            }
+        )
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
     def Cancel(self):
         """BlueZ cancelled the current request."""
         print("[bt-agent] Cancel", flush=True)
         self._bridge.send({"type": "cancel"})
 
-    @dbus.service.method(
-        "org.bluez.Agent1", in_signature="", out_signature=""
-    )
+    @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
     def Release(self):
         """Agent unregistered."""
         print("[bt-agent] Released", flush=True)
@@ -394,9 +421,15 @@ def main():
         )
         manager.RegisterAgent(AGENT_PATH, AGENT_CAPABILITY)
         manager.RequestDefaultAgent(AGENT_PATH)
-        print(f"[bt-agent] Registered as default agent (capability={AGENT_CAPABILITY})", flush=True)
+        print(
+            f"[bt-agent] Registered as default agent (capability={AGENT_CAPABILITY})",
+            flush=True,
+        )
     except Exception as e:
-        print(f"[bt-agent] BlueZ AgentManager1 not available (Bluetooth may be uninstalled or disabled): {e}", flush=True)
+        print(
+            f"[bt-agent] BlueZ AgentManager1 not available (Bluetooth may be uninstalled or disabled): {e}",
+            flush=True,
+        )
 
     loop = GLib.MainLoop()
 

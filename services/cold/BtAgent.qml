@@ -28,6 +28,7 @@ Singleton {
     property string devicePath: ""
     property string passkey: ""
     property int entered: 0
+    property string requestId: ""
 
     // --- Public methods for UI actions ---
     function confirm(): void {
@@ -68,10 +69,13 @@ Singleton {
         devicePath = "";
         passkey = "";
         entered = 0;
+        requestId = "";
     }
 
     function sendMessage(msg: var): void {
         if (sock.connected) {
+            if (root.requestId)
+                msg.id = root.requestId;
             sock.write(JSON.stringify(msg) + "\n");
             sock.flush();
         }
@@ -91,6 +95,7 @@ Singleton {
             root.devicePath = msg.device ?? "";
             root.deviceName = msg.name ?? "Unknown";
             root.passkey = msg.passkey ?? "";
+            root.requestId = msg.id ?? "";
             root.requestType = "confirmation";
             root.active = true;
             Toaster.toast(qsTr("Bluetooth pairing"), qsTr("Confirm pairing with %1").arg(root.deviceName), "bluetooth");
@@ -98,6 +103,7 @@ Singleton {
         case "request_passkey":
             root.devicePath = msg.device ?? "";
             root.deviceName = msg.name ?? "Unknown";
+            root.requestId = msg.id ?? "";
             root.requestType = "passkey";
             root.active = true;
             Toaster.toast(qsTr("Bluetooth pairing"), qsTr("Enter passkey for %1").arg(root.deviceName), "bluetooth");
@@ -105,6 +111,7 @@ Singleton {
         case "request_pin":
             root.devicePath = msg.device ?? "";
             root.deviceName = msg.name ?? "Unknown";
+            root.requestId = msg.id ?? "";
             root.requestType = "pin";
             root.active = true;
             Toaster.toast(qsTr("Bluetooth pairing"), qsTr("Enter PIN for %1").arg(root.deviceName), "bluetooth");
@@ -112,6 +119,7 @@ Singleton {
         case "request_authorization":
             root.devicePath = msg.device ?? "";
             root.deviceName = msg.name ?? "Unknown";
+            root.requestId = msg.id ?? "";
             root.requestType = "authorization";
             root.active = true;
             Toaster.toast(qsTr("Bluetooth pairing"), qsTr("%1 wants to pair").arg(root.deviceName), "bluetooth");
@@ -121,6 +129,7 @@ Singleton {
             root.deviceName = msg.name ?? "Unknown";
             root.passkey = msg.passkey ?? "";
             root.entered = msg.entered ?? 0;
+            root.requestId = "";
             root.requestType = "display";
             root.active = true;
             break;
