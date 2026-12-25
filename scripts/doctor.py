@@ -14,11 +14,18 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 HOME = Path.home()
 ROOT = Path(__file__).resolve().parent.parent
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or (HOME / ".config"))
+CONFIG = CONFIG_HOME / "aether"
+STATE = Path(os.environ.get("XDG_STATE_HOME", HOME / ".local/state")) / "aether"
+SDDM_THEME_DIR = Path(
+    os.environ.get("AETHER_SDDM_THEME_DIR", "/usr/share/sddm/themes/aether")
+)
 
 
 def run(*cmd, timeout=8):
@@ -27,6 +34,20 @@ def run(*cmd, timeout=8):
         return r.returncode, r.stdout.strip(), r.stderr.strip()
     except (OSError, subprocess.TimeoutExpired):
         return 127, "", ""
+
+
+def atomic_write(path: Path, text: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(
+        "w", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+    ) as handle:
+        handle.write(text)
+        temp = Path(handle.name)
+    try:
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
 
 
 def active(unit, user=False):
@@ -465,6 +486,114 @@ def c_wayland_hints():
     )
 
 
+def c_hypr_config():
+    # Same check as services/Hypr.qml: XDG_CONFIG_HOME/hypr/hyprland.lua (or
+    # ~/.config/hypr/hyprland.lua by default) is Aether's when it contains "hypr-vars".
+    path = CONFIG_HOME / "hypr" / "hyprland.lua"
+    try:
+        installed = path.is_file() and "hypr-vars" in path.read_text(errors="replace")
+    except OSError:
+        installed = False
+    if installed:
+        return check(
+            "hypr_config",
+            "Hyprland config",
+            "ok",
+            "Aether's Hyprland config is installed",
+        )
+    return check(
+        "hypr_config",
+        "Hyprland config",
+        "warn",
+        "Aether's Hyprland config is not installed",
+        hint="Run `aether hypr install`; it backs up ~/.config/hypr first",
+    )
+
+
+def c_aetherfox():
+    manifest = STATE / "aetherfox" / "installed.json"
+    if not manifest.is_file():
+        return check(
+            "aetherfox",
+            "aetherfox",
+            "info",
+            "Not installed",
+            hint="Optional: install it with `aether aetherfox install`",
+        )
+    try:
+        data = json.loads(manifest.read_text())
+    except (OSError, ValueError):
+        data = None
+    profiles = data.get("profiles") if isinstance(data, dict) else None
+    if not isinstance(profiles, dict):
+        return check(
+            "aetherfox",
+            "aetherfox",
+            "warn",
+            "Could not read the aetherfox manifest",
+            hint="Reinstall with `aether aetherfox install`",
+        )
+    if not profiles:
+        return check(
+            "aetherfox",
+            "aetherfox",
+            "info",
+            "Not installed",
+            hint="Optional: install it with `aether aetherfox install`",
+        )
+    return check(
+        "aetherfox",
+        "aetherfox",
+        "ok",
+        f"Installed for {len(profiles)} Firefox profile(s)",
+        detail_key="Installed for %1 Firefox profile(s)",
+        detail_args=[len(profiles)],
+    )
+
+
+def sddm_hooks_configured() -> bool:
+    try:
+        data = json.loads((CONFIG / "cli.json").read_text())
+    except (OSError, ValueError, TypeError):
+        return False
+    if not isinstance(data, dict):
+        return False
+
+    def wired(section: str) -> bool:
+        conf = data.get(section)
+        if not isinstance(conf, dict):
+            return False
+        hook = conf.get("postHook")
+        return isinstance(hook, str) and str(SDDM_THEME_DIR) in hook
+
+    return wired("theme") and wired("wallpaper")
+
+
+def c_sddm_theme():
+    if not SDDM_THEME_DIR.is_dir():
+        return check(
+            "sddm_theme",
+            "SDDM theme",
+            "info",
+            "Aether SDDM theme is not installed",
+            hint="Optional: install aether-sddm-git, then run aether-sddm-setup",
+        )
+    if not sddm_hooks_configured():
+        return check(
+            "sddm_theme",
+            "SDDM theme",
+            "warn",
+            "Aether SDDM theme is installed, but its postHook entries are not configured",
+            hint="Run aether-sddm-setup to connect Aether's colours and wallpaper",
+        )
+    return check(
+        "sddm_theme",
+        "SDDM theme",
+        "ok",
+        "Aether SDDM theme is installed and synced",
+    )
+
+
 def c_audio():
     down = [u for u in ("pipewire", "wireplumber") if not active(u, user=True)]
     if not down:
@@ -561,7 +690,12 @@ def c_crashes():
     recent = 0
     if crash_dir.is_dir():
         cutoff = max(time.time() - 3 * 86400, dismissed_at())
-        recent = sum(1 for d in crash_dir.iterdir() if d.stat().st_mtime > cutoff)
+        for entry in crash_dir.iterdir():
+            try:
+                if entry.stat().st_mtime > cutoff:
+                    recent += 1
+            except OSError:
+                continue
     if recent:
         hits["quickshell (own report)"] = recent
     if not hits:
@@ -661,6 +795,9 @@ CHECKS = [
     c_qt_theme,
     c_cursor_theme,
     c_wayland_hints,
+    c_hypr_config,
+    c_aetherfox,
+    c_sddm_theme,
     c_crashes,
     c_plugin,
     c_disk,
@@ -683,7 +820,9 @@ def f_rfkill(_=None):
 
 def f_btagent(_=None):
     agents = bt_agents()
-    for pid, _ in agents[1:]:
+    # Stop every copy, including the active shell's: its BtAgent process restarts one fresh
+    # child, while keeping the lowest PID kept an old orphan without a socket.
+    for pid, _ in agents:
         try:
             os.kill(pid, 15)
         except OSError:
@@ -708,7 +847,7 @@ def f_keep(uuid):
     if not found or uuid not in [u for u, _, _ in found]:
         return False, "That profile is not listed any more"
     KEPT.parent.mkdir(parents=True, exist_ok=True)
-    KEPT.write_text(json.dumps(sorted(kept_profiles() | {uuid})))
+    atomic_write(KEPT, json.dumps(sorted(kept_profiles() | {uuid})))
     return True, "Kept; it will not be listed again"
 
 
@@ -736,7 +875,7 @@ def f_polkit(_=None):
 
 def f_crashes(_=None):
     DISMISS.parent.mkdir(parents=True, exist_ok=True)
-    DISMISS.write_text(str(time.time()))
+    atomic_write(DISMISS, str(time.time()))
     return True, "Crashes dismissed"
 
 
@@ -768,6 +907,9 @@ NOT_WATCHED = {
     c_qt_theme,
     c_cursor_theme,
     c_wayland_hints,
+    c_hypr_config,
+    c_aetherfox,
+    c_sddm_theme,
 }
 # bt-agent runs only while the settings window (which hosts the pairing dialog) is open, so
 # "not running" is normal in the background. Watching it would toast on every open/close;

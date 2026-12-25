@@ -9699,3 +9699,64 @@ msgstr "橡皮擦模式"
 #: modules/screenshoteditor/Surface.qml
 msgid "Erase marks"
 msgstr "擦除标记"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Hyprland config"
+msgstr "Hyprland 配置"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Aether's Hyprland config is installed"
+msgstr "Aether 的 Hyprland 配置已安装"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Run `aether hypr install`; it backs up ~/.config/hypr first"
+msgstr "运行 `aether hypr install`；它会先备份 ~/.config/hypr"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "aetherfox"
+msgstr "aetherfox"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Not installed"
+msgstr "未安装"
+
+#: modules/nexus/common/DoctorText.qml
+#, qt-format
+msgid "Installed for %1 Firefox profile(s)"
+msgstr "已安装到 %1 个 Firefox profile"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Optional: install it with `aether aetherfox install`"
+msgstr "可选：运行 `aether aetherfox install` 安装"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Could not read the aetherfox manifest"
+msgstr "无法读取 aetherfox 清单"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Reinstall with `aether aetherfox install`"
+msgstr "运行 `aether aetherfox install` 重新安装"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "SDDM theme"
+msgstr "SDDM 主题"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Aether SDDM theme is not installed"
+msgstr "Aether SDDM 主题未安装"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Optional: install aether-sddm-git, then run aether-sddm-setup"
+msgstr "可选：安装 aether-sddm-git，然后运行 aether-sddm-setup"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Aether SDDM theme is installed, but its postHook entries are not configured"
+msgstr "Aether SDDM 主题已安装，但尚未配置其 postHook 项"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Run aether-sddm-setup to connect Aether's colours and wallpaper"
+msgstr "运行 aether-sddm-setup 以连接 Aether 的配色与壁纸"
+
+#: modules/nexus/common/DoctorText.qml
+msgid "Aether SDDM theme is installed and synced"
+msgstr "Aether SDDM 主题已安装并已同步"
