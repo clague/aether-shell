@@ -240,7 +240,7 @@ Not every disabled workflow should come back:
 | Workflow | Phase 0 action |
 |---|---|
 | `check-format.yml`, `lint.yml` | **Re-enable** — quality gates |
-| `release.yml` | Leave off until there is a release process; wants `contents: write` |
+| `release.yml` | **Re-enabled** — `v*` tags publish source archives and force-update `stable`; needs `contents: write` |
 | `update-flake-inputs.yml` | Leave off — weekly bot that commits to the repo, needs an app token |
 | `update-image.yml` | **Leave off permanently** — publishes `shell-arch-env` to the fork owner's ghcr; we consume upstream's image instead |
 
