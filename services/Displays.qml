@@ -18,7 +18,7 @@ Singleton {
     id: root
 
     readonly property int confirmSeconds: 15
-    readonly property string profilesScript: "import json,glob,os;print(json.dumps([json.load(open(f)) for f in sorted(glob.glob(os.path.expanduser('~/.config/hyprmoncfg/profiles/*.json')))]))"
+    readonly property string profilesScript: "import json,glob,os\n" + "base=os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')\n" + "out=[]\n" + "for f in sorted(glob.glob(os.path.join(base, 'hyprmoncfg/profiles/*.json'))):\n" + "    try:\n" + "        with open(f) as h: out.append(json.load(h))\n" + "    except (OSError, ValueError): pass\n" + "print(json.dumps(out))"
 
     // Normalised monitors, including disabled ones (see parseMonitors)
     property var monitors: []
@@ -220,7 +220,8 @@ Singleton {
         }).join("\n");
     }
 
-    // Saves the layout before the first change of a confirmation window so it can be restored
+    // Saves the live layout in memory before the first change of a confirmation window so it
+    // can be restored; hyprmoncfg is only needed when the change itself requires a reload.
     function withSnapshot(then: var): void {
         if (pending) {
             then();
@@ -229,7 +230,7 @@ Singleton {
         snapshot = JSON.parse(JSON.stringify(monitors));
         viaProfile = false;
         pending = true;
-        run(["hyprmoncfg", "save", prevName], () => then());
+        then();
     }
 
     function fail(title: string, out: string, err: string): void {
@@ -262,17 +263,40 @@ Singleton {
             countdownTimer.restart();
 
             if (needsReload) {
+                if (!CUtils.findExecutable("hyprmoncfg")) {
+                    root.fail(Tr.tr("Could not change the layout"), "hyprmoncfg", "");
+                    root.pending = false;
+                    root.countdown = 0;
+                    countdownTimer.stop();
+                    return;
+                }
                 root.viaProfile = true;
-                root.run(["hyprmoncfg", "save", root.draftName], (code, out, err) => {
-                    if (code !== 0)
-                        return root.fail(Tr.tr("Could not change the layout"), out, err);
-                    root.run(["python3", Quickshell.shellPath("scripts/display-draft.py"), root.draftName, JSON.stringify(patches)], (c2, o2, e2) => {
-                        if (c2 !== 0)
-                            return root.fail(Tr.tr("Could not change the layout"), o2, e2);
-                        root.run(["hyprmoncfg", "apply", root.draftName, "--confirm-timeout", "0"], (c3, o3, e3) => {
-                            if (c3 !== 0)
-                                root.fail(Tr.tr("Could not change the layout"), o3, e3);
-                            refreshTimer.restart();
+                root.run(["hyprmoncfg", "save", root.prevName], (pcode, pout, perr) => {
+                    if (pcode !== 0) {
+                        root.pending = false;
+                        root.countdown = 0;
+                        countdownTimer.stop();
+                        return root.fail(Tr.tr("Could not change the layout"), pout, perr);
+                    }
+                    root.run(["hyprmoncfg", "save", root.draftName], (code, out, err) => {
+                        if (code !== 0) {
+                            root.pending = false;
+                            root.countdown = 0;
+                            countdownTimer.stop();
+                            return root.fail(Tr.tr("Could not change the layout"), out, err);
+                        }
+                        root.run(["python3", Quickshell.shellPath("scripts/display-draft.py"), root.draftName, JSON.stringify(patches)], (c2, o2, e2) => {
+                            if (c2 !== 0) {
+                                root.pending = false;
+                                root.countdown = 0;
+                                countdownTimer.stop();
+                                return root.fail(Tr.tr("Could not change the layout"), o2, e2);
+                            }
+                            root.run(["hyprmoncfg", "apply", root.draftName, "--confirm-timeout", "0"], (c3, o3, e3) => {
+                                if (c3 !== 0)
+                                    root.fail(Tr.tr("Could not change the layout"), o3, e3);
+                                refreshTimer.restart();
+                            });
                         });
                     });
                 });
@@ -414,13 +438,32 @@ Singleton {
     function applyProfile(p: var): void {
         pendingSummary = Tr.tr("Profile: %1").arg(p.name);
         withSnapshot(() => {
+            if (!CUtils.findExecutable("hyprmoncfg")) {
+                root.pending = false;
+                root.countdown = 0;
+                countdownTimer.stop();
+                root.fail(Tr.tr("Could not apply the profile"), "hyprmoncfg", "");
+                return;
+            }
             root.viaProfile = true;
-            root.countdown = root.confirmSeconds;
-            countdownTimer.restart();
-            root.run(["hyprmoncfg", "apply", p.name, "--confirm-timeout", "0"], (code, out, err) => {
-                if (code !== 0)
-                    root.fail(Tr.tr("Could not apply the profile"), out, err);
-                refreshTimer.restart();
+            root.run(["hyprmoncfg", "save", root.prevName], (pcode, pout, perr) => {
+                if (pcode !== 0) {
+                    root.pending = false;
+                    root.countdown = 0;
+                    countdownTimer.stop();
+                    return root.fail(Tr.tr("Could not apply the profile"), pout, perr);
+                }
+                root.countdown = root.confirmSeconds;
+                countdownTimer.restart();
+                root.run(["hyprmoncfg", "apply", p.name, "--confirm-timeout", "0"], (code, out, err) => {
+                    if (code !== 0) {
+                        root.pending = false;
+                        root.countdown = 0;
+                        countdownTimer.stop();
+                        root.fail(Tr.tr("Could not apply the profile"), out, err);
+                    }
+                    refreshTimer.restart();
+                });
             });
         });
     }
@@ -438,6 +481,10 @@ Singleton {
     }
 
     function discardTemporaryProfiles(): void {
+        if (!CUtils.findExecutable("hyprmoncfg")) {
+            root.reloadProfiles();
+            return;
+        }
         run(["hyprmoncfg", "delete", prevName], () => run(["hyprmoncfg", "delete", draftName], () => root.reloadProfiles()));
     }
 
@@ -474,6 +521,11 @@ Singleton {
             return;
         pending = false;
         countdown = 0;
+
+        if (!CUtils.findExecutable("hyprmoncfg")) {
+            root.discardTemporaryProfiles();
+            return;
+        }
 
         const name = autoProfileName();
         run(["hyprmoncfg", "save", name], (code, out, err) => {

@@ -9,10 +9,16 @@ and mirrorOf (output name, or "" for none).
 """
 
 import json
+import os
 import sys
+import tempfile
 from pathlib import Path
 
-PROFILES = Path.home() / ".config" / "hyprmoncfg" / "profiles"
+PROFILES = (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    / "hyprmoncfg"
+    / "profiles"
+)
 
 
 def find_profile(name: str) -> Path:
@@ -57,7 +63,16 @@ def main() -> None:
             else:
                 out.pop("mirror_of", None)
 
-    path.write_text(json.dumps(profile, indent=2) + "\n")
+    with tempfile.NamedTemporaryFile(
+        "w", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
+    ) as handle:
+        handle.write(json.dumps(profile, indent=2) + "\n")
+        temp = Path(handle.name)
+    try:
+        temp.replace(path)
+    except OSError:
+        temp.unlink(missing_ok=True)
+        raise
 
 
 if __name__ == "__main__":
