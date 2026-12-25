@@ -15,6 +15,7 @@ Singleton {
     property bool active: false
 
     property bool pending: false
+    property bool restartAfterStop: false
     property string statusText: active ? qsTr("Broadcasting") : qsTr("Disabled")
 
     // --- Hotspot Configuration ---
@@ -40,6 +41,7 @@ Singleton {
     // --- Public Methods ---
     function toggle(): void {
         if (active) {
+            restartAfterStop = false;
             stop();
         } else {
             start();
@@ -53,21 +55,27 @@ Singleton {
         pending = true;
         detectInterface();
 
-        const args = ["device", "wifi", "hotspot"];
-        if (iface.length > 0) {
-            args.push("ifname", iface);
-        }
-        if (ssid.length > 0) {
-            args.push("ssid", ssid);
-        }
         if (password.length >= 8) {
-            args.push("password", password);
-        }
-        if (band === "bg" || band === "a") {
-            args.push("band", band);
-        }
+            // The helper reads the password from stdin, so it never appears in argv.
+            startProc.pendingPassword = password;
+            startProc.stdinEnabled = true;
+            startProc.command = ["python3", Quickshell.shellPath("cli/aether_cli/utils/nm_hotspot.py"), iface, ssid, band];
+        } else {
+            const args = ["device", "wifi", "hotspot"];
+            if (iface.length > 0) {
+                args.push("ifname", iface);
+            }
+            if (ssid.length > 0) {
+                args.push("ssid", ssid);
+            }
+            if (band === "bg" || band === "a") {
+                args.push("band", band);
+            }
 
-        startProc.command = ["nmcli", ...args];
+            startProc.pendingPassword = "";
+            startProc.stdinEnabled = false;
+            startProc.command = ["nmcli", ...args];
+        }
         startProc.running = true;
     }
 
@@ -112,10 +120,10 @@ Singleton {
         if (newBand === "bg" || newBand === "a")
             band = newBand;
 
-        // If hotspot is currently active, restart it with new credentials
+        // If hotspot is currently active, restart it after stop finishes.
         if (active) {
+            restartAfterStop = true;
             stop();
-            restartTimer.restart();
         }
     }
 
@@ -163,7 +171,17 @@ Singleton {
     Process {
         id: startProc
 
+        property string pendingPassword: ""
+
         command: ["nmcli", "device", "wifi", "hotspot"]
+
+        onStarted: {
+            if (pendingPassword.length > 0) {
+                write(pendingPassword + "\n");
+                pendingPassword = "";
+            }
+            stdinEnabled = false;
+        }
 
         // stdout is deliberately not captured. `nmcli device wifi hotspot` prints the
         // hotspot password there -- that is the documented way to learn a generated one --
@@ -221,7 +239,13 @@ Singleton {
             root.pending = false;
             root.active = false;
             root.connectedClients = [];
-            Toaster.toast(qsTr("Wi-Fi Hotspot"), qsTr("Hotspot turned off"), "wifi_tethering_off");
+            if (root.restartAfterStop && code === 0) {
+                root.restartAfterStop = false;
+                root.start();
+            } else {
+                root.restartAfterStop = false;
+                Toaster.toast(qsTr("Wi-Fi Hotspot"), qsTr("Hotspot turned off"), "wifi_tethering_off");
+            }
             root.refreshStatus();
         }
     }
@@ -236,7 +260,7 @@ Singleton {
             onRead: data => {
                 const lines = data.trim().split("\n");
                 for (const line of lines) {
-                    const parts = line.split(":");
+                    const parts = Nmcli.splitTerse(line);
                     if (parts.length >= 2 && parts[1] === "wifi") {
                         root.iface = parts[0];
                         break;
@@ -257,7 +281,7 @@ Singleton {
                 const lines = data.trim().split("\n");
                 let isHotspotActive = false;
                 for (const line of lines) {
-                    const parts = line.split(":");
+                    const parts = Nmcli.splitTerse(line);
                     if (parts.length >= 2 && parts[0] === "802-11-wireless" && (parts[1] === "Hotspot" || parts[1].toLowerCase().includes("hotspot"))) {
                         isHotspotActive = true;
                         if (parts.length >= 3 && parts[2].length > 0) {
@@ -283,7 +307,7 @@ Singleton {
             onRead: data => {
                 const lines = data.trim().split("\n");
                 for (const line of lines) {
-                    const parts = line.split(":");
+                    const parts = Nmcli.splitTerse(line);
                     if (parts.length >= 2) {
                         const key = parts[0];
                         const val = parts.slice(1).join(":");

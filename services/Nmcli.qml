@@ -68,18 +68,11 @@ Singleton {
     readonly property string deviceStatusFields: "DEVICE,TYPE,STATE,CONNECTION"
     readonly property string connectionListFields: "NAME,TYPE"
     readonly property string wirelessSsidField: "802-11-wireless.ssid"
-    readonly property string networkListFields: "SSID,SIGNAL,SECURITY"
     readonly property string networkDetailFields: "ACTIVE,SIGNAL,FREQ,SSID,BSSID,SECURITY"
     readonly property string securityKeyMgmt: "802-11-wireless-security.key-mgmt"
-    readonly property string securityPsk: "802-11-wireless-security.psk"
-    readonly property string keyMgmtWpaPsk: "wpa-psk"
     readonly property string connectionParamType: "type"
     readonly property string connectionParamConName: "con-name"
     readonly property string connectionParamIfname: "ifname"
-    readonly property string connectionParamSsid: "ssid"
-    readonly property string connectionParamPassword: "password"
-    readonly property string connectionParamBssid: "802-11-wireless.bssid"
-    readonly property string connectionParamHidden: "802-11-wireless.hidden"
 
     signal connectionFailed(string ssid)
 
@@ -91,23 +84,38 @@ Singleton {
         return (error.includes("Secrets were required") || error.includes("Secrets were required, but not provided") || error.includes("No secrets provided") || error.includes("802-11-wireless-security.psk") || error.includes("password for") || (error.includes("password") && !error.includes("Connection activated") && !error.includes("successfully")) || (error.includes("Secrets") && !error.includes("Connection activated") && !error.includes("successfully")) || (error.includes("802.11") && !error.includes("Connection activated") && !error.includes("successfully"))) && !error.includes("Connection activated") && !error.includes("successfully");
     }
 
+    // Split one line of `nmcli -t` output. Terse mode escapes ':' and '\' in values.
+    function splitTerse(line: string): list<string> {
+        const fields = [];
+        let current = "";
+        for (let i = 0; i < line.length; i++) {
+            const c = line.charAt(i);
+            if (c === "\\" && i + 1 < line.length) {
+                current += line.charAt(++i);
+            } else if (c === ":") {
+                fields.push(current);
+                current = "";
+            } else {
+                current += c;
+            }
+        }
+        fields.push(current);
+        return fields;
+    }
+
     function parseNetworkOutput(output: string): list<var> {
         if (!output || output.length === 0) {
             return [];
         }
 
-        const PLACEHOLDER = "STRINGWHICHHOPEFULLYWONTBEUSED";
-        const rep = new RegExp("\\\\:", "g");
-        const rep2 = new RegExp(PLACEHOLDER, "g");
-
         const allNetworks = output.trim().split("\n").filter(line => line && line.length > 0).map(n => {
-            const net = n.replace(rep, PLACEHOLDER).split(":");
+            const net = root.splitTerse(n);
             return {
                 active: net[0] === "yes",
                 strength: parseInt(net[1] || "0", 10) || 0,
                 frequency: parseInt(net[2] || "0", 10) || 0,
-                ssid: net[3]?.replace(rep2, ":") ?? "",
-                bssid: (net[4]?.replace(rep2, ":") ?? "").trim(),
+                ssid: net[3] ?? "",
+                bssid: (net[4] ?? "").trim(),
                 security: (net[5] ?? "").trim()
             };
         }).filter(n => n.ssid && n.ssid.length > 0);
@@ -156,7 +164,7 @@ Singleton {
         const lines = output.trim().split("\n");
 
         for (const line of lines) {
-            const parts = line.split(":");
+            const parts = root.splitTerse(line);
             if (parts.length >= 2) {
                 const deviceType = parts[1];
                 let shouldInclude = false;
@@ -415,7 +423,7 @@ Singleton {
                 const lines = result.output.trim().split("\n");
                 let matchedName = "";
                 for (const line of lines) {
-                    const parts = line.split(":");
+                    const parts = root.splitTerse(line);
                     if (parts.length >= 2 && parts[1] === "802-3-ethernet") {
                         const name = parts[0];
                         const dev = parts[2] || "";
@@ -576,29 +584,6 @@ Singleton {
         });
     }
 
-    function checkAndDeleteConnection(ssid: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "show", ssid], result => {
-            if (result.success) {
-                executeCommand([root.nmcliCommandConnection, "delete", ssid], deleteResult => {
-                    Qt.callLater(() => {
-                        if (callback)
-                            callback();
-                    }, 300);
-                });
-            } else {
-                if (callback)
-                    callback();
-            }
-        });
-    }
-
-    function activateConnection(connectionName: string, callback: var): void {
-        executeCommand([root.nmcliCommandConnection, "up", connectionName], result => {
-            if (callback)
-                callback(result);
-        });
-    }
-
     function loadSavedConnections(callback: var): void {
         executeCommand(["-t", "-f", root.connectionListFields, root.nmcliCommandConnection, "show"], result => {
             if (!result.success) {
@@ -620,7 +605,7 @@ Singleton {
         const connections = [];
 
         for (const line of lines) {
-            const parts = line.split(":");
+            const parts = root.splitTerse(line);
             if (parts.length >= 2) {
                 const name = parts[0];
                 const type = parts[1];
@@ -669,16 +654,16 @@ Singleton {
     }
 
     function processSsidOutput(output: string): void {
-        const ssidPrefix = "802-11-wireless.ssid:";
-        const keyMgmtPrefix = `${root.securityKeyMgmt}:`;
-
         let ssid = "";
         let keyMgmt = "";
         for (const line of output.trim().split("\n")) {
-            if (line.startsWith(ssidPrefix))
-                ssid = line.substring(ssidPrefix.length);
-            else if (line.startsWith(keyMgmtPrefix))
-                keyMgmt = line.substring(keyMgmtPrefix.length).trim();
+            const parts = root.splitTerse(line);
+            if (parts.length < 2)
+                continue;
+            if (parts[0] === root.wirelessSsidField)
+                ssid = parts.slice(1).join(":");
+            else if (parts[0] === root.securityKeyMgmt)
+                keyMgmt = parts.slice(1).join(":").trim();
         }
 
         if (!ssid || ssid.length === 0)
@@ -766,30 +751,21 @@ Singleton {
         }
 
         const isSecure = security && security !== "none";
-
-        // Remove any stale profile with the same name first so we don't collide.
-        checkAndDeleteConnection(ssid, () => {
-            let cmd = [root.nmcliCommandConnection, "add", root.connectionParamType, root.deviceTypeWifi, root.connectionParamConName, ssid, root.connectionParamIfname, "*", root.connectionParamSsid, ssid, root.connectionParamHidden, hidden ? "yes" : "no"];
-
-            if (isSecure) {
-                cmd.push(root.securityKeyMgmt, root.keyMgmtWpaPsk, root.securityPsk, password);
+        const env = {};
+        if (isSecure && password)
+            env.WIFI_PASSWORD = password;
+        if (hidden)
+            env.WIFI_HIDDEN = "1";
+        runCommand([Quickshell.shellPath("scripts/wifi-connect.sh"), ssid, ""], env, result => {
+            result.needsPassword = result.exitCode === 10 || result.exitCode === 11;
+            result.wrongPassword = result.exitCode === 11;
+            result.notFound = result.exitCode === 12;
+            if (result.success) {
+                loadSavedConnections(() => {});
+                getNetworks(() => {});
             }
-
-            executeCommand(cmd, result => {
-                if (result.success) {
-                    loadSavedConnections(() => {});
-                    activateConnection(ssid, callback);
-                } else {
-                    const hasDuplicateWarning = result.error && (result.error.includes("another connection with the name") || result.error.includes("Reference the connection by its uuid"));
-
-                    if (hasDuplicateWarning) {
-                        loadSavedConnections(() => {});
-                        activateConnection(ssid, callback);
-                    } else if (callback) {
-                        callback(result);
-                    }
-                }
-            });
+            if (callback)
+                callback(result);
         });
     }
 
@@ -803,10 +779,9 @@ Singleton {
         executeCommand(["-t", "-f", "connection.autoconnect", root.nmcliCommandConnection, "show", connectionName], result => {
             let auto = true;
             if (result.success) {
-                const line = result.output.trim();
-                const idx = line.indexOf(":");
-                if (idx >= 0)
-                    auto = line.slice(idx + 1).trim() !== "no";
+                const parts = root.splitTerse(result.output.trim());
+                if (parts.length >= 2)
+                    auto = parts.slice(1).join(":").trim() !== "no";
             }
             if (callback)
                 callback(auto);
@@ -923,7 +898,7 @@ Singleton {
             let activeConn = "";
 
             for (const line of lines) {
-                const parts = line.split(":");
+                const parts = root.splitTerse(line);
                 if (parts.length >= 4) {
                     const state = parts[2] || "";
                     if (isConnectedState(state)) {
@@ -1095,53 +1070,6 @@ Singleton {
         });
     }
 
-    function getWirelessSSIDs(interfaceName: string, callback: var): void {
-        let cmd = ["-t", "-f", root.networkListFields, root.nmcliCommandDevice, root.nmcliCommandWifi, "list"];
-        if (interfaceName && interfaceName.length > 0) {
-            cmd.push(root.connectionParamIfname, interfaceName);
-        }
-        executeCommand(cmd, result => {
-            if (!result.success) {
-                if (callback)
-                    callback([]);
-                return;
-            }
-
-            const ssids = [];
-            const lines = result.output.trim().split("\n");
-            const seenSSIDs = new Set();
-
-            for (const line of lines) {
-                if (!line || line.length === 0)
-                    continue;
-
-                const parts = line.split(":");
-                if (parts.length >= 1) {
-                    const ssid = parts[0];
-                    if (ssid && ssid.length > 0 && !seenSSIDs.has(ssid)) {
-                        seenSSIDs.add(ssid);
-                        const signalStr = parts.length >= 2 ? parts[1].trim() : "";
-                        const signal = signalStr ? parseInt(signalStr, 10) : 0;
-                        const security = parts.length >= 3 ? parts[2].trim() : "";
-                        ssids.push({
-                            ssid: ssid,
-                            signal: signalStr,
-                            signalValue: isNaN(signal) ? 0 : signal,
-                            security: security
-                        });
-                    }
-                }
-            }
-
-            ssids.sort((a, b) => {
-                return b.signalValue - a.signalValue;
-            });
-
-            if (callback)
-                callback(ssids);
-        });
-    }
-
     function handlePasswordRequired(proc: var, error: string, output: string, exitCode: int): bool {
         if (!proc || !error || error.length === 0) {
             return false;
@@ -1276,11 +1204,11 @@ Singleton {
 
             const lines = result.output.trim().split("\n");
             for (const line of lines) {
-                const idx = line.indexOf(":");
-                if (idx < 0)
+                const parts = root.splitTerse(line);
+                if (parts.length < 2)
                     continue;
-                const key = line.slice(0, idx).trim();
-                const value = line.slice(idx + 1).trim();
+                const key = parts[0].trim();
+                const value = parts.slice(1).join(":").trim();
 
                 if (key === "ipv4.ignore-auto-dns")
                     cfg.ignoreAutoDns = value === "yes";
@@ -1401,11 +1329,11 @@ Singleton {
 
             const lines = result.output.trim().split("\n");
             for (const line of lines) {
-                const idx = line.indexOf(":");
-                if (idx < 0)
+                const parts = root.splitTerse(line);
+                if (parts.length < 2)
                     continue;
-                const key = line.slice(0, idx).trim();
-                const value = line.slice(idx + 1).trim();
+                const key = parts[0].trim();
+                const value = parts.slice(1).join(":").trim();
 
                 if (key === "ipv6.ignore-auto-dns")
                     cfg.ignoreAutoDns = value === "yes";
