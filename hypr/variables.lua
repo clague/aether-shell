@@ -237,5 +237,6 @@ return {
     kbClipboard                = "SUPER + V",
     kbClipboardDel             = "SUPER + ALT + V",
     kbClipboardPasteLatest     = "CTRL + SHIFT + ALT + V",
+    kbVoiceType                = "SUPER + SHIFT + V",
     kbEmoji                    = "SUPER + Period",
 }

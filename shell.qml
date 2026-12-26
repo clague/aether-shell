@@ -24,6 +24,7 @@ import qs.modules.polkit
 import qs.modules.quicknote
 import qs.modules.screenshoteditor
 import qs.modules.shimeji // qmllint disable unused-imports
+import qs.modules.voice
 import qs.modules.windowinfo // qmllint disable unused-imports
 import qs.daemons
 
@@ -113,6 +114,8 @@ ShellRoot {
     }
 
     ClipboardManager {}
+
+    VoicePill {}
 
     Loader {
         active: Displays.pending

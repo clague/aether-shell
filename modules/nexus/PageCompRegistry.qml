@@ -307,6 +307,9 @@ QtObject {
                 Component {
                     ClipboardPage {}
                 }
+                Component {
+                    VoiceTypingPage {}
+                }
             }
         },
         Component {

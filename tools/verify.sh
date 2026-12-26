@@ -106,6 +106,9 @@ step "workspace rules"
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/workspace-rules.qml >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
 step "wallpaper pause"
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/wallpaper-pause.qml >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
+step "voice typing helper"
+PYTHONDONTWRITEBYTECODE=1 python3 scripts/voice-type.py --self-test | tail -1
+[ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
 step "singleton self-test"
 ./tools/singleton-members.py --self-test | tail -1; ./tools/singleton-members.py --self-test >/dev/null || fail=1
 step "singletons";    ./tools/singleton-members.py | tail -1; ./tools/singleton-members.py >/dev/null || fail=1
