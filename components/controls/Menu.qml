@@ -103,6 +103,8 @@ MouseArea {
 
     anchors.fill: parent
 
+    visible: expanded || opacity > 0
+
     enabled: expanded
 
     hoverEnabled: expanded
@@ -179,7 +181,8 @@ MouseArea {
         MouseArea {
             anchors.fill: parent
 
-            hoverEnabled: true
+            enabled: root.expanded
+            hoverEnabled: root.expanded
 
             onWheel: e => e.accepted = true
         }
@@ -204,7 +207,7 @@ MouseArea {
 
                 clip: true
 
-                interactive: contentHeight > height
+                interactive: root.expanded && contentHeight > height
 
                 ScrollBar.vertical: StyledScrollBar {
                     flickable: flickable
