@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <ranges>
+#include <utility>
 
 #include "hyprdevices.hpp"
 
@@ -652,7 +653,7 @@ QVariantMap HyprExtras::resolveNotificationSource(const QVariantList& windowPids
         return a.pid > b.pid;
     });
 
-    for (const auto& cand : candidates) {
+    for (const auto& cand : std::as_const(candidates)) {
         const qint64 matched = matchWindowForPid(cand.pid, orderedPids, targetPids, windowScopes, windowPipesCache);
         if (matched > 0) {
             return {
@@ -689,7 +690,7 @@ qint64 HyprExtras::findWindowByDescendantProcess(const QVariantList& windowPids,
     collectDescendantProcesses(static_cast<uint>(::getuid()), wanted, parentPids, matchingProcs);
 
     QSet<qint64> matchedWindows;
-    for (const qint64 procPid : matchingProcs) {
+    for (const qint64 procPid : std::as_const(matchingProcs)) {
         if (const qint64 matched = targetAncestorOf(procPid, targetPids, parentPids); matched > 0) {
             matchedWindows.insert(matched);
         }
