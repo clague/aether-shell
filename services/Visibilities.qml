@@ -7,6 +7,8 @@ import qs.services
 Singleton {
     property string launcherInitialSearch: ""
     property string initialSidebarTab: "notifications"
+    property string initialAiPrompt: ""
+    property bool requestAiNewChat: false
 
     // Backwards compatibility for custom modules
     property var bars: ({

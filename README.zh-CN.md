@@ -713,7 +713,7 @@ hyprctl monitors -j | jq -r '.[].name'
 > - `bar.workspaces` (`perMonitorWorkspaces`, `specialWorkspaceIcons`, `windowIcons`, `wsIcons`)
 > - `bar.tray` (`iconSubs`, `hiddenIcons`)
 > - `dashboard` (`mediaUpdateInterval`, `resourceUpdateInterval`)
-> - `launcher` (`specialPrefix`, `actionPrefix`, `enableDangerousActions`, `vimKeybinds`,
+> - `launcher` (`specialPrefix`, `actionPrefix`, `calcPrefix`, `aiPrefix`, `enableDangerousActions`, `vimKeybinds`,
 >   `favouriteApps`, `hiddenApps`, `actions`)
 > - `launcher.useFuzzy` (`apps`, `actions`, `schemes`, `variants`, `wallpapers`)
 > - `notifs` (`expire`, `fullscreen`, `defaultExpireTimeout`, `fullscreenExpireTimeout`, `actionOnClick`)
@@ -1302,6 +1302,8 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
     },
     "launcher": {
         "actionPrefix": ">",
+        "aiPrefix": "?",
+        "calcPrefix": "=",
         "actions": [
             {
                 "command": [

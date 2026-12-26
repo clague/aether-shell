@@ -9880,3 +9880,47 @@ msgstr "无法读取密码"
 #: modules/nexus/common/WifiQrCard.qml
 msgid "Permission denied"
 msgstr "权限被拒绝"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Calculator prefix"
+msgstr "计算器前缀"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Prefix used for quick calculations in the launcher"
+msgstr "在启动器中快速计算的前缀"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "AI prefix"
+msgstr "AI 前缀"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Prefix used to ask AI in a new chat from the launcher"
+msgstr "在启动器新对话中向 AI 提问的前缀"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "\"%1\" commands · \"%2\" calc · \"%3\" ask AI"
+msgstr "“%1”命令 · “%2”计算 · “%3”询问 AI"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Ask %1: %2"
+msgstr "询问 %1：%2"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Ask %1 in a new chat"
+msgstr "在新对话中询问 %1"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Starts a new chat (%1) · Press Enter to send"
+msgstr "开始新对话（%1）· 按 Enter 发送"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Type a question to start a new chat with %1"
+msgstr "输入问题以与 %1 开始新对话"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "AI assistant unavailable"
+msgstr "AI 助手不可用"
+
+#: modules/launcher/items/AiPromptItem.qml
+msgid "Enable an AI provider in Nexus first"
+msgstr "请先在 Nexus 中启用 AI 提供程序"

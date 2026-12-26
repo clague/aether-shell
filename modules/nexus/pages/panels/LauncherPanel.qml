@@ -54,7 +54,6 @@ PageBase {
         TextFieldRow {
             id: prefixRow
 
-            last: true
             label: Tr.tr("Action prefix")
             subtext: Tr.tr("Prefix used to run actions in the launcher")
             configNode: root.targetConfig.launcher
@@ -70,6 +69,51 @@ PageBase {
                     return;
                 root.targetConfig.launcher.actionPrefix = value || ">";
                 if (root.targetConfig.launcher.actionPrefix === ">")
+                    clear();
+            }
+        }
+
+        TextFieldRow {
+            id: calcPrefixRow
+
+            label: Tr.tr("Calculator prefix")
+            subtext: Tr.tr("Prefix used for quick calculations in the launcher")
+            configNode: root.targetConfig.launcher
+            propertyName: "calcPrefix"
+            errorText: Tr.tr("Prefix must not be alphanumeric")
+            value: root.targetConfig.launcher.calcPrefix === "=" ? "" : root.targetConfig.launcher.calcPrefix
+            placeholderText: "="
+            maximumLength: 1
+            smallField: true
+            validate: /^[^a-zA-Z0-9\s]$/
+            onEditingFinished: value => {
+                if (!field.valid)
+                    return;
+                root.targetConfig.launcher.calcPrefix = value || "=";
+                if (root.targetConfig.launcher.calcPrefix === "=")
+                    clear();
+            }
+        }
+
+        TextFieldRow {
+            id: aiPrefixRow
+
+            last: true
+            label: Tr.tr("AI prefix")
+            subtext: Tr.tr("Prefix used to ask AI in a new chat from the launcher")
+            configNode: root.targetConfig.launcher
+            propertyName: "aiPrefix"
+            errorText: Tr.tr("Prefix must not be alphanumeric")
+            value: root.targetConfig.launcher.aiPrefix === "?" ? "" : root.targetConfig.launcher.aiPrefix
+            placeholderText: "?"
+            maximumLength: 1
+            smallField: true
+            validate: /^[^a-zA-Z0-9\s]$/
+            onEditingFinished: value => {
+                if (!field.valid)
+                    return;
+                root.targetConfig.launcher.aiPrefix = value || "?";
+                if (root.targetConfig.launcher.aiPrefix === "?")
                     clear();
             }
         }

@@ -40,9 +40,16 @@ Item {
         topPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
         bottomPadding: Math.round((Tokens.padding.medium + Tokens.padding.large) / 2)
 
-        placeholderText: Tr.tr("Type \"%1\" for commands").arg(GlobalConfig.launcher.actionPrefix)
+        placeholderText: Tr.tr("\"%1\" commands · \"%2\" calc · \"%3\" ask AI").arg(GlobalConfig.launcher.actionPrefix).arg(GlobalConfig.launcher.calcPrefix).arg(GlobalConfig.launcher.aiPrefix)
 
         onAccepted: {
+            const calcPrefix = GlobalConfig.launcher.calcPrefix;
+            const aiPrefix = GlobalConfig.launcher.aiPrefix;
+            if (aiPrefix && text.startsWith(aiPrefix)) {
+                list.currentList?.openAiPrompt(text.slice(aiPrefix.length).trim());
+                return;
+            }
+
             const currentItem = list.currentList?.currentItem;
             if (currentItem) {
                 if (list.showWallpapers) {
@@ -50,10 +57,11 @@ Item {
                         Wallpapers.previewColourLock = true;
                     Wallpapers.setWallpaper(currentItem.modelData.path);
                     root.screenState.launcher = false;
-                } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
-                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `))
+                } else if ((calcPrefix && text.startsWith(calcPrefix)) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}calc `)) {
+                    if (typeof currentItem.onClicked === "function")
                         currentItem.onClicked();
-                    else if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}emoji `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}clipboard `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `))
+                } else if (text.startsWith(GlobalConfig.launcher.actionPrefix)) {
+                    if (text.startsWith(`${GlobalConfig.launcher.actionPrefix}emoji `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}clipboard `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}windows `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}keybinds `) || text.startsWith(`${GlobalConfig.launcher.actionPrefix}animations `))
                         currentItem.clicked();
                     else
                         currentItem.modelData.onClicked(list.currentList);

@@ -39,6 +39,10 @@ Item {
             if (root.activeTab === "ai") {
                 root.activeTab = "notifications";
             }
+            if (Visibilities.requestAiNewChat) {
+                Visibilities.requestAiNewChat = false;
+                Visibilities.initialAiPrompt = "";
+            }
         }
         if (GlobalConfig.sidebar.showNews === false) {
             if (root.activeTab === "news") {
@@ -47,14 +51,43 @@ Item {
         }
     }
 
-    onActiveTabChanged: {
-        if (activeTab === "ai")
-            aiLoaded = true;
-        else if (activeTab === "news")
-            newsLoaded = true;
+    function consumePendingAiPrompt(): void {
+        if (!Visibilities.requestAiNewChat || !root.aiAvailable)
+            return;
+        if (!root.screenState.sidebar || root.activeTab !== "ai")
+            return;
+        const assistant = aiLoader.item as AiAssistant;
+        if (!assistant)
+            return;
+        const prompt = Visibilities.initialAiPrompt;
+        Visibilities.initialAiPrompt = "";
+        Visibilities.requestAiNewChat = false;
+        assistant.createNewChat();
+        if (prompt)
+            assistant.sendPrompt(prompt);
     }
 
-    Component.onCompleted: checkTabs()
+    onActiveTabChanged: {
+        if (activeTab === "ai") {
+            aiLoaded = true;
+            Qt.callLater(root.consumePendingAiPrompt);
+        } else if (activeTab === "news") {
+            newsLoaded = true;
+        }
+    }
+
+    Component.onCompleted: {
+        checkTabs();
+        Qt.callLater(root.consumePendingAiPrompt);
+    }
+
+    Connections {
+        function onRequestAiNewChatChanged(): void {
+            Qt.callLater(root.consumePendingAiPrompt);
+        }
+
+        target: Visibilities
+    }
 
     Connections {
         function onEnableOllamaChanged() {
@@ -89,6 +122,7 @@ Item {
             if (root.screenState.sidebar) {
                 root.activeTab = Visibilities.initialSidebarTab;
                 root.checkTabs();
+                Qt.callLater(root.consumePendingAiPrompt);
             }
         }
 
@@ -340,7 +374,10 @@ Item {
                             anchors.fill: parent
                         }
 
-                        onLoaded: root.sidebarStreaming = (item as AiAssistant)?.isStreaming ?? false
+                        onLoaded: {
+                            root.sidebarStreaming = (item as AiAssistant)?.isStreaming ?? false;
+                            Qt.callLater(root.consumePendingAiPrompt);
+                        }
 
                         Behavior on x {
                             Anim {

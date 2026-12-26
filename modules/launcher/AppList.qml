@@ -2,7 +2,9 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Aether
 import Aether.Config
+import Aether.I18n
 import qs.components
 import qs.components.containers
 import qs.components.controls
@@ -51,7 +53,28 @@ StyledListView {
             Colours.showPreview = false;
     }
 
+    function openAiPrompt(prompt: string): void {
+        const available = GlobalConfig.ai.enableOllama !== false || GlobalConfig.ai.enableOpenRouter === true || GlobalConfig.ai.enableOpenClaw === true || GlobalConfig.ai.enableCustom === true;
+        if (!available) {
+            Toaster.toast(Tr.tr("AI assistant unavailable"), Tr.tr("Enable an AI provider in Nexus first"), "smart_toy");
+            return;
+        }
+        root.screenState.launcher = false;
+        Visibilities.initialSidebarTab = "ai";
+        Visibilities.initialAiPrompt = prompt;
+        Visibilities.requestAiNewChat = true;
+        root.screenState.sidebar = true;
+    }
+
     function stateForText(text: string): string {
+        const calcPrefix = GlobalConfig.launcher.calcPrefix;
+        if (calcPrefix && text.startsWith(calcPrefix))
+            return "calc";
+
+        const aiPrefix = GlobalConfig.launcher.aiPrefix;
+        if (aiPrefix && text.startsWith(aiPrefix))
+            return "aiPrompt";
+
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
             const actionPrefixes = ["calc", "scheme", "variant", "emoji", "clipboard", "windows", "theme"];
@@ -125,6 +148,8 @@ StyledListView {
         case "actions":
             return Actions.query(text);
         case "calc":
+            return [0];
+        case "aiPrompt":
             return [0];
         case "scheme":
             return Schemes.query(text);
@@ -231,6 +256,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: calcItem
+            }
+        },
+        State {
+            name: "aiPrompt"
+
+            PropertyChanges {
+                root.delegate: aiPromptItem
             }
         },
         State {
@@ -446,6 +478,14 @@ StyledListView {
         id: calcItem
 
         CalcItem {
+            list: root
+        }
+    }
+
+    Component {
+        id: aiPromptItem
+
+        AiPromptItem {
             list: root
         }
     }

@@ -753,7 +753,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
 > - `bar.workspaces` (`perMonitorWorkspaces`, `specialWorkspaceIcons`, `windowIcons`, `wsIcons`)
 > - `bar.tray` (`iconSubs`, `hiddenIcons`)
 > - `dashboard` (`mediaUpdateInterval`, `resourceUpdateInterval`)
-> - `launcher` (`specialPrefix`, `actionPrefix`, `enableDangerousActions`, `vimKeybinds`,
+> - `launcher` (`specialPrefix`, `actionPrefix`, `calcPrefix`, `aiPrefix`, `enableDangerousActions`, `vimKeybinds`,
 >   `favouriteApps`, `hiddenApps`, `actions`)
 > - `launcher.useFuzzy` (`apps`, `actions`, `schemes`, `variants`, `wallpapers`)
 > - `notifs` (`expire`, `fullscreen`, `defaultExpireTimeout`, `fullscreenExpireTimeout`, `actionOnClick`)
@@ -1346,6 +1346,8 @@ setting still applies live, it just does not survive a Hyprland restart.
     },
     "launcher": {
         "actionPrefix": ">",
+        "aiPrefix": "?",
+        "calcPrefix": "=",
         "actions": [
             {
                 "command": [
