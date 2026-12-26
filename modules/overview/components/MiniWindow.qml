@@ -20,6 +20,7 @@ Item {
     required property real cardHeight
     property bool isHighlighted: false
 
+    readonly property bool isClosing: !!modelData?.address && !!OverviewState.closingAddresses[String(modelData.address)]
     readonly property var ipc: modelData?.lastIpcObject ?? ({})
     readonly property list<int> at: ipc.at ?? [0, 0]
     readonly property list<int> size: ipc.size ?? [100, 100]
@@ -75,7 +76,7 @@ Item {
         border.width: root.isHighlighted || hoverHandler.hovered ? 1.5 : 1
         border.color: root.isHighlighted ? Colours.palette.m3primary : (hoverHandler.hovered ? Colours.palette.m3outline : Colours.palette.m3outlineVariant)
 
-        opacity: dragArea.drag.active ? 0.6 : 1.0
+        opacity: root.isClosing ? 0.25 : (dragArea.drag.active ? 0.6 : 1.0)
 
         Behavior on border.color {
             CAnim {}
@@ -98,13 +99,13 @@ Item {
                     id: screencopy
 
                     anchors.fill: parent
-                    captureSource: root.modelData?.wayland ?? null // qmllint disable unresolved-type
+                    captureSource: (root.visible && !root.isClosing) ? (root.modelData?.wayland ?? null) : null // qmllint disable unresolved-type
                     sourceRevision: {
                         const ipc = root.modelData?.lastIpcObject;
                         return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
                     }
                     sourceTitle: root.modelData?.title ?? ""
-                    live: true
+                    live: root.visible && !root.isClosing
                     stabilizeDelay: 80
                     highQualityScaling: true
                     constraintSize.width: Math.max(1, root.targetW)
@@ -170,7 +171,7 @@ Item {
                         implicitWidth: Math.min(16, topBar.height - 2)
                         implicitHeight: Math.min(16, topBar.height - 2)
                         icon: "close"
-                        visible: hoverHandler.hovered && root.width > 48 && root.height > 24
+                        visible: hoverHandler.hovered && !root.isClosing && root.width > 48 && root.height > 24
                     }
                 }
             }
@@ -219,7 +220,7 @@ Item {
             }
 
             onClicked: mouse => {
-                if (wasDragged)
+                if (wasDragged || root.isClosing || !root.modelData)
                     return;
                 if (pressOnClose) {
                     OverviewState.closeWindow(root.modelData);

@@ -56,6 +56,7 @@ Item {
                         required property HyprlandToplevel modelData
                         required property int index
 
+                        readonly property bool isClosing: !!this.modelData?.address && !!OverviewState.closingAddresses[String(this.modelData.address)]
                         readonly property var ipc: this.modelData?.lastIpcObject ?? ({})
                         readonly property bool isFocused: Hypr.activeToplevel?.address === this.modelData?.address
 
@@ -67,8 +68,12 @@ Item {
                         border.width: isFocused ? 2 : 1
                         border.color: isFocused ? Colours.palette.m3primary : (hoverHandler.hovered ? Colours.palette.m3outline : Colours.palette.m3outlineVariant)
 
+                        opacity: itemCard.isClosing ? 0.25 : 1.0
                         scale: hoverHandler.hovered ? 1.02 : 1.0
 
+                        Behavior on opacity {
+                            Anim {}
+                        }
                         Behavior on scale {
                             Anim {}
                         }
@@ -94,13 +99,13 @@ Item {
                                     id: screencopy
 
                                     anchors.fill: parent
-                                    captureSource: itemCard.modelData?.wayland ?? null // qmllint disable unresolved-type
+                                    captureSource: (root.visible && !itemCard.isClosing) ? (itemCard.modelData?.wayland ?? null) : null // qmllint disable unresolved-type
                                     sourceRevision: {
                                         const ipc = itemCard.modelData?.lastIpcObject;
                                         return ipc?.size ? `${ipc.size[0]}x${ipc.size[1]}@${ipc.monitor ?? ""}` : "";
                                     }
                                     sourceTitle: itemCard.modelData?.title ?? ""
-                                    live: true
+                                    live: root.visible && !itemCard.isClosing
                                     stabilizeDelay: 80
                                     highQualityScaling: true
                                     constraintSize.width: root.cardWidth
@@ -148,7 +153,11 @@ Item {
                                             implicitWidth: 18
                                             implicitHeight: 18
                                             anchors.verticalCenter: parent.verticalCenter
-                                            onClicked: OverviewState.closeWindow(itemCard.modelData)
+                                            visible: !itemCard.isClosing
+                                            onClicked: {
+                                                if (!itemCard.isClosing && itemCard.modelData)
+                                                    OverviewState.closeWindow(itemCard.modelData);
+                                            }
                                         }
                                     }
                                 }
@@ -180,14 +189,18 @@ Item {
                             anchors.fill: parent
                             radius: Tokens.rounding.large
                             onClicked: {
-                                OverviewState.focusWindow(itemCard.modelData, () => root.closeRequested());
+                                if (!itemCard.isClosing && itemCard.modelData)
+                                    OverviewState.focusWindow(itemCard.modelData, () => root.closeRequested());
                             }
                         }
 
                         MouseArea {
                             anchors.fill: parent
                             acceptedButtons: Qt.MiddleButton
-                            onClicked: OverviewState.closeWindow(itemCard.modelData)
+                            onClicked: {
+                                if (!itemCard.isClosing && itemCard.modelData)
+                                    OverviewState.closeWindow(itemCard.modelData);
+                            }
                         }
 
                         HoverHandler {
