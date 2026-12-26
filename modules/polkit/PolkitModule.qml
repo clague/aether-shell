@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Polkit 0.1
 import qs.services
 
@@ -69,5 +70,17 @@ Scope {
         }
 
         target: Askpass
+    }
+
+    IpcHandler {
+        function isRegistered(): bool {
+            return agent.isRegistered;
+        }
+
+        function isActive(): bool {
+            return agent.isActive;
+        }
+
+        target: "polkit"
     }
 }
