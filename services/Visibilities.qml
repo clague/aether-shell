@@ -6,6 +6,7 @@ import qs.services
 
 Singleton {
     property string launcherInitialSearch: ""
+    property string initialClipboardTab: "clipboard"
     property string initialSidebarTab: "notifications"
     property string initialAiPrompt: ""
     property bool requestAiNewChat: false

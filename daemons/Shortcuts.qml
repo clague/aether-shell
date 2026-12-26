@@ -12,6 +12,18 @@ Scope {
     property bool launcherInterrupted
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
 
+    function toggleClipboard(tab: string): void {
+        const screenState = ShellState.forActive();
+        if (!screenState)
+            return;
+        if (screenState.clipboard && Visibilities.initialClipboardTab === tab) {
+            screenState.clipboard = false;
+            return;
+        }
+        Visibilities.initialClipboardTab = tab;
+        screenState.clipboard = true;
+    }
+
     function toggleLauncher(mode: string): void {
         if (mode === "")
             return;
@@ -205,12 +217,7 @@ Scope {
         // qmllint enable unresolved-type
         name: "clipboard"
         description: "Toggle clipboard manager"
-        onPressed: {
-            const screenState = ShellState.forActive();
-            if (!screenState)
-                return;
-            screenState.clipboard = !screenState.clipboard;
-        }
+        onPressed: root.toggleClipboard("clipboard")
     }
 
     // qmllint disable unresolved-type
@@ -339,7 +346,7 @@ Scope {
         }
 
         function openClipboard(): void {
-            root.toggleLauncher("clipboard");
+            root.toggleClipboard("clipboard");
         }
 
         target: "launcher"

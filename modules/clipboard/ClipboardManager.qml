@@ -13,7 +13,6 @@ Scope {
 
     readonly property string helper: `${Quickshell.shellDir}/modules/clipboard/clipboard-helper.py`
 
-    property string requestedTab: "clipboard"
     property var cachedItems: []
     property real cardOpacity: 0
 
@@ -30,10 +29,10 @@ Scope {
         const state = root.targetScreenState();
         if (!state)
             return;
-        if (state.clipboard && root.requestedTab === tab) {
+        if (state.clipboard && Visibilities.initialClipboardTab === tab) {
             state.clipboard = false;
         } else {
-            root.requestedTab = tab;
+            Visibilities.initialClipboardTab = tab;
             state.clipboard = true;
         }
     }
@@ -42,7 +41,7 @@ Scope {
         const state = root.targetScreenState();
         if (!state)
             return;
-        root.requestedTab = tab;
+        Visibilities.initialClipboardTab = tab;
         state.clipboard = true;
     }
 
@@ -99,7 +98,7 @@ Scope {
                         id: content
 
                         anchors.fill: parent
-                        initialTab: root.requestedTab
+                        initialTab: Visibilities.initialClipboardTab
                         initialItems: root.cachedItems
 
                         onItemsUpdated: items => {

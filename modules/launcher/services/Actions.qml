@@ -46,6 +46,10 @@ Searcher {
             if (command[0] === "toggleTransparency" || (command[0] === "autocomplete" && command[1] === "transparency")) {
                 list.screenState.launcher = false;
                 Colours.toggleTransparency(true);
+            } else if (command[0] === "clipboard" || (command[0] === "autocomplete" && command[1] === "clipboard")) {
+                list.screenState.launcher = false;
+                Visibilities.initialClipboardTab = "clipboard";
+                list.screenState.clipboard = true;
             } else if (command[0] === "autocomplete" && command.length > 1) {
                 if (command[1] === "calc" && GlobalConfig.launcher.calcPrefix)
                     list.search.text = GlobalConfig.launcher.calcPrefix;

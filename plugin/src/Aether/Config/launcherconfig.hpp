@@ -24,7 +24,6 @@ class LauncherUseFuzzy : public settings::ObjectNode {
     CONFIG_PROPERTY(bool, variants, false)
     CONFIG_PROPERTY(bool, wallpapers, false)
     CONFIG_PROPERTY(bool, emoji, false)
-    CONFIG_PROPERTY(bool, clipboard, false)
 };
 
 class LauncherAction : public settings::ObjectNode {
@@ -57,7 +56,6 @@ class LauncherConfig : public settings::ObjectNode {
     CONFIG_GLOBAL_PROPERTY(QStringList, hiddenApps, {})
     CONFIG_GLOBAL_PROPERTY(bool, windowSwitcherActiveWorkspaceOnly, true)
     CONFIG_GLOBAL_PROPERTY(QStringList, favouriteEmojis, {})
-    CONFIG_GLOBAL_PROPERTY(QStringList, favouriteClips, {})
     CONFIG_GLOBAL_SUBOBJECT(LauncherUseFuzzy, useFuzzy)
     CONFIG_GLOBAL_LIST(LauncherActionList, actions,
         DEFAULT_ARG({
