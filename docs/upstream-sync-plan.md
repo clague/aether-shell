@@ -9,6 +9,13 @@ Snapshot: 2026-12-26, after fetching `caelestia`, `midnight`, `op`.
 - `op/main` has only docs/packaging after our last imports. Its large feature work is on the
   unmerged `op/sync-upstream-latest` branch (`f00511ba`, 68 commits since `73f46e49`).
 
+Progress: C1 is complete. C2 is complete for all selected low/medium-risk items on
+2026-12-26: lock faceAuth/Visage + `enabled`/`hidden` + restore state, GameMode `options` map
+(with legacy config migration), video wallpaper auto-pause merged into `WallpaperPauser`, and
+video pause/resume easing. Remaining C2 refactors are low-value-only (`5cbf60e7` absolute QML
+imports, `80bd0021` fully qualified C++ QML types, `0314f12c` Qt::QmlModels link); C3 is
+untouched.
+
 Rules for every step:
 
 1. Never merge or cherry-pick upstream wholesale. Port into the Aether tree one logical change
@@ -41,9 +48,12 @@ Port selectively, keeping custom models where they already exist:
   `466aaaf5` battery wrap; `872554e6` sidebar state; `e2d12b9c` utilities lerp;
   `a1a2be81`/`18e5e002` shaders; `9a60cc0b`/`77a7e1e7` image cache.
 - Additive/config: `08a82412` OSD settings, `df1bf2a5` screen rounding, `7188d480` visualiser
-  center gap, `b9a15ba9` GameMode options only after deciding ours vs upstream map.
-- Video wallpapers `019bda23`/`795e4350`/`7007350c`: port behaviour into the existing
-  `WallpaperPauser` rather than adding a second pause stack.
+  center gap, `b9a15ba9` GameMode options map (adopted 2026-12-26: local feature toggles
+  stay alongside the map; legacy booleans migrate on load). `7007350c` has a local equivalent
+  (`pauseWallpaper` quick toggle).
+- Video wallpapers `019bda23`/`795e4350`: merged into the existing `WallpaperPauser` (locked,
+  focused fullscreen and existing overlap/battery/manual rules) and main `VideoWallpaper.qml`
+  plus C++ `VisualSource` pause/resume easing; no second pause stack.
 
 ### C3 — post-v2.6.0 architecture batch (do not mix with C2)
 
