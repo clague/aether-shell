@@ -30,6 +30,11 @@ for k, v in pairs(overrides) do vars[k] = v end
 That makes every key in the table an override of the matching `variables.lua` default, which is
 why clearing a key is the way to reset: delete it and the user's own value applies again.
 
+The shell also writes `~/.config/aether/workspaces_rules.lua` from **Panels → Taskbar →
+Workspaces** (`services/WorkspaceManager.qml`): monitor workspace rules and the touchpad swipe
+gesture are applied live and loaded here on startup via `pcall(require, "workspaces_rules")`.
+Its settings live in `~/.config/aether/workspaces.json`; neither file touches `~/.config/hypr`.
+
 This directory is the **complete config side** of that contract: full files, not fragments, and
 every module that consumes a variable Nexus writes. It is the dotfiles' tree with the shell
 additions already merged, so setting a machine up is copying it, not patching snippets into an
@@ -94,6 +99,7 @@ loaded by the entry). `hyprland/env.lua` carries no `QML2_IMPORT_PATH`: `aether 
 | Hyprland → Spacing & animations | window behaviour | `focusOnClose`, `onFocusUnderFullscreen`, `allowSessionLockRestore` | `Hypr*Row` via `services/HyprVars.qml` |
 | Hyprland → Input | swipe direction threshold | `workspaceSwipeDirLockThreshold` | `Hypr*Row` via `services/HyprVars.qml` |
 | Hyprland → Keybinds | every bind | `kb*` | `pages/hyprland/HyprKeybindsPage.qml` |
+| Panels → Taskbar → Workspaces | distribution strategy, block size, navigation scope, swipe gesture | `~/.config/aether/workspaces.json`, `workspaces_rules.lua` | `services/WorkspaceManager.qml` |
 
 `services/Glass.qml`, `services/Motion.qml` and `services/Density.qml` also push their values to
 the running compositor (`hyprctl eval` / live options), so a slider has an immediate effect even

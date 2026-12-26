@@ -189,8 +189,10 @@ Item {
             const specialWs = Hypr.specialWorkspaceFor(mon);
             if (specialWs)
                 Hypr.toggleSpecial(specialWs.name);
-            else if (mon.activeWorkspace && (angleDelta.y < 0 || mon.activeWorkspace.address !== "1"))
-                Hypr.focusWorkspace(`r${angleDelta.y > 0 ? "-" : "+"}1`);
+            else if (angleDelta.y < 0 || (mon.activeWorkspace && Number(mon.activeWorkspace.address) > 1)) {
+                const target = angleDelta.y > 0 ? WorkspaceManager.getPrevNavTarget() : WorkspaceManager.getNextNavTarget();
+                Hypr.focusWorkspace(target);
+            }
         } else if ((isHorizontal ? pos < screen.width / 2 : pos < screen.height / 2) && Config.bar.scrollActions.volume) {
             // Volume scroll on top half
             if (angleDelta.y > 0)

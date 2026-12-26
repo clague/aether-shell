@@ -17,6 +17,7 @@ Scope {
             DockPins;
 
         Displays;
+        WorkspaceManager;
         DoctorWatchdog;
         Density;
         Glass;

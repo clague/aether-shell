@@ -123,5 +123,6 @@ handling in display layouts, `8c87ec6d` launcher `=`/`?` prefixes routed to the 
 sidebar AI assistant, `59164d21` lid-close keep-awake mode via logind inhibitor, and the
 advanced network/802.1X/VPN/hostname controls. Also adopted `19674efe` monitor hotplug
 reconciliation and the applicable `418ca6c7` audio/bar/dock fixes. Remaining OP feature
-areas: AI/clipboard/voice, live wallpaper per-workspace pause, multi-monitor workspace
-distribution, UI visual pass (on hold), and installer commits.
+areas: AI/clipboard/voice, live wallpaper per-workspace pause, UI visual pass (on hold), and
+installer commits. Multi-monitor workspace distribution (`1133b3f7` + `418ca6c7` gestures) was
+added on 2026-12-26.

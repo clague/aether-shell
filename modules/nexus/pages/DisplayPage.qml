@@ -642,7 +642,7 @@ PageBase {
         TextFieldRow {
             first: Displays.userProfiles.length === 0
 
-            last: true
+            last: false
 
             label: Tr.tr("Save current layout")
 
@@ -656,6 +656,19 @@ PageBase {
                     field.clear();
                 }
             }
+        }
+
+        SectionHeader {
+            text: Tr.tr("Workspaces")
+        }
+
+        NavRow {
+            first: true
+            last: true
+            icon: "splitscreen"
+            text: Tr.tr("Workspace distribution & gestures")
+            subtext: Tr.tr("Configure monitor blocks, navigation scope, and trackpad gestures")
+            onClicked: root.nState.openPageByKey("panels", 10)
         }
     }
 }

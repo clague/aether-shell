@@ -10496,3 +10496,84 @@ msgstr "已恢复笔记本屏幕"
 
 msgid "Using saved layout \"%1\""
 msgstr "正在使用已保存的布局“%1”"
+
+msgid "10 Workspaces per screen"
+msgstr "每个屏幕 10 个工作区"
+
+msgid "3 Fingers"
+msgstr "3 指"
+
+msgid "4 Fingers (Recommended)"
+msgstr "4 指（推荐）"
+
+msgid "5 Workspaces per screen"
+msgstr "每个屏幕 5 个工作区"
+
+msgid "Configure monitor blocks, navigation scope, and trackpad gestures"
+msgstr "配置显示器工作区块、导航范围与触控板手势"
+
+msgid "Dedicated blocks per monitor (Independent)"
+msgstr "每个显示器独立区块（独立）"
+
+msgid "Direct manipulation swipe with real-time finger tracking"
+msgstr "实时手指跟踪的直接滑动操作"
+
+msgid "Distribution Strategy"
+msgstr "分布策略"
+
+msgid "Fluid 1:1 workspace swipe"
+msgstr "流畅 1:1 工作区滑动"
+
+msgid "How workspaces are allocated across attached monitors"
+msgstr "工作区如何分配给已连接的显示器"
+
+msgid "Interleaved (Odd / Even)"
+msgstr "交错分配（奇 / 偶）"
+
+msgid "Navigation scope"
+msgstr "导航范围"
+
+msgid "Number of fingers used for horizontal workspace swiping"
+msgstr "用于水平切换工作区的手指数"
+
+msgid "Number of workspaces allocated to each monitor block"
+msgstr "每个显示器区块分配的工作区数量"
+
+msgid "Number of workspaces displayed on the bar"
+msgstr "状态栏显示的工作区数量"
+
+msgid "Open workspaces on current monitor (m±1)"
+msgstr "当前显示器已打开的工作区 (m±1)"
+
+msgid "Primary display only"
+msgstr "仅主显示器"
+
+msgid "Sequential on current monitor (r±1)"
+msgstr "当前显示器顺序切换 (r±1)"
+
+msgid "Shared / Dynamic pool (Unified)"
+msgstr "共享 / 动态池（统一）"
+
+msgid "Skip empty workspaces globally (e±1)"
+msgstr "全局跳过空工作区 (e±1)"
+
+msgid "Swipe finger count"
+msgstr "滑动手指数"
+
+msgid "Target range for keyboard shortcuts and gestures"
+msgstr "键盘快捷键与手势的目标范围"
+
+msgid "Taskbar Presentation"
+msgstr "任务栏显示"
+
+msgid "Touchpad Gestures"
+msgstr "触控板手势"
+
+msgid "Workspace distribution"
+msgstr "工作区分布"
+
+msgid "Workspace distribution & gestures"
+msgstr "工作区分布与手势"
+
+msgid "Workspaces per display"
+msgstr "每个显示器的工作区数"

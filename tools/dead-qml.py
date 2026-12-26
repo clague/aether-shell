@@ -43,6 +43,7 @@ ALLOWED = {
     "tests/ai-endpoints.qml": "a test entry point, run directly by tools/verify.sh with the Qt qml runtime. "
     "Nothing imports it, which is the point.",
     "tests/hypr-vars.qml": "the same, for services/hyprvars.js.",
+    "tests/workspace-rules.qml": "the same, for services/workspacerules.js.",
 }
 
 

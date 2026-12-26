@@ -84,6 +84,9 @@ require("hyprland.rules")
 require("hyprland.gestures")
 require("hyprland.keybinds")
 
+-- Workspace distribution rules written by the shell's WorkspaceManager (workspaces_rules.lua)
+pcall(require, "workspaces_rules")
+
 -- User configs
 if maybe_create(home .. "/.config/aether/hypr-user.lua") then
     require("hypr-user")
