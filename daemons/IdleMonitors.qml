@@ -2,7 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
-import Quickshell.Wayland
+import Quickshell.Wayland as Wayland
 import Quickshell.Services.UPower
 import Aether.Config
 import Aether.Services
@@ -54,7 +54,7 @@ Scope {
     Variants {
         model: GlobalConfig.general.idle.timeouts.values
 
-        IdleMonitor {
+        Wayland.IdleMonitor {
             required property var modelData
 
             enabled: {
