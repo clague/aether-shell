@@ -8,6 +8,7 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import Aether.Blobs
 import Aether.Config
+import Aether.State
 import qs.components
 import qs.components.containers
 import qs.components.images
@@ -41,7 +42,7 @@ StyledWindow {
     readonly property real sdfBorderOffset: 2 * fsTransitionProg // SDFs joins are not exact, so offset by 2px to ensure nothing shows
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
     readonly property real roundingScale: 1 - fsTransitionProg
-    readonly property real borderRounding: contentItem.Config.border.rounding * roundingScale
+    readonly property real borderRounding: (RuntimeState.gameMode && Number(GlobalConfig.utilities.gameMode.options["decoration:rounding"]) === 0 ? 0 : contentItem.Config.border.rounding) * roundingScale
     readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
 
