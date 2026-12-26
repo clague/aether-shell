@@ -92,8 +92,8 @@ ColumnLayout {
 
             WButton {
                 required property int index
-                readonly property int wsId: Math.floor((Hypr.activeWsId - 1) / 10) * 10 + index + 1
-                readonly property bool isCurrent: root.client?.workspace.id === wsId
+                readonly property int wsId: Math.floor((Math.max(1, Hypr.activeWsNumber) - 1) / 10) * 10 + index + 1
+                readonly property bool isCurrent: root.client?.workspace?.address === String(wsId)
 
                 onClicked: {
                     Hypr.dispatch(Hypr.usingLua ? `hl.dsp.window.move({ window = "address:0x${root.client?.address}", workspace = "${wsId}", follow = true })` : `movetoworkspace ${wsId},address:0x${root.client?.address}`);

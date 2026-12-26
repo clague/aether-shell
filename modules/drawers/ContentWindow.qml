@@ -24,16 +24,11 @@ StyledWindow {
     readonly property ScreenState screenState: ShellState.forScreen(screen)
 
     readonly property HyprlandMonitor monitor: Hypr.monitorFor(screen)
-    readonly property bool hasSpecialWorkspace: (monitor?.lastIpcObject?.specialWorkspace?.name?.length ?? 0) > 0 // qmllint disable redundant-optional-chaining
+    readonly property HyprlandWorkspace specialWs: Hypr.specialWorkspaceFor(monitor)
     readonly property bool hasFullscreenOnNormalWs: monitor?.activeWorkspace?.toplevels?.values?.some(t => (t?.lastIpcObject?.fullscreen ?? 0) > 1) ?? false // qmllint disable redundant-optional-chaining
     readonly property bool hasFullscreen: {
-        if (hasSpecialWorkspace) {
-            const specialName = monitor?.lastIpcObject?.specialWorkspace?.name; // qmllint disable redundant-optional-chaining
-            if (!specialName)
-                return false;
-            const specialWs = Hypr.workspaces?.values?.find(ws => ws.name === specialName);
-            return specialWs?.toplevels?.values?.some(t => (t?.lastIpcObject?.fullscreen ?? 0) > 1) ?? false;
-        }
+        if (specialWs)
+            return specialWs.toplevels.values.some(t => (t?.lastIpcObject?.fullscreen ?? 0) > 1);
         return hasFullscreenOnNormalWs;
     }
 
@@ -55,7 +50,7 @@ StyledWindow {
         if (focusGrab.active || panels.popouts.isDetached)
             return 0;
 
-        if (monitor?.lastIpcObject.specialWorkspace?.name || monitor?.activeWorkspace?.toplevels.values.length > 0)
+        if (specialWs || monitor?.activeWorkspace?.toplevels.values.length > 0)
             return 0;
 
         const thresholds = [];
@@ -83,7 +78,7 @@ StyledWindow {
 
     name: "drawers"
     WlrLayershell.exclusionMode: ExclusionMode.Ignore
-    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (hasSpecialWorkspace && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
+    WlrLayershell.layer: (fsTransitionProg > 0 && contentItem.Config.general.showOverFullscreen) || (specialWs && hasFullscreenOnNormalWs) ? WlrLayer.Overlay : WlrLayer.Top
     WlrLayershell.keyboardFocus: textDrawerOpen ? WlrKeyboardFocus.Exclusive : (screenState.session || screenState.dashboard || panels.popouts.hasCurrent ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None)
 
     // Text drawers use exclusive keyboard focus, so there is no focus grab to notice an

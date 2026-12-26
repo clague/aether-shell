@@ -4,6 +4,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Hyprland
 import Aether.Config
 import qs.components
 import qs.services
@@ -14,13 +15,20 @@ StyledClippingRect {
     required property ShellScreen screen
     required property bool fullscreen
 
-    readonly property bool onSpecial: ((GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor)?.lastIpcObject?.specialWorkspace?.name ?? "") !== "" // qmllint disable redundant-optional-chaining
-    readonly property int activeWsId: GlobalConfig.bar.workspaces.perMonitorWorkspaces ? (Hypr.monitorFor(screen)?.activeWorkspace?.id ?? 1) : Hypr.activeWsId
+    readonly property HyprlandMonitor barMonitor: GlobalConfig.bar.workspaces.perMonitorWorkspaces ? Hypr.monitorFor(screen) : Hypr.focusedMonitor
+    readonly property bool onSpecial: !!Hypr.specialWorkspaceFor(barMonitor)
+    readonly property string activeWsAddress: barMonitor?.activeWorkspace?.address ?? "1"
+    readonly property int activeWsId: Math.max(1, Number(activeWsAddress) || 1)
 
     readonly property var occupied: {
         const occ = {};
-        for (const ws of Hypr.workspaces.values)
-            occ[ws.id] = ws.lastIpcObject.windows > 0;
+        for (const ws of Hypr.workspaces.values) {
+            if (Hypr.isSpecialWorkspace(ws))
+                continue;
+            const id = Number(ws.address) || ws.id;
+            if (Number.isInteger(id))
+                occ[id] = ws.lastIpcObject.windows > 0;
+        }
         return occ;
     }
     readonly property int groupOffset: Math.floor((activeWsId - 1) / Config.bar.workspaces.shown) * Config.bar.workspaces.shown
@@ -143,10 +151,10 @@ StyledClippingRect {
                 const ws = (layout.childAt(event.x, event.y) as Workspace)?.ws;
                 if (!ws)
                     return;
-                if (Hypr.activeWsId !== ws)
-                    Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${ws}" })` : `workspace ${ws}`);
+                if (String(root.activeWsId) !== String(ws))
+                    Hypr.focusWorkspace(String(ws));
                 else
-                    Hypr.dispatch(Hypr.usingLua ? 'hl.dsp.workspace.toggle_special("special")' : "togglespecialworkspace special");
+                    Hypr.toggleSpecial("special");
             }
         }
 
