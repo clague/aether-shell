@@ -28,9 +28,11 @@ SDDM_THEME_DIR = Path(
 )
 
 
-def run(*cmd, timeout=8):
+def run(*cmd, timeout=8, env=None):
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+        r = subprocess.run(
+            cmd, capture_output=True, text=True, timeout=timeout, env=env
+        )
         return r.returncode, r.stdout.strip(), r.stderr.strip()
     except (OSError, subprocess.TimeoutExpired):
         return 127, "", ""
@@ -673,17 +675,22 @@ def c_crashes():
         "--since",
         "-3days",
         timeout=15,
+        env={**os.environ, "LC_ALL": "C"},
     )
     hits = {}
     if rc == 0:
         for line in out.splitlines():
-            exe = next((t for t in line.split() if t.startswith("/")), "")
-            base = os.path.basename(exe)
-            when = re.match(r"\w{3} (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)", line.strip())
+            # coredumpctl prefixes rows with '-' (or '*' for the active cursor) and spaces;
+            # match the date anywhere in the line, not only at the stripped start.
+            when = re.search(r"\b(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})\b", line)
+            if when is None:
+                continue
             try:
                 at = time.mktime(time.strptime(when.group(1), "%Y-%m-%d %H:%M:%S"))
-            except (AttributeError, ValueError):
-                at = time.time()
+            except ValueError:
+                continue
+            exe = next((t for t in line.split() if t.startswith("/")), "")
+            base = os.path.basename(exe)
             if at > dismissed_at() and any(base.startswith(n) for n in notable):
                 hits[base] = hits.get(base, 0) + 1
     crash_dir = HOME / ".cache/quickshell/crashes"
