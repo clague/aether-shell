@@ -112,8 +112,7 @@ adapting them, and record provenance in `docs/provenance.md`.
 - [x] OP advanced network profiles (`d465bc58`, 2026-12-26): profile/802.1X/IP routing,
   NM VPN/WireGuard import, hostname/networking controls and saved-connections view on top
   of the local nmcli backend; local VPN provider and known-good hotspot code retained.
-- [ ] Remaining OP network polish (e.g. popout list height cap `55ca725a`); no `create_ap`
-  dependency.
+- [x] OP network popout height cap (`55ca725a`); no `create_ap` dependency.
 
 Progress (2026-12-26): low-risk OP fixes adopted directly into `main` before the larger
 backlog: `5a3d1223` Qt 6.12 HTTP/2 crash workaround + remote cover-art cache + collapsed menu

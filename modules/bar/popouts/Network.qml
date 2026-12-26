@@ -24,6 +24,16 @@ ColumnLayout {
 
     property bool showPasswordDialog: false
 
+    readonly property int maxVisibleWifiNetworks: 6
+
+    readonly property real wifiMaxListHeight: {
+        if (networkRepeater.count > 0 && networkListColumn.implicitHeight > 0) {
+            const rowHeight = (networkListColumn.implicitHeight - Math.max(0, networkRepeater.count - 1) * networkListColumn.spacing) / networkRepeater.count;
+            return root.maxVisibleWifiNetworks * rowHeight + (root.maxVisibleWifiNetworks - 1) * networkListColumn.spacing;
+        }
+        return 184;
+    }
+
     property bool _isSidebarOpen: popouts.sidebarOpen && popouts.isHorizontal && popouts.currentSection === "end"
 
     spacing: Tokens.spacing.medium
@@ -125,7 +135,7 @@ ColumnLayout {
 
         visible: root.view === "wireless" && Nmcli.wifiEnabled && Nmcli.networks.length > 0
 
-        Layout.preferredHeight: visible ? Math.min(350, contentHeight) : 0
+        Layout.preferredHeight: visible ? Math.min(root.wifiMaxListHeight, contentHeight) : 0
 
         Layout.fillWidth: true
 
@@ -143,6 +153,8 @@ ColumnLayout {
             spacing: root.spacing
 
             Repeater {
+                id: networkRepeater
+
                 model: ScriptModel {
                     values: {
                         const connecting = Nmcli.connectingSsid();
