@@ -530,6 +530,85 @@ LANG=C LC_ALL=C FIREFOX_PROFILE="$fox_edit_profile" AETHERFOX_SYSTEM_ROOT="$fox_
 check "aetherfox uninstall restores edits made after a clean install" "my custom user.js" \
     "$(cat "$fox_edit_profile/user.js" 2>/dev/null)"
 
+# `aether sddm install` and `aether sddm setup`: manual fallbacks that wrap the aether-sddm
+# scripts. They warn that the package manager is preferred, confirm before doing anything,
+# and setup forwards --no-sddm-config and prefers an installed aether-sddm-setup.
+sddm_src=$work/aether-sddm-src
+sddm_theme=$work/aether-sddm-theme
+sddm_bin=$work/aether-sddm-bin
+mkdir -p "$sddm_src/scripts" "$sddm_theme" "$sddm_bin"
+cat >"$sddm_src/install.sh" <<'SH'
+#!/bin/sh
+printf 'install:%s\n' "$*" >>"$AETHER_SDDM_TEST_LOG"
+SH
+cat >"$sddm_src/scripts/setup.sh" <<'SH'
+#!/bin/sh
+printf 'setup:%s\n' "$*" >>"$AETHER_SDDM_TEST_LOG"
+SH
+cat >"$sddm_bin/aether-sddm-setup" <<'SH'
+#!/bin/sh
+printf 'installed-setup:%s\n' "$*" >>"$AETHER_SDDM_TEST_LOG"
+SH
+chmod +x "$sddm_src/install.sh" "$sddm_src/scripts/setup.sh" "$sddm_bin/aether-sddm-setup"
+sddm_log=$work/aether-sddm.log
+: >"$sddm_log"
+
+printf 'n\n' | AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE="$sddm_src" \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm install >"$work/sddm-install-cancel.out" 2>&1
+grep -q "aether-sddm-git" "$work/sddm-install-cancel.out" && checks=$((checks + 1))
+grep -q "Cancelled; no files were changed." "$work/sddm-install-cancel.out" && checks=$((checks + 1))
+check "sddm install cancel runs no script" "" "$(cat "$sddm_log")"
+
+AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE= \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm install --source "$sddm_src" -y >"$work/sddm-install.out" 2>&1
+grep -q "aether-sddm-git" "$work/sddm-install.out" && checks=$((checks + 1))
+check "sddm install runs the companion install.sh" "install:" "$(cat "$sddm_log")"
+
+printf 'n\n' | AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE= \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm install >"$work/sddm-download-cancel.out" 2>&1
+grep -q "Cancelled; no files were changed." "$work/sddm-download-cancel.out" && checks=$((checks + 1))
+if grep -q "Downloading aether-sddm" "$work/sddm-download-cancel.out"; then
+    echo "FAIL: sddm install downloaded before the user confirmed" >&2
+    exit 1
+fi
+checks=$((checks + 1))
+
+: >"$sddm_log"
+printf 'n\n' | AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE="$sddm_src" \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm setup >"$work/sddm-setup-cancel.out" 2>&1
+grep -q "aether-sddm-git" "$work/sddm-setup-cancel.out" && checks=$((checks + 1))
+grep -q "Cancelled; no files were changed." "$work/sddm-setup-cancel.out" && checks=$((checks + 1))
+check "sddm setup cancel runs no script" "" "$(cat "$sddm_log")"
+
+AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE="$sddm_src" \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm setup --no-sddm-config -y >"$work/sddm-setup.out" 2>&1
+grep -q "aether-sddm-git" "$work/sddm-setup.out" && checks=$((checks + 1))
+check "sddm setup forwards --no-sddm-config" "setup:--no-sddm-config" "$(cat "$sddm_log")"
+
+: >"$sddm_log"
+PATH="$sddm_bin:$PATH" AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE= \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm setup -y >"$work/sddm-setup-installed.out" 2>&1
+check "sddm setup prefers the installed aether-sddm-setup" "installed-setup:" "$(cat "$sddm_log")"
+
+sddm_missing_rc=0
+PATH="$sddm_bin:$PATH" AETHER_SDDM_THEME_DIR="$work/sddm-no-theme" AETHER_SDDM_SOURCE= \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=C LC_ALL=C \
+    "$AETHER" sddm setup -y >"$work/sddm-setup-missing.out" 2>&1 || sddm_missing_rc=$?
+check "sddm setup fails when the theme is not installed" "1" "$sddm_missing_rc"
+grep -q "not installed" "$work/sddm-setup-missing.out" && checks=$((checks + 1))
+
+: >"$sddm_log"
+AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE="$sddm_src" \
+    AETHER_SDDM_TEST_LOG="$sddm_log" LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 \
+    "$AETHER" sddm install -y >"$work/sddm-install-zh.out" 2>&1
+grep -q "包管理器" "$work/sddm-install-zh.out" && checks=$((checks + 1))
+
 # `aether hypr restore`: cancel, no backup, normal restore, latest selection, and a current
 # config containing files the user added after install.
 restore_cfg=$work/restore-config
