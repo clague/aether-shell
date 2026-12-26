@@ -3,6 +3,7 @@
 #include <qstring.h>
 #include <qstringlist.h>
 #include <qvariantlist.h>
+#include <qvariantmap.h>
 
 #include "settings/objectnode.hpp"
 #include "common.hpp"
@@ -10,6 +11,7 @@
 namespace aether::shell::config {
 
 using Qt::StringLiterals::operator""_s;
+using settings::vmap;
 
 class UtilitiesToasts : public settings::ObjectNode {
     CONFIG_NODE(UtilitiesToasts, settings::ObjectNode)
@@ -54,12 +56,21 @@ class UtilitiesVpn : public settings::ObjectNode {
 class UtilitiesGameMode : public settings::ObjectNode {
     CONFIG_NODE(UtilitiesGameMode, settings::ObjectNode)
 
-    CONFIG_GLOBAL_PROPERTY(bool, disableHyprlandAnimations, true)
-    CONFIG_GLOBAL_PROPERTY(bool, disableHyprlandBlur, true)
-    CONFIG_GLOBAL_PROPERTY(bool, disableHyprlandGaps, true)
-    CONFIG_GLOBAL_PROPERTY(bool, disableHyprlandShadows, true)
+    CONFIG_GLOBAL_PROPERTY(QVariantMap, options,
+        vmap({
+            { u"animations:enabled"_s, 0 },
+            { u"decoration:shadow:enabled"_s, 0 },
+            { u"decoration:blur:enabled"_s, 0 },
+            { u"general:gaps_in"_s, 0 },
+            { u"general:gaps_out"_s, 0 },
+            { u"general:border_size"_s, 1 },
+            { u"decoration:rounding"_s, 0 },
+            { u"decoration:active_opacity"_s, 1 },
+            { u"decoration:inactive_opacity"_s, 1 },
+            { u"decoration:fullscreen_opacity"_s, 1 },
+            { u"general:allow_tearing"_s, 1 },
+        }))
     CONFIG_GLOBAL_PROPERTY(bool, disableShellTransparency, true)
-    CONFIG_GLOBAL_PROPERTY(bool, disableWindowTransparency, true)
     CONFIG_GLOBAL_PROPERTY(bool, disableToastTransparency, true)
     CONFIG_GLOBAL_PROPERTY(bool, disableDesktopLyrics, true)
     CONFIG_GLOBAL_PROPERTY(bool, disableVisualizer, true)

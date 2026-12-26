@@ -719,6 +719,7 @@ hyprctl monitors -j | jq -r '.[].name'
 > - `notifs` (`expire`, `fullscreen`, `defaultExpireTimeout`, `fullscreenExpireTimeout`, `actionOnClick`)
 > - `lock` (`enableFprint`, `maxFprintTries`)
 > - `nexus` (`networkRescanInterval`)
+> - `utilities.gameMode` (all)
 > - `utilities.toasts` (all except `fullscreen`)
 > - `utilities.vpn` (`enabled`, `provider`)
 > - `services` (`weatherLocation`, `useFahrenheit`, `useFahrenheitPerformance`, `useTwelveHourClock`,
@@ -1639,6 +1640,28 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
                 "id": "badapple"
             }
         ],
+        "gameMode": {
+            "autoEnable": true,
+            "autoEnableRegexes": [],
+            "disableDesktopLyrics": true,
+            "disableShimeji": true,
+            "disableShellTransparency": true,
+            "disableToastTransparency": true,
+            "disableVisualizer": true,
+            "options": {
+                "animations:enabled": 0,
+                "decoration:shadow:enabled": 0,
+                "decoration:blur:enabled": 0,
+                "general:gaps_in": 0,
+                "general:gaps_out": 0,
+                "general:border_size": 1,
+                "decoration:rounding": 0,
+                "decoration:active_opacity": 1,
+                "decoration:inactive_opacity": 1,
+                "decoration:fullscreen_opacity": 1,
+                "general:allow_tearing": 1
+            }
+        },
         "toasts": {
             "audioInputChanged": true,
             "audioOutputChanged": true,

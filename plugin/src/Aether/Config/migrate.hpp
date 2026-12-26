@@ -11,4 +11,9 @@ namespace aether::shell::config {
 // and variant. Returns false when there is nothing to do or the backup/commit failed.
 bool migrateLegacyFeatureBlock(const QString& path);
 
+// Renames the old Howdy lock keys to faceAuth and folds the old GameMode boolean
+// overrides into the options map (upstream b9a15ba9 / f6fd2ae2). Returns false when
+// there is nothing to migrate or the file cannot be read/written.
+bool migrateLegacyConfigKeys(const QString& path);
+
 } // namespace aether::shell::config

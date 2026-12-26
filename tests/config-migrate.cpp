@@ -9,6 +9,7 @@
 
 #include "Aether/Config/migrate.hpp"
 
+using aether::shell::config::migrateLegacyConfigKeys;
 using aether::shell::config::migrateLegacyFeatureBlock;
 
 namespace {
@@ -79,6 +80,34 @@ int main() {
     check(!migrateLegacyFeatureBlock(path), "malformed JSON is left alone");
     writeFile(path, "{}");
     check(!migrateLegacyFeatureBlock(path), "a file without the key is left alone");
+
+    // Lock: Howdy names become faceAuth; new names win if both are present.
+    writeFile(path, R"({"lock":{"enableHowdy":false,"maxHowdyTries":5,"triggerHowdyOnWake":false}})");
+    check(migrateLegacyConfigKeys(path), "legacy lock keys are migrated");
+    const auto lock = readObject(path).value("lock").toObject();
+    check(lock.contains("enableFaceAuth") && !lock.value("enableFaceAuth").toBool(true),
+        "enableHowdy is renamed and keeps the value");
+    check(lock.value("maxFaceAuthTries").toInt() == 5, "maxHowdyTries is renamed");
+    check(lock.contains("triggerFaceAuthOnWake") && !lock.value("triggerFaceAuthOnWake").toBool(true),
+        "triggerHowdyOnWake is renamed");
+    check(!lock.contains("enableHowdy") && !lock.contains("maxHowdyTries") && !lock.contains("triggerHowdyOnWake"),
+        "old lock keys are removed");
+    check(!migrateLegacyConfigKeys(path), "lock migration is idempotent");
+
+    // GameMode: legacy booleans become an options map, preserving false values.
+    writeFile(path, R"({"utilities":{"gameMode":{"disableHyprlandAnimations":false,"autoEnable":false}}})");
+    check(migrateLegacyConfigKeys(path), "legacy GameMode keys are migrated");
+    const auto gm = readObject(path).value("utilities").toObject().value("gameMode").toObject();
+    const auto options = gm.value("options").toObject();
+    check(!options.contains("animations:enabled"), "disabled override is left out of options");
+    check(options.value("decoration:blur:enabled").toInt() == 0, "unspecified legacy defaults stay enabled");
+    check(options.value("general:allow_tearing").toInt() == 1, "tearing stays enabled");
+    check(!gm.contains("disableHyprlandAnimations") && !gm.value("autoEnable").toBool(true),
+        "old keys removed and other keys kept");
+    check(!migrateLegacyConfigKeys(path), "GameMode migration is idempotent");
+
+    writeFile(path, "{}");
+    check(!migrateLegacyConfigKeys(path), "a file without legacy keys is left alone");
 
     if (failures == 0)
         std::printf("PASS: 0 failure(s)\n");

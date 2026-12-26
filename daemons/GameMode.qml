@@ -52,31 +52,10 @@ Scope {
     }
 
     function setDynamicConfs(): void {
-        const gameModeConfig = GlobalConfig.utilities.gameMode;
-        let options = {};
-        if (gameModeConfig.disableHyprlandAnimations)
-            options["animations:enabled"] = 0;
-        if (gameModeConfig.disableHyprlandShadows)
-            options["decoration:shadow:enabled"] = 0;
-        if (gameModeConfig.disableHyprlandBlur)
-            options["decoration:blur:enabled"] = 0;
-        if (gameModeConfig.disableHyprlandGaps) {
-            options["general:gaps_in"] = 0;
-            options["general:gaps_out"] = 0;
-            options["general:border_size"] = 1;
-            options["decoration:rounding"] = 0;
-        }
-        options["general:allow_tearing"] = 1;
-
-        if (gameModeConfig.disableWindowTransparency) {
-            options["decoration:active_opacity"] = 1;
-            options["decoration:inactive_opacity"] = 1;
-            options["decoration:fullscreen_opacity"] = 1;
-        }
-
+        const options = GlobalConfig.utilities.gameMode.options ?? {};
         Hypr.extras.applyOptions(options);
 
-        if (gameModeConfig.disableWindowTransparency) {
+        if (Number(options["decoration:active_opacity"]) === 1) {
             if (Hypr.usingLua) {
                 Hypr.extras.batchMessage([`eval hl.window_rule({ match = { class = ".*" }, opaque = true })`]);
             } else {

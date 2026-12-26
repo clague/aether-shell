@@ -15,8 +15,10 @@ using util::i18n::mark;
 using util::i18n::markN;
 
 void migrate(ConfigKind kind, const QString& path) {
-    if (kind == ConfigKind::Shell)
+    if (kind == ConfigKind::Shell) {
         migrateLegacyFeatureBlock(path);
+        migrateLegacyConfigKeys(path);
+    }
 }
 
 void loaded(ConfigKind kind, settings::RootNode* layer, const QString& screen) {
