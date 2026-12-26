@@ -102,6 +102,17 @@ Hyprland 0.57 and config base is stable. Order candidates by isolation:
 Use a separate `sync/op/<date>` branch, `git cherry-pick -x` only for selected commits after
 adapting them, and record provenance in `docs/provenance.md`.
 
+## TODO / deferred
+
+- [ ] **UI visual pass — ON HOLD (user asked to shelve on 2026-12-26).** Do not start
+  without explicit user confirmation. Candidates from OP: GlassRim (`cc3f32fe`, `95d0091d`,
+  `82212d36`), dock edit mode (`5a1a12ac`), lock layout editor (`09e93286`, `2719ee7d`,
+  `2f5f4e05`), overview drawer (`a2c2055c`, `bd060897`). Concept previews were rendered to
+  `/tmp/opencode/visual-previews/` for review; regenerate them before picking a direction.
+- [ ] Remaining OP network work: advanced profile/802.1X/IP routing/VPN/hostname controls
+  (`d465bc58`), and any remaining simultaneous-hotspot polish; local nmcli hotspot backend
+  is kept and extended (no `create_ap` dependency).
+
 Progress (2026-12-26): low-risk OP fixes adopted directly into `main` before the larger
 backlog: `5a3d1223` Qt 6.12 HTTP/2 crash workaround + remote cover-art cache + collapsed menu
 hitbox fix, `aaa49f67` interface sizes down to 65%, `ce598aed` polkit password focus + IPC,
