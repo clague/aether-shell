@@ -630,7 +630,8 @@ Singleton {
                 // qmllint enable incompatible-type
                 AETHER_NMCLI_MONITOR: "1",
                 LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
             })
         stdout: SplitParser {
             onRead: statusCheckTimer.restart()
@@ -645,7 +646,8 @@ Singleton {
         environment: ({
                 // qmllint enable incompatible-type
                 LANG: "C.UTF-8",
-                LC_ALL: "C.UTF-8"
+                LC_ALL: "C.UTF-8",
+                LANGUAGE: "C.UTF-8"
             })
         stdout: StdioCollector {
             onStreamFinished: {
