@@ -188,8 +188,8 @@ class Command:
         if sddm_installed:
             info(
                 tr(
-                    f"  {sddm_dir} is installed. Run `aether-sddm-setup` to select it and sync Aether's colours and wallpaper.",
-                    f"  已安装 {sddm_dir}。运行 `aether-sddm-setup` 选择主题并同步 Aether 的配色与壁纸。",
+                    f"  {sddm_dir} is installed. Run `aether sddm setup` (or `aether-sddm-setup`) to select it and sync Aether's colours and wallpaper.",
+                    f"  已安装 {sddm_dir}。运行 `aether sddm setup`（或 `aether-sddm-setup`）选择主题并同步 Aether 的配色与壁纸。",
                     language,
                 ),
                 prefix=False,
@@ -197,8 +197,8 @@ class Command:
         else:
             info(
                 tr(
-                    "The SDDM login theme is optional: install `aether-sddm-git`, then run `aether-sddm-setup`.",
-                    "SDDM 登录主题是可选的：安装 `aether-sddm-git`，然后运行 `aether-sddm-setup`。",
+                    "The SDDM login theme is optional: install `aether-sddm-git`, then run `aether sddm setup` (or `aether-sddm-setup`). Prefer the package manager; `aether sddm install` is the manual fallback.",
+                    "SDDM 登录主题是可选的：安装 `aether-sddm-git`，然后运行 `aether sddm setup`（或 `aether-sddm-setup`）。请优先使用包管理器；`aether sddm install` 是手动安装的后备方式。",
                     language,
                 )
             )

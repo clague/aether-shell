@@ -28,15 +28,16 @@ Aether Shell is this repository. Two optional companion projects live in their o
 | project | what it is | how to install / manage |
 |---|---|---|
 | **Aether Shell** (this repo) | the Quickshell desktop shell, the in-tree `aether` CLI (scheme, wallpaper, screenshots, recording, Hyprland config, Firefox native-messaging hosts, setup and doctor), the Hyprland config in `hypr/`, the Qt platform theme, and the Doctor checks | AUR `aether-shell-git`, or build from source below |
-| **[aether-sddm](https://github.com/clague/aether-sddm)** | standalone SDDM login theme that follows Aether's colour scheme, wallpaper and avatar | optional; AUR `aether-sddm-git`, then `aether-sddm-setup` |
+| **[aether-sddm](https://github.com/clague/aether-sddm)** | standalone SDDM login theme that follows Aether's colour scheme, wallpaper and avatar | optional; prefer AUR `aether-sddm-git`, then `aether sddm setup` (manual fallback: `aether sddm install`) |
 | **[aetherfox](https://github.com/clague/aetherfox)** | standalone Firefox UI theme (userChrome/userContent and fx-autoconfig) | optional; `aether aetherfox install` / `aether aetherfox uninstall` |
 
 Recommended order:
 
 1. Install Aether Shell, then run `aether setup` (or `aether hypr install` followed by
    `aether doctor`) to link the Hyprland config and check the desktop.
-2. Optionally install `aether-sddm-git` and run `aether-sddm-setup` to select the login theme and
-   sync colours, wallpaper and avatar to SDDM.
+2. Optionally install `aether-sddm-git` and run `aether sddm setup` to select the login theme
+   and sync colours, wallpaper and avatar to SDDM. (`aether sddm install` is the manual
+   fallback; prefer the package manager.)
 3. Optionally run `aether aetherfox install` to put the aetherfox theme into a Firefox profile.
 
 Both companions are optional and independent of each other. `aether browser install` (the
@@ -421,13 +422,24 @@ bind = SUPER, M, global, aether:utilities
 ### aether-sddm
 
 - The matching login screen is the separate
-  [aether-sddm](https://github.com/clague/aether-sddm) repository. Install the AUR package
-  `aether-sddm-git`, then wire it to Aether with `aether-sddm-setup`.
-- `aether-sddm-setup` selects the theme, writes `/etc/sddm.conf.d/zz-aether.conf`, points
-  Aether's `theme.postHook` and `wallpaper.postHook` in `~/.config/aether/cli.json` at the
-  theme, and runs the first sync. If you select **Aether SDDM** in KDE's Login Screen (SDDM)
-  settings instead, run `aether-sddm-setup --no-sddm-config` so it only wires the postHooks and
-  syncs. `zz-aether.conf` takes precedence over KDE's login screen config while it exists.
+  [aether-sddm](https://github.com/clague/aether-sddm) repository. **Prefer your package
+  manager**: install the AUR package `aether-sddm-git` and configure it with
+  `aether sddm setup` (the package also provides `aether-sddm-setup`). Manual installs are not
+  tracked, updated or removed by the package manager.
+- `aether sddm setup` selects the installed theme, writes `/etc/sddm.conf.d/zz-aether.conf`,
+  points Aether's `theme.postHook` and `wallpaper.postHook` in `~/.config/aether/cli.json` at
+  the theme, and runs the first sync. It uses the installed `aether-sddm-setup`, or a local
+  checkout with `--source DIR`, and otherwise downloads the pinned aether-sddm archive. If you
+  select **Aether SDDM** in KDE's Login Screen (SDDM) settings instead, run
+  `aether sddm setup --no-sddm-config` so it only wires the postHooks and syncs. `zz-aether.conf`
+  takes precedence over KDE's login screen config while it exists. It asks before changing
+  anything unless `-y` / `--yes` is passed.
+- `aether sddm install` is the manual fallback when you do not install the package. It warns
+  that the package manager is preferred, downloads the pinned aether-sddm archive (or takes
+  `--source DIR`), then runs the repository's `install.sh`: copies the theme into
+  `/usr/share/sddm/themes/aether`, selects it via `zz-aether.conf`, wires the postHooks and runs
+  the first sync. It needs `sudo` and confirms before changing anything unless `-y` / `--yes` is
+  passed. Remove manually installed theme files and SDDM entries by hand when uninstalling.
 - The postHook runs on every scheme or wallpaper change and invokes the theme's sync script as
   root. Sync renders `theme.conf` from `~/.config/aether/templates/sddm-theme.conf` when present
   (otherwise the shipped template) using `~/.local/state/aether/scheme.json`, copies
@@ -513,7 +525,9 @@ the keybinds are already wired.
   `-y` / `--yes` is passed): it links the Hyprland config, offers aetherfox when a Firefox
   profile is found (asks before downloading the pinned archive, then lists overwritten files
   first), and prints the SDDM instructions. Already installed steps are skipped, so it is safe
-  to rerun. It does not install the SDDM package for you.
+  to rerun. It does not install the SDDM package or theme for you; after installing
+  `aether-sddm-git`, run `aether sddm setup` (or use `aether sddm install` as the manual
+  fallback).
 - `aether doctor` runs the read-only health checks and prints one line per check with hints and
   any safe fix it offers. Checks cover NetworkManager and Bluetooth, radios, the Bluetooth
   pairing agent, PipeWire/WirePlumber, monitors, duplicate shell instances, saved Wi-Fi
@@ -628,7 +642,9 @@ With the package: `sudo pacman -Rns aether-shell-git`. Your settings in `~/.conf
 up again; delete those three directories yourself if you want a clean slate. The optional
 companions uninstall separately: `aether aetherfox uninstall` restores the Firefox files it
 replaced, and `aether-sddm-git` can be removed with SDDM config and postHook entries cleaned up
-by you.
+by you. A manual `aether sddm install` is not owned by the package manager; remove
+`/usr/share/sddm/themes/aether`, `/etc/sddm.conf.d/zz-aether.conf` and the postHook entries by
+hand.
 
 From source, `cmake --install` writes no manifest that can be replayed, so removal is manual:
 delete the clone at `$XDG_CONFIG_HOME/quickshell/aether` and the files listed in

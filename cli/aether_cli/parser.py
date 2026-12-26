@@ -232,6 +232,39 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
         "-y", "--yes", action="store_true", help="skip confirmation prompts"
     )
 
+    sddm_parser = command.add_parser(
+        "sddm", help="manually install or configure the Aether SDDM login theme"
+    )
+    sddm_command = sddm_parser.add_subparsers(title="subcommands")
+    sddm_install = sddm_command.add_parser(
+        "install",
+        help="manually install aether-sddm from GitHub (prefer the aether-sddm-git package)",
+    )
+    sddm_install.set_defaults(cls=_command("aether_cli.subcommands.sddm", "Install"))
+    sddm_install.add_argument(
+        "--source", help="local aether-sddm checkout instead of downloading from GitHub"
+    )
+    sddm_install.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+    sddm_setup = sddm_command.add_parser(
+        "setup",
+        help="configure an installed Aether SDDM theme (prefer the aether-sddm-git package)",
+    )
+    sddm_setup.set_defaults(cls=_command("aether_cli.subcommands.sddm", "Setup"))
+    sddm_setup.add_argument(
+        "--no-sddm-config",
+        action="store_true",
+        help="do not write /etc/sddm.conf.d/zz-aether.conf (for KDE-selected theme)",
+    )
+    sddm_setup.add_argument(
+        "--source",
+        help="local aether-sddm checkout instead of the installed aether-sddm-setup",
+    )
+    sddm_setup.add_argument(
+        "-y", "--yes", action="store_true", help="skip confirmation prompts"
+    )
+
     doctor_parser = command.add_parser(
         "doctor", help="check system health and run safe fixes"
     )

@@ -29,15 +29,15 @@ Aether Shell 就是本仓库。另外两个可选配套项目位于各自的仓�
 | 项目 | 是什么 | 安装 / 管理方式 |
 |---|---|---|
 | **Aether Shell**（本仓库） | Quickshell 桌面 shell；仓库内的 `aether` CLI（配色、壁纸、截图、录屏、Hyprland 配置、Firefox native-messaging host、setup 与 doctor）；`hypr/` 中的 Hyprland 配置；Qt 平台主题；Doctor 检查 | AUR `aether-shell-git`，或按下文从源码构建 |
-| **[aether-sddm](https://github.com/clague/aether-sddm)** | 独立的 SDDM 登录主题，跟随 Aether 的配色、壁纸和头像 | 可选；AUR `aether-sddm-git`，然后运行 `aether-sddm-setup` |
+| **[aether-sddm](https://github.com/clague/aether-sddm)** | 独立的 SDDM 登录主题，跟随 Aether 的配色、壁纸和头像 | 可选；优先安装 AUR `aether-sddm-git`，然后运行 `aether sddm setup`（手动后备：`aether sddm install`） |
 | **[aetherfox](https://github.com/clague/aetherfox)** | 独立的 Firefox UI 主题（userChrome/userContent 与 fx-autoconfig） | 可选；`aether aetherfox install` / `aether aetherfox uninstall` |
 
 推荐安装顺序：
 
 1. 安装 Aether Shell，然后运行 `aether setup`（或依次运行 `aether hypr install` 和
    `aether doctor`）来链接 Hyprland 配置并检查桌面状态。
-2. 可选：安装 `aether-sddm-git` 并运行 `aether-sddm-setup`，选择登录主题并同步配色、壁纸和
-   头像到 SDDM。
+2. 可选：安装 `aether-sddm-git` 并运行 `aether sddm setup`，选择登录主题并同步配色、壁纸和
+   头像到 SDDM。（`aether sddm install` 是手动后备；建议优先使用包管理器。）
 3. 可选：运行 `aether aetherfox install`，把 aetherfox 主题安装到 Firefox profile。
 
 两个配套项目都是可选的，且彼此独立。`aether browser install`（供 Firefox/Zen 扩展使用的
@@ -402,13 +402,21 @@ bind = SUPER, M, global, aether:utilities
 
 ### aether-sddm
 
-- 配套登录界面是独立的 [aether-sddm](https://github.com/clague/aether-sddm) 仓库。安装 AUR 包
-  `aether-sddm-git`，然后运行 `aether-sddm-setup` 把它接入 Aether。
-- `aether-sddm-setup` 会选择主题、写入 `/etc/sddm.conf.d/zz-aether.conf`，把
+- 配套登录界面是独立的 [aether-sddm](https://github.com/clague/aether-sddm) 仓库。**建议优先使用
+  包管理器**：安装 AUR 包 `aether-sddm-git`，然后用 `aether sddm setup`（包内也提供
+  `aether-sddm-setup`）配置。手动安装不会被包管理器跟踪、更新或卸载。
+- `aether sddm setup` 会选择已安装的主题、写入 `/etc/sddm.conf.d/zz-aether.conf`，把
   `~/.config/aether/cli.json` 中的 `theme.postHook` 和 `wallpaper.postHook` 指向该主题，并执行
-  首次同步。如果你改为在 KDE 的 Login Screen (SDDM) 设置中选择 **Aether SDDM**，请运行
-  `aether-sddm-setup --no-sddm-config`，只配置 postHook 并同步。只要 `zz-aether.conf` 存在，它
-  的优先级就高于 KDE 的登录屏幕配置。
+  首次同步。它优先使用已安装的 `aether-sddm-setup`，或用 `--source DIR` 指定本地 checkout；
+  两者都没有时会下载固定版本的 aether-sddm 归档。如果你改为在 KDE 的 Login Screen (SDDM)
+  设置中选择 **Aether SDDM**，请运行 `aether sddm setup --no-sddm-config`，只配置 postHook 并
+  同步。只要 `zz-aether.conf` 存在，它的优先级就高于 KDE 的登录屏幕配置。除非传入
+  `-y` / `--yes`，否则修改前会先确认。
+- `aether sddm install` 是不使用软件包时的手动后备方式。它会警告优先使用包管理器，下载固定
+  版本的 aether-sddm 归档（或用 `--source DIR` 指定本地 checkout），然后运行仓库中的
+  `install.sh`：把主题复制到 `/usr/share/sddm/themes/aether`、通过 `zz-aether.conf` 选中它、接入
+  postHook 并执行首次同步。它需要 `sudo`，除非传入 `-y` / `--yes`，否则修改前会先确认。卸载时
+  需要手动删除主题文件和 SDDM 条目。
 - postHook 会在每次配色或壁纸变化时运行，并以 root 身份调用主题的同步脚本。同步会用
   `~/.local/state/aether/scheme.json`，从 `~/.config/aether/templates/sddm-theme.conf`（存在时）
   或随附模板渲染 `theme.conf`；把 `~/.face.icon` / `~/.face` 和当前壁纸或视频复制到主题中；
@@ -493,7 +501,8 @@ Hyprland 配置属于你，不会被自动重写。如果它仍使用 `caelestia
   逐项安装缺失的部分（除非传入 `-y` / `--yes`，否则每一步都会先询问）：链接 Hyprland 配置；
   发现 Firefox profile 时提供 aetherfox 安装（先询问是否下载固定版本的归档，再列出将被覆盖
   的文件）；并打印 SDDM 说明。已安装的步骤会被跳过，因此可以安全地重复运行。它不会替你安装
-  SDDM 软件包。
+  SDDM 软件包或主题；安装 `aether-sddm-git` 后请运行 `aether sddm setup`（手动后备为
+  `aether sddm install`）。
 - `aether doctor` 运行只读健康检查，并为每项检查打印一行结果、提示和可用的安全修复。检查覆盖
   NetworkManager 和 Bluetooth、无线开关、Bluetooth 配对助手、PipeWire/WirePlumber、显示器、
   重复的 shell 实例、重复保存的 Wi-Fi profile、polkit 代理、屏幕共享 portal、Qt 平台主题、鼠标
@@ -599,7 +608,8 @@ AUR 包的 pre-remove 消息也会重复这个警告。
 `~/.local/state/aether` 和 `~/.local/share/aether`，不会被改动，重新安装后会被再次读取；如果
 想要全新状态，请自行删除这三个目录。可选配套项目单独卸载：`aether aetherfox uninstall` 会恢复
 它替换过的 Firefox 文件；`aether-sddm-git` 可以直接移除，然后由你自行清理 SDDM 配置和 postHook
-条目。
+条目。手动执行 `aether sddm install` 安装的文件不由包管理器管理；卸载时需手动删除
+`/usr/share/sddm/themes/aether`、`/etc/sddm.conf.d/zz-aether.conf` 和 postHook 条目。
 
 从源码安装时，`cmake --install` 不会写出可回放的 manifest，因此需要手动移除：删除
 `$XDG_CONFIG_HOME/quickshell/aether` 中的 clone，以及 `build/install_manifest.txt` 中列出的文件。
