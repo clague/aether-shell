@@ -9,6 +9,7 @@ import Aether.Config
 import Aether.I18n
 import Aether.Services
 import qs.components.misc
+import qs.utils // qmllint disable unused-imports
 
 Singleton {
     id: root
@@ -37,6 +38,11 @@ Singleton {
     // for the current track; metadata signals keep it up to date afterwards.
     property int lyricsConsumers: 0
 
+    // Cache remote cover art locally via HTTP/1.1 to avoid Qt 6.12 HTTP/2 segfaults
+    // (QHttp2Stream::handleHEADERS) when Qt Quick Image loads or cancels https:// URLs.
+    property var _artCache: ({})
+    property var _artInFlight: ({})
+
     function getIdentity(player: MprisPlayer): string {
         if (!player)
             return "";
@@ -51,7 +57,18 @@ Singleton {
         return root.appVolumePlayers.some(id => identity.includes(id.toLowerCase()));
     }
 
-    function getArtUrl(player: MprisPlayer): string {
+    function _artCachePath(rawUrl: string): string {
+        let h1 = 0x811c9dc5;
+        let h2 = 0x9e3779b9;
+        for (let i = 0; i < rawUrl.length; i++) {
+            const c = rawUrl.charCodeAt(i);
+            h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+            h2 = Math.imul(h2 ^ c, 0x85ebca6b) >>> 0;
+        }
+        return `${Paths.imagecache}/art/${h1.toString(16)}_${h2.toString(16)}`;
+    }
+
+    function _rawArtUrl(player: MprisPlayer): string {
         if (!player)
             return "";
         if (player.trackArtUrl)
@@ -62,6 +79,32 @@ Singleton {
             // Fallback for youtube
             const id = url.match(/[?&]v=([\w-]{11})/)?.[1];
             return id ? `https://img.youtube.com/vi/${id}/hqdefault.jpg` : "";
+        }
+        return "";
+    }
+
+    function getArtUrl(player: MprisPlayer): string {
+        const raw = _rawArtUrl(player);
+        if (!raw)
+            return "";
+        if (!raw.startsWith("http://") && !raw.startsWith("https://"))
+            return raw;
+
+        const cached = root._artCache[raw];
+        if (cached)
+            return cached;
+
+        if (!root._artInFlight[raw]) {
+            root._artInFlight[raw] = true;
+            const dest = _artCachePath(raw);
+            Requests.download(raw, dest, path => {
+                delete root._artInFlight[raw];
+                const next = Object.assign({}, root._artCache);
+                next[raw] = `file://${path}`;
+                root._artCache = next;
+            }, () => {
+                delete root._artInFlight[raw];
+            });
         }
         return "";
     }
