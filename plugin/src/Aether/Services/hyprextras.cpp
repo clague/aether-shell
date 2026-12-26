@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <ranges>
 
 #include "hyprdevices.hpp"
 
@@ -305,7 +306,7 @@ QByteArray readProcBytes(const QString& path) {
     return file.readAll();
 }
 
-bool readProcStat(qint64 pid, qint64& ppidOut, quint64& startTimeOut, QString* commOut = nullptr) {
+bool readProcStat(qint64 pid, qint64& parentPidOut, quint64& startTimeOut, QString* commOut = nullptr) {
     const auto data = readProcBytes(u"/proc/%1/stat"_s.arg(pid));
     const qsizetype openParen = data.indexOf('(');
     const qsizetype closeParen = data.lastIndexOf(')');
@@ -325,7 +326,7 @@ bool readProcStat(qint64 pid, qint64& ppidOut, quint64& startTimeOut, QString* c
 
     bool okPpid = false;
     bool okStart = false;
-    ppidOut = parts.at(1).toLongLong(&okPpid);
+    parentPidOut = parts.at(1).toLongLong(&okPpid);
     startTimeOut = parts.at(19).toULongLong(&okStart);
     return okPpid && okStart;
 }
@@ -396,85 +397,238 @@ QSet<QString> readPipeInodes(qint64 pid) {
     return pipes;
 }
 
-qint64 matchWindowForPid(qint64 procPid, const QList<qint64>& orderedPids, const QSet<qint64>& targetPids,
-    const QHash<qint64, QString>& windowScopes, QHash<qint64, QSet<QString>>& windowPipesCache) {
-    // 1. Pipe FD match: exact when a terminal keeps a stdout pipe open to notify-send --wait.
+qint64 matchPipeWindow(
+    qint64 procPid, const QList<qint64>& orderedPids, QHash<qint64, QSet<QString>>& windowPipesCache) {
     const auto procPipes = readPipeInodes(procPid);
-    if (!procPipes.isEmpty()) {
-        for (const qint64 wpid : orderedPids) {
-            auto it = windowPipesCache.find(wpid);
-            if (it == windowPipesCache.end()) {
-                it = windowPipesCache.insert(wpid, readPipeInodes(wpid));
-            }
-            for (const auto& pipe : procPipes) {
-                if (it.value().contains(pipe)) {
-                    return wpid;
-                }
-            }
-        }
+    if (procPipes.isEmpty()) {
+        return 0;
     }
-
-    // 2. PPID ancestor walk.
-    qint64 cur = procPid;
-    for (int depth = 0; depth < 32 && cur > 1; ++depth) {
-        if (targetPids.contains(cur)) {
-            return cur;
+    for (const qint64 wpid : orderedPids) {
+        auto it = windowPipesCache.find(wpid);
+        if (it == windowPipesCache.end()) {
+            it = windowPipesCache.insert(wpid, readPipeInodes(wpid));
         }
-        qint64 ppid = 0;
-        quint64 dummyStart = 0;
-        if (!readProcStat(cur, ppid, dummyStart) || ppid <= 1 || ppid == cur) {
-            break;
-        }
-        cur = ppid;
-    }
-
-    // 3. Dedicated systemd .scope match (terminals double-fork notify-send inside their app scope).
-    const QString scope = readCgroupScope(procPid);
-    if (!scope.isEmpty()) {
-        for (const qint64 wpid : orderedPids) {
-            if (windowScopes.value(wpid) == scope) {
+        for (const auto& pipe : procPipes) {
+            if (it.value().contains(pipe)) {
                 return wpid;
             }
         }
     }
+    return 0;
+}
 
+qint64 matchAncestorWindow(qint64 procPid, const QSet<qint64>& targetPids) {
+    qint64 currentPid = procPid;
+    for (int depth = 0; depth < 32 && currentPid > 1; ++depth) {
+        if (targetPids.contains(currentPid)) {
+            return currentPid;
+        }
+        qint64 parentPid = 0;
+        quint64 dummyStart = 0;
+        if (!readProcStat(currentPid, parentPid, dummyStart) || parentPid <= 1 || parentPid == currentPid) {
+            break;
+        }
+        currentPid = parentPid;
+    }
+    return 0;
+}
+
+qint64 matchScopeWindow(qint64 procPid, const QList<qint64>& orderedPids, const QHash<qint64, QString>& windowScopes) {
+    const QString scope = readCgroupScope(procPid);
+    if (scope.isEmpty()) {
+        return 0;
+    }
+    for (const qint64 wpid : orderedPids) {
+        if (windowScopes.value(wpid) == scope) {
+            return wpid;
+        }
+    }
+    return 0;
+}
+
+qint64 matchWindowForPid(qint64 procPid, const QList<qint64>& orderedPids, const QSet<qint64>& targetPids,
+    const QHash<qint64, QString>& windowScopes, QHash<qint64, QSet<QString>>& windowPipesCache) {
+    // 1. Pipe FD match: exact when a terminal keeps a stdout pipe open to notify-send --wait.
+    if (const qint64 matched = matchPipeWindow(procPid, orderedPids, windowPipesCache); matched > 0) {
+        return matched;
+    }
+
+    // 2. PPID ancestor walk.
+    if (const qint64 matched = matchAncestorWindow(procPid, targetPids); matched > 0) {
+        return matched;
+    }
+
+    // 3. Dedicated systemd .scope match (terminals double-fork notify-send inside their app scope).
+    return matchScopeWindow(procPid, orderedPids, windowScopes);
+}
+
+QList<qint64> toPositivePidList(const QVariantList& values) {
+    QList<qint64> pids;
+    QSet<qint64> seen;
+    for (const auto& value : values) {
+        bool ok = false;
+        const qint64 pid = value.toLongLong(&ok);
+        if (ok && pid > 0 && !seen.contains(pid)) {
+            pids.append(pid);
+            seen.insert(pid);
+        }
+    }
+    return pids;
+}
+
+QSet<qint64> toPositivePidSet(const QVariantList& values) {
+    QSet<qint64> pids;
+    for (const auto& value : values) {
+        bool ok = false;
+        const qint64 pid = value.toLongLong(&ok);
+        if (ok && pid > 0) {
+            pids.insert(pid);
+        }
+    }
+    return pids;
+}
+
+QHash<qint64, QString> readWindowScopes(const QList<qint64>& pids) {
+    QHash<qint64, QString> scopes;
+    for (const qint64 pid : pids) {
+        const QString scope = readCgroupScope(pid);
+        if (!scope.isEmpty()) {
+            scopes.insert(pid, scope);
+        }
+    }
+    return scopes;
+}
+
+struct NotifierCandidate {
+    qint64 pid = 0;
+    int score = 0;
+    quint64 startTime = 0;
+};
+
+bool readNotifierCandidate(qint64 pid, const QString& appName, const QString& summary, NotifierCandidate& out) {
+    const QString comm = readProcComm(pid);
+    if (comm != u"notify-send"_s && comm != u"fyi"_s) {
+        return false;
+    }
+
+    const QStringList args = readProcCmdline(pid);
+    if (args.isEmpty()) {
+        return false;
+    }
+
+    int score = 1;
+    if (!summary.isEmpty()) {
+        if (args.contains(summary)) {
+            score += 10;
+        } else if (args.join(u' ').contains(summary)) {
+            score += 4;
+        } else {
+            return false;
+        }
+    }
+    if (!appName.isEmpty() && args.contains(appName)) {
+        score += 5;
+    }
+
+    qint64 parentPid = 0;
+    quint64 startTime = 0;
+    if (!readProcStat(pid, parentPid, startTime)) {
+        return false;
+    }
+
+    out = NotifierCandidate{ .pid = pid, .score = score, .startTime = startTime };
+    return true;
+}
+
+QList<NotifierCandidate> collectNotifierCandidates(
+    const QSet<qint64>& excludedPids, const QString& appName, const QString& summary) {
+    QList<NotifierCandidate> candidates;
+    const uint uid = static_cast<uint>(::getuid());
+    const auto procEntries = QDir(u"/proc"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+
+    for (const auto& info : procEntries) {
+        bool ok = false;
+        const qint64 pid = info.fileName().toLongLong(&ok);
+        if (!ok || pid <= 0 || excludedPids.contains(pid) || info.ownerId() != uid) {
+            continue;
+        }
+        NotifierCandidate candidate;
+        if (readNotifierCandidate(pid, appName, summary, candidate)) {
+            candidates.append(candidate);
+        }
+    }
+    return candidates;
+}
+
+bool processMatchesWanted(qint64 pid, const QString& comm, const QSet<QString>& wanted) {
+    if (wanted.contains(comm.toLower())) {
+        return true;
+    }
+    if (comm.size() < 15) {
+        return false;
+    }
+    const auto args = readProcCmdline(pid);
+    if (args.isEmpty()) {
+        return false;
+    }
+    const QString exeName = QFileInfo(args.first()).fileName().toLower();
+    return wanted.contains(exeName);
+}
+
+void collectDescendantProcesses(
+    uint uid, const QSet<QString>& wanted, QHash<qint64, qint64>& parentPids, QList<qint64>& matchingProcs) {
+    const auto procEntries = QDir(u"/proc"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
+    for (const auto& info : procEntries) {
+        bool ok = false;
+        const qint64 pid = info.fileName().toLongLong(&ok);
+        if (!ok || pid <= 0 || info.ownerId() != uid) {
+            continue;
+        }
+
+        qint64 parentPid = 0;
+        quint64 dummyStart = 0;
+        QString comm;
+        if (!readProcStat(pid, parentPid, dummyStart, &comm)) {
+            continue;
+        }
+        parentPids.insert(pid, parentPid);
+        if (processMatchesWanted(pid, comm, wanted)) {
+            matchingProcs.append(pid);
+        }
+    }
+}
+
+qint64 targetAncestorOf(qint64 procPid, const QSet<qint64>& targetPids, const QHash<qint64, qint64>& parentPids) {
+    qint64 currentPid = procPid;
+    for (int depth = 0; depth < 32 && currentPid > 1; ++depth) {
+        if (targetPids.contains(currentPid)) {
+            return currentPid;
+        }
+        const qint64 parentPid = parentPids.value(currentPid, 0);
+        if (parentPid <= 1 || parentPid == currentPid) {
+            return 0;
+        }
+        currentPid = parentPid;
+    }
     return 0;
 }
 
 } // namespace
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 QVariantMap HyprExtras::resolveNotificationSource(const QVariantList& windowPids, const QString& appName,
     const QString& summary, qint64 hintPid, const QVariantList& excludedNotifierPids) {
-    QList<qint64> orderedPids;
-    QSet<qint64> targetPids;
-    for (const auto& v : windowPids) {
-        bool ok = false;
-        const qint64 pid = v.toLongLong(&ok);
-        if (ok && pid > 0 && !targetPids.contains(pid)) {
-            orderedPids.append(pid);
-            targetPids.insert(pid);
-        }
-    }
+    const auto orderedPids = toPositivePidList(windowPids);
     if (orderedPids.isEmpty()) {
         return {};
     }
 
-    QSet<qint64> excludedPids;
-    for (const auto& v : excludedNotifierPids) {
-        bool ok = false;
-        const qint64 pid = v.toLongLong(&ok);
-        if (ok && pid > 0) {
-            excludedPids.insert(pid);
-        }
+    QSet<qint64> targetPids;
+    for (const qint64 pid : orderedPids) {
+        targetPids.insert(pid);
     }
-
-    QHash<qint64, QString> windowScopes;
-    for (const qint64 wpid : orderedPids) {
-        const QString scope = readCgroupScope(wpid);
-        if (!scope.isEmpty()) {
-            windowScopes.insert(wpid, scope);
-        }
-    }
+    const auto excludedPids = toPositivePidSet(excludedNotifierPids);
+    const auto windowScopes = readWindowScopes(orderedPids);
     QHash<qint64, QSet<QString>> windowPipesCache;
 
     if (hintPid > 0) {
@@ -487,57 +641,8 @@ QVariantMap HyprExtras::resolveNotificationSource(const QVariantList& windowPids
         }
     }
 
-    struct NotifierCandidate {
-        qint64 pid = 0;
-        int score = 0;
-        quint64 startTime = 0;
-    };
-
-    QList<NotifierCandidate> candidates;
-    const uint uid = static_cast<uint>(::getuid());
-    const auto procEntries = QDir(u"/proc"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
-
-    for (const auto& info : procEntries) {
-        bool ok = false;
-        const qint64 pid = info.fileName().toLongLong(&ok);
-        if (!ok || pid <= 0 || excludedPids.contains(pid) || info.ownerId() != uid) {
-            continue;
-        }
-
-        const QString comm = readProcComm(pid);
-        if (comm != u"notify-send"_s && comm != u"fyi"_s) {
-            continue;
-        }
-
-        const QStringList args = readProcCmdline(pid);
-        if (args.isEmpty()) {
-            continue;
-        }
-
-        int score = 1;
-        if (!summary.isEmpty()) {
-            if (args.contains(summary)) {
-                score += 10;
-            } else if (args.join(u' ').contains(summary)) {
-                score += 4;
-            } else {
-                continue;
-            }
-        }
-        if (!appName.isEmpty() && args.contains(appName)) {
-            score += 5;
-        }
-
-        qint64 dummyPpid = 0;
-        quint64 startTime = 0;
-        if (!readProcStat(pid, dummyPpid, startTime)) {
-            continue;
-        }
-
-        candidates.append({ pid, score, startTime });
-    }
-
-    std::sort(candidates.begin(), candidates.end(), [](const NotifierCandidate& a, const NotifierCandidate& b) {
+    auto candidates = collectNotifierCandidates(excludedPids, appName, summary);
+    std::ranges::sort(candidates, [](const NotifierCandidate& a, const NotifierCandidate& b) {
         if (a.score != b.score) {
             return a.score > b.score;
         }
@@ -560,18 +665,9 @@ QVariantMap HyprExtras::resolveNotificationSource(const QVariantList& windowPids
     return {};
 }
 
+// NOLINTNEXTLINE(readability-convert-member-functions-to-static)
 qint64 HyprExtras::findWindowByDescendantProcess(const QVariantList& windowPids, const QStringList& processNames) {
-    QList<qint64> orderedPids;
-    QSet<qint64> targetPids;
-    for (const auto& v : windowPids) {
-        bool ok = false;
-        const qint64 pid = v.toLongLong(&ok);
-        if (ok && pid > 0 && !targetPids.contains(pid)) {
-            orderedPids.append(pid);
-            targetPids.insert(pid);
-        }
-    }
-
+    const auto orderedPids = toPositivePidList(windowPids);
     QSet<QString> wanted;
     for (const auto& name : processNames) {
         const QString trimmed = name.trimmed().toLower();
@@ -579,58 +675,23 @@ qint64 HyprExtras::findWindowByDescendantProcess(const QVariantList& windowPids,
             wanted.insert(trimmed);
         }
     }
-
     if (orderedPids.isEmpty() || wanted.isEmpty()) {
         return 0;
     }
 
-    QHash<qint64, qint64> ppidMap;
-    QList<qint64> matchingProcs;
-    const uint uid = static_cast<uint>(::getuid());
-    const auto procEntries = QDir(u"/proc"_s).entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot);
-
-    for (const auto& info : procEntries) {
-        bool ok = false;
-        const qint64 pid = info.fileName().toLongLong(&ok);
-        if (!ok || pid <= 0 || info.ownerId() != uid) {
-            continue;
-        }
-
-        qint64 ppid = 0;
-        quint64 dummyStart = 0;
-        QString comm;
-        if (!readProcStat(pid, ppid, dummyStart, &comm)) {
-            continue;
-        }
-
-        ppidMap.insert(pid, ppid);
-
-        bool matched = wanted.contains(comm.toLower());
-        if (!matched && comm.size() >= 15) {
-            const auto args = readProcCmdline(pid);
-            if (!args.isEmpty()) {
-                const QString exeName = QFileInfo(args.first()).fileName().toLower();
-                matched = wanted.contains(exeName);
-            }
-        }
-        if (matched) {
-            matchingProcs.append(pid);
-        }
+    QSet<qint64> targetPids;
+    for (const qint64 pid : orderedPids) {
+        targetPids.insert(pid);
     }
+
+    QHash<qint64, qint64> parentPids;
+    QList<qint64> matchingProcs;
+    collectDescendantProcesses(static_cast<uint>(::getuid()), wanted, parentPids, matchingProcs);
 
     QSet<qint64> matchedWindows;
     for (const qint64 procPid : matchingProcs) {
-        qint64 cur = procPid;
-        for (int depth = 0; depth < 32 && cur > 1; ++depth) {
-            if (targetPids.contains(cur)) {
-                matchedWindows.insert(cur);
-                break;
-            }
-            const qint64 parent = ppidMap.value(cur, 0);
-            if (parent <= 1 || parent == cur) {
-                break;
-            }
-            cur = parent;
+        if (const qint64 matched = targetAncestorOf(procPid, targetPids, parentPids); matched > 0) {
+            matchedWindows.insert(matched);
         }
     }
 

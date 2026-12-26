@@ -33,8 +33,10 @@ public:
 
     Q_INVOKABLE void refreshOptions();
     Q_INVOKABLE void refreshDevices();
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static) QML calls these on the instance
     Q_INVOKABLE QVariantMap resolveNotificationSource(const QVariantList& windowPids, const QString& appName,
         const QString& summary, qint64 hintPid = 0, const QVariantList& excludedNotifierPids = {});
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static) QML calls these on the instance
     Q_INVOKABLE qint64 findWindowByDescendantProcess(const QVariantList& windowPids, const QStringList& processNames);
 
 signals:
