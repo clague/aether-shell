@@ -19,8 +19,18 @@ Item {
     readonly property int padding: Tokens.padding.large
     readonly property int rounding: Tokens.rounding.extraLarge
 
+    function focusSearch(): void {
+        if (root.screenState?.launcher && search)
+            search.forceActiveFocus();
+    }
+
     implicitWidth: listWrapper.width + padding * 2
     implicitHeight: search.height + listWrapper.height + padding + search.anchors.bottomMargin
+
+    Window.onActiveChanged: {
+        if (Window.active)
+            root.focusSearch();
+    }
 
     SearchBar {
         id: search
@@ -103,25 +113,26 @@ Item {
                 text = Visibilities.launcherInitialSearch;
                 Visibilities.launcherInitialSearch = "";
             }
-            forceActiveFocus();
+            root.focusSearch();
         }
 
         Connections {
             function onLauncherChanged(): void {
-                if (root.screenState.launcher) {
+                if (root.screenState?.launcher) {
                     if (Visibilities.launcherInitialSearch) {
                         search.text = Visibilities.launcherInitialSearch;
                         Visibilities.launcherInitialSearch = "";
                     }
-                    search.forceActiveFocus();
+                    root.focusSearch();
+                    Qt.callLater(() => root.focusSearch());
                 } else {
                     search.text = "";
                 }
             }
 
             function onSessionChanged(): void {
-                if (!root.screenState.session)
-                    search.forceActiveFocus();
+                if (!root.screenState?.session)
+                    root.focusSearch();
             }
 
             target: root.screenState

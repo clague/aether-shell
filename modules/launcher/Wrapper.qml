@@ -24,11 +24,23 @@ Item {
 
     property real offsetScale: shouldBeActive ? 0 : 1
 
+    function focusSearch(): void {
+        if (content.item && typeof content.item.focusSearch === "function")
+            content.item.focusSearch();
+    }
+
     onShouldBeActiveChanged: {
-        if (shouldBeActive)
+        if (shouldBeActive) {
             implicitHeight = Qt.binding(() => content.implicitHeight);
-        else
+            focusTimer.restart();
+        } else {
             implicitHeight = implicitHeight; // Break binding during close anim
+        }
+    }
+
+    onVisibleChanged: {
+        if (visible && shouldBeActive)
+            Qt.callLater(() => root.focusSearch());
     }
 
     clip: Config.bar.position === "bottom"
@@ -47,6 +59,16 @@ Item {
 
     Behavior on offsetScale {
         Anim {}
+    }
+
+    Timer {
+        id: focusTimer
+
+        interval: 60
+        onTriggered: {
+            if (root.shouldBeActive)
+                root.focusSearch();
+        }
     }
 
     Item {
