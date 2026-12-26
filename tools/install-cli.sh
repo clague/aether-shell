@@ -15,6 +15,20 @@ ln -sf "$root/scripts/askpass.sh" "$bin_dir/aether-askpass"
 
 printf 'linked %s -> %s\n' "$bin_dir/aether" "$root/bin/aether"
 printf 'linked %s -> %s\n' "$bin_dir/aether-askpass" "$root/scripts/askpass.sh"
+case "${SHELL:-}" in
+    */fish)
+        printf 'shell completion: add `aether completion fish | source` to ~/.config/fish/config.fish\n'
+        ;;
+    */zsh)
+        printf 'shell completion: add `eval "$(aether completion zsh)"` to ~/.zshrc\n'
+        ;;
+    */bash)
+        printf 'shell completion: add `eval "$(aether completion bash)"` to ~/.bashrc\n'
+        ;;
+    *)
+        printf 'shell completion: use `aether completion` (bash, zsh or fish); see README\n'
+        ;;
+esac
 case ":${PATH}:" in
     *":$bin_dir:"*) ;;
     *) printf 'warning: %s is not on PATH; add it or the Hyprland keybinds cannot find it\n' "$bin_dir" ;;

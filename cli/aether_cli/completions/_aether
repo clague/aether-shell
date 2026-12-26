@@ -1,0 +1,21 @@
+#compdef aether
+
+_aether() {
+    if (( CURRENT == 1 )); then
+        return
+    fi
+    local -a req candidates
+    local out
+    req=("${words[@]:1:$((CURRENT - 1))}")
+    out=$(command aether __complete -- "${req[@]}" 2>/dev/null)
+    if [[ -n $out ]]; then
+        candidates=("${(@f)out}")
+        compadd -a candidates
+    else
+        _files
+    fi
+}
+
+if [[ -n ${ZSH_VERSION-} ]] && (( $+functions[compdef] )); then
+    compdef _aether aether
+fi

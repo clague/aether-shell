@@ -487,6 +487,19 @@ Hyprland 配置属于你，不会被自动重写。如果它仍使用 `caelestia
 
 ## 用法
 
+### Shell 补全
+
+软件包会把 bash、zsh 和 fish 补全安装到各自的系统目录。从源码 checkout 或其他安装方式使用时，
+直接加载脚本即可：
+
+```sh
+eval "$(aether completion bash)"          # bash
+eval "$(aether completion zsh)"           # zsh，需在 compinit 之后
+aether completion fish | source           # fish
+```
+
+补全覆盖子命令、选项、配色名称/口味/变体，以及 Doctor 修复 ID。
+
 可以通过 `aether shell -d`（推荐）或 `qs -p . -n -d` 启动 shell。如有需要，可以省略命令中的
 `-d`，让 shell 附着在当前终端上；但通常你会希望它后台运行（这样关闭终端时它不会退出）。
 

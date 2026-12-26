@@ -225,6 +225,15 @@ if("shell" IN_LIST ENABLE_MODULES)
         "#!/bin/sh\nexec python3 \"${AETHER_QSCONFDIR_ABS}/bin/aether\" \"$@\"\n")
     install(PROGRAMS "${CMAKE_BINARY_DIR}/aether-wrapper" DESTINATION "${CMAKE_INSTALL_BINDIR}" RENAME aether)
 
+    # Shell completions for the command surface. The bash, zsh and fish package layouts
+    # pick these directories up without extra shell configuration.
+    install(FILES cli/aether_cli/completions/aether.bash
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/bash-completion/completions" RENAME aether)
+    install(FILES cli/aether_cli/completions/_aether
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/zsh/site-functions")
+    install(FILES cli/aether_cli/completions/aether.fish
+        DESTINATION "${CMAKE_INSTALL_DATADIR}/fish/vendor_completions.d")
+
     # An installed tree has no .git, so `aether --version` reads this instead of describing.
     file(WRITE "${CMAKE_BINARY_DIR}/aether-version" "${VERSION}\n")
     install(FILES "${CMAKE_BINARY_DIR}/aether-version" DESTINATION "${INSTALL_QSCONFDIR}" RENAME version)

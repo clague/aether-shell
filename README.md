@@ -511,6 +511,19 @@ to something other than that default:
 
 ## Usage
 
+### Shell completion
+
+The package installs bash, zsh and fish completions into their standard system directories.
+From a source checkout or another install, load the script directly:
+
+```sh
+eval "$(aether completion bash)"          # bash
+eval "$(aether completion zsh)"           # zsh, after compinit
+aether completion fish | source           # fish
+```
+
+Completions cover subcommands, options, scheme names, flavours and variants, and Doctor fix IDs.
+
 You can start the shell by running `aether shell -d` (preferred) or `qs -p . -n -d`.
 You may omit `-d` from the command to keep the shell attached to the current terminal if necessary,
 though you likely want it to be detached (so it doesn't close when the terminal is closed).

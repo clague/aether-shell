@@ -50,6 +50,18 @@ def main() -> None:
         subprocess.run(["qs", "-p", str(shell_root), "ipc", "call", *sys.argv[2:]])
         return
 
+    # Shell-completion helper. Handled before argparse so the internal subcommand stays out
+    # of --help and a leading '-' in the current word is not parsed as an option.
+    if len(sys.argv) > 1 and sys.argv[1] == "__complete":
+        from aether_cli.subcommands.completion import complete
+
+        words = sys.argv[2:]
+        if words[:1] == ["--"]:
+            words = words[1:]
+        for candidate in complete(words):
+            print(candidate)
+        return
+
     from aether_cli.parser import parse_args
 
     _, args = parse_args()

@@ -26,7 +26,7 @@ def _current_wallpaper() -> str | None:
         return None
 
 
-def parse_args() -> tuple[ArgumentParser, Namespace]:
+def build_parser() -> ArgumentParser:
     parser = ArgumentParser(prog="aether", description="Aether shell control")
     parser.add_argument(
         "-v", "--version", action="store_true", help="print the checkout version"
@@ -334,6 +334,17 @@ def parse_args() -> tuple[ArgumentParser, Namespace]:
     ipc.add_argument("function")
     ipc.add_argument("args", nargs="*")
 
+    completion_parser = command.add_parser(
+        "completion", help="print shell completion (bash, zsh or fish)"
+    )
+    completion_parser.set_defaults(cls=_command("aether_cli.subcommands.completion"))
+    completion_parser.add_argument("shell", choices=("bash", "zsh", "fish"))
+
+    return parser
+
+
+def parse_args() -> tuple[ArgumentParser, Namespace]:
+    parser = build_parser()
     args = parser.parse_args()
     if args.version:
         return parser, args
