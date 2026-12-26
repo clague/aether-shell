@@ -120,6 +120,6 @@ hitbox fix, `aaa49f67` interface sizes down to 65%, `ce598aed` polkit password f
 closing windows, `843f2fec` Wi-Fi/hotspot QR sharing in Nexus, `0c01a533` virtual-output
 handling in display layouts, `8c87ec6d` launcher `=`/`?` prefixes routed to the local
 sidebar AI assistant, and `59164d21` lid-close keep-awake mode via logind inhibitor. Remaining
-OP feature areas:
-network/802.1X/VPN/hostname controls, GlassRim, lock layout editor, AI/clipboard/voice, live
-wallpaper per-workspace pause, lid-close keep-awake, and installer commits.
+OP feature areas: advanced network/802.1X/VPN/hostname controls, AI/clipboard/voice,
+live wallpaper per-workspace pause, multi-monitor workspace distribution, UI visual pass
+(on hold), and installer commits.
