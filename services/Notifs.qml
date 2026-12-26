@@ -26,6 +26,8 @@ Singleton {
     readonly property list<NotifData> popups: list.filter(n => n.popup)
 
     property bool loaded
+    property var appRules: ({})
+    property list<var> knownApps: []
 
     readonly property var appAliases: ({
             discord: ["discord", "vesktop", "equibop", "webcord", "legcord", "armcord"],
@@ -337,6 +339,95 @@ Singleton {
         restoreMinimizedOrLaunch(snapshot, true);
     }
 
+    function isAppEnabled(appName: string): bool {
+        if (!appName)
+            return true;
+        const rule = root.appRules[appName];
+        return rule ? rule.enabled !== false : true;
+    }
+
+    function isAppPopups(appName: string): bool {
+        if (!appName)
+            return true;
+        const rule = root.appRules[appName];
+        return rule ? rule.popups !== false : true;
+    }
+
+    function appIconFor(appName: string): string {
+        const known = root.knownApps.find(app => app.appName === appName);
+        return known?.appIcon ?? root.appRules[appName]?.appIcon ?? "";
+    }
+
+    function setAppEnabled(appName: string, enabled: bool): void {
+        if (!appName)
+            return;
+        const updated = Object.assign({}, root.appRules);
+        const existing = updated[appName] || {};
+        updated[appName] = Object.assign({}, existing, {
+            enabled: enabled,
+            appIcon: existing.appIcon || root.appIconFor(appName)
+        });
+        root.appRules = updated;
+        appRulesFile.setText(JSON.stringify(updated, null, 2));
+        root.updateKnownApps();
+    }
+
+    function setAppPopups(appName: string, popups: bool): void {
+        if (!appName)
+            return;
+        const updated = Object.assign({}, root.appRules);
+        const existing = updated[appName] || {};
+        updated[appName] = Object.assign({}, existing, {
+            popups: popups,
+            appIcon: existing.appIcon || root.appIconFor(appName)
+        });
+        root.appRules = updated;
+        appRulesFile.setText(JSON.stringify(updated, null, 2));
+        root.updateKnownApps();
+    }
+
+    function updateKnownApps(): void {
+        const appMap = {};
+
+        for (const notif of root.list) {
+            const name = (notif.appName || notif.notification?.appName || "").trim();
+            if (!name)
+                continue;
+            if (!appMap[name]) {
+                appMap[name] = {
+                    appName: name,
+                    appIcon: (notif.appIcon || notif.notification?.appIcon || "").trim(),
+                    count: 1
+                };
+            } else {
+                appMap[name].count++;
+                if (!appMap[name].appIcon)
+                    appMap[name].appIcon = (notif.appIcon || notif.notification?.appIcon || "").trim();
+            }
+        }
+
+        for (const name of Object.keys(root.appRules)) {
+            if (!appMap[name]) {
+                appMap[name] = {
+                    appName: name,
+                    appIcon: root.appRules[name]?.appIcon || "",
+                    count: 0
+                };
+            }
+        }
+
+        root.knownApps = Object.values(appMap).map(app => {
+            const rule = root.appRules[app.appName] || {};
+            return {
+                appName: app.appName,
+                appIcon: app.appIcon || rule.appIcon || "",
+                count: app.count,
+                enabled: rule.enabled !== false,
+                popups: rule.popups !== false
+            };
+        }).sort((a, b) => a.appName.localeCompare(b.appName));
+    }
+
     function hasFullscreen(): bool {
         for (const monitor of Hypr.monitors.values) {
             if (monitor?.activeWorkspace?.toplevels.values.some(t => t.lastIpcObject.fullscreen > 1))
@@ -392,6 +483,7 @@ Singleton {
     onListChanged: {
         if (loaded)
             saveTimer.restart();
+        updateKnownApps();
     }
 
     Connections {
@@ -477,6 +569,12 @@ Singleton {
         onNotification: notif => {
             notif.tracked = true;
 
+            const name = (notif.appName || "").trim();
+            if (name && !root.isAppEnabled(name)) {
+                notif.close();
+                return;
+            }
+
             const toplevels = Hypr.toplevels.values;
             const windowPids = [];
             for (const t of toplevels) {
@@ -484,7 +582,6 @@ Singleton {
                 if (pid > 0)
                     windowPids.push(pid);
             }
-            const name = (notif.appName || "").trim();
             const hintPid = Number(notif.hints?.["sender-pid"] ?? notif.hints?.["pid"] ?? 0) || 0;
             const excluded = root.list.map(n => n.notifierPid).filter(p => p > 0);
             const resolved = Hypr.extras.resolveNotificationSource(windowPids, name, notif.summary ?? "", hintPid, excluded);
@@ -507,8 +604,9 @@ Singleton {
                 });
             }
 
+            const canPopup = root.shouldShowPopup() && (!name || root.isAppPopups(name));
             const comp = notifComp.createObject(root, {
-                popup: root.shouldShowPopup(),
+                popup: canPopup,
                 notification: notif,
                 sourceAddress: sourceToplevel?.address ?? "",
                 sourcePid: sourceToplevel?.lastIpcObject?.pid ?? 0,
@@ -518,7 +616,7 @@ Singleton {
             root.list = [comp, ...root.list];
             root.trimList();
 
-            if (!PersistentState.doNotDisturb && notif.appName !== "aether" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
+            if (!PersistentState.doNotDisturb && canPopup && notif.appName !== "aether" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))
                 Audio.playNotification();
         }
     }
@@ -556,12 +654,39 @@ Singleton {
                 root.list.sort((a, b) => (b?.time ?? 0) - (a?.time ?? 0));
             }
             root.loaded = true;
+            root.updateKnownApps();
             pruneImages.running = true;
         }
         onLoadFailed: err => {
             if (err === FileViewError.FileNotFound) {
                 root.loaded = true;
+                root.updateKnownApps();
                 Qt.callLater(() => setText("[]"));
+            }
+        }
+    }
+
+    FileView {
+        id: appRulesFile
+
+        printErrors: false
+        path: `${Paths.state}/notif-apps.json`
+
+        onLoaded: {
+            try {
+                const content = text().trim();
+                const parsed = content.length > 0 ? JSON.parse(content) : {};
+                root.appRules = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : ({});
+            } catch (e) {
+                console.warn("Failed to parse notification app rules JSON:", e);
+                root.appRules = ({});
+            }
+            root.updateKnownApps();
+        }
+        onLoadFailed: err => {
+            if (err === FileViewError.FileNotFound) {
+                root.appRules = ({});
+                root.updateKnownApps();
             }
         }
     }

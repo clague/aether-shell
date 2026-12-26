@@ -10673,3 +10673,21 @@ msgstr "↑↓ 浏览  •  Enter 复制  •  Del 删除  •  Tab 表情符号
 
 msgid "↑↓ Navigate  •  Enter Copy  •  Tab History  •  Esc Close"
 msgstr "↑↓ 浏览  •  Enter 复制  •  Tab 历史记录  •  Esc 关闭"
+
+msgid "Allowed • Popups enabled"
+msgstr "允许 • 已启用弹窗"
+
+msgid "App notifications"
+msgstr "应用通知"
+
+msgid "Manage permissions and popups for individual applications."
+msgstr "管理单个应用的权限与弹窗。"
+
+msgid "No apps have sent notifications yet"
+msgstr "尚无应用发送过通知"
+
+msgid "Notifications blocked"
+msgstr "通知已屏蔽"
+
+msgid "Silent • Notification center only"
+msgstr "静音 • 仅通知中心"
