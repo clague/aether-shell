@@ -25,11 +25,18 @@ PageBase {
 
         ToggleRow {
             first: true
-            last: true
             text: Tr.tr("Enabled")
             subtext: Tr.tr("Show floating on-screen indicators when adjusting volume or brightness")
             checked: Config.osd.enabled
             onToggled: GlobalConfig.osd.enabled = checked
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Show on hover")
+            subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
+            checked: Config.osd.showOnHover
+            onToggled: GlobalConfig.osd.showOnHover = checked
         }
 
         // Overlays

@@ -1112,7 +1112,8 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
             "enabled": false,
             "renderer": "gpu",
             "rounding": 1,
-            "spacing": 1
+            "spacing": 1,
+            "centerGap": 0.2
         },
         "wallpaperEnabled": true
     },
@@ -1205,7 +1206,8 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
     "border": {
         "rounding": 25,
         "smoothing": 20,
-        "thickness": 10
+        "thickness": 10,
+        "screenRounding": 0
     },
     "dashboard": {
         "colorizeMediaGif": true,
@@ -1512,7 +1514,8 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
         "enableBrightness": true,
         "enableMicrophone": false,
         "enabled": true,
-        "hideDelay": 2000
+        "hideDelay": 2000,
+        "showOnHover": true
     },
     "paths": {
         "cacheDir": "/home/dim/.cache/aether",
@@ -1593,6 +1596,7 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
     "utilities": {
         "enabled": true,
         "maxToasts": 4,
+        "showOnHover": true,
         "quickToggles": [
             {
                 "enabled": true,

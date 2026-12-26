@@ -45,7 +45,6 @@ PageBase {
 
         ToggleRow {
             first: true
-            last: true
             text: Tr.tr("Enabled")
             subtext: Tr.tr("Show the utilities panel")
             configNode: root.targetConfig.utilities
@@ -53,6 +52,18 @@ PageBase {
             checked: root.targetConfig.utilities.enabled
             onToggled: {
                 root.targetConfig.utilities.enabled = checked;
+            }
+        }
+
+        ToggleRow {
+            last: true
+            text: Tr.tr("Show on hover")
+            subtext: Tr.tr("Reveal when the cursor reaches the screen edge")
+            configNode: root.targetConfig.utilities
+            propertyName: "showOnHover"
+            checked: root.targetConfig.utilities.showOnHover
+            onToggled: {
+                root.targetConfig.utilities.showOnHover = checked;
             }
         }
 

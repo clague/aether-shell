@@ -111,6 +111,8 @@ Item {
 
                     spacing: Tokens.spacing.extraSmall * Config.background.visualiser.spacing
 
+                    centerGap: Config.background.visualiser.centerGap
+
                     animationDuration: Tokens.anim.durations.expressiveDefaultEffects
 
                     Behavior on anchors.leftMargin {
