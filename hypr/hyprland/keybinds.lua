@@ -207,7 +207,6 @@ create_bind(vars.kbSleep, hl.dsp.exec_cmd(vars.sleepGestureCmd), locked)
 -- Clipboard and emoji picker
 create_bind(vars.kbClipboard, hl.dsp.exec_cmd("aether ipc clipboard toggle"))
 create_bind(vars.kbClipboardDel, hl.dsp.exec_cmd("aether clipboard -d"))
-create_bind(vars.kbVoiceType, hl.dsp.exec_cmd("aether ipc voicetype toggle"))
 create_bind(vars.kbEmoji, hl.dsp.exec_cmd("aether ipc launcher openEmoji"))
 create_bind(
     vars.kbClipboardPasteLatest,

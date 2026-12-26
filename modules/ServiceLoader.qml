@@ -24,6 +24,5 @@ Scope {
         Motion;
         AppFonts;
         ClipboardSettings;
-        VoiceTyping;
     }
 }

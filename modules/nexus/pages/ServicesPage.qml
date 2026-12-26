@@ -102,20 +102,6 @@ PageBase {
             onClicked: root.nState.openSubPage(7)
         }
 
-        // Voice typing
-        SectionHeader {
-            text: Tr.tr("Voice typing")
-        }
-
-        NavRow {
-            first: true
-            last: true
-            icon: "mic"
-            text: Tr.tr("Voice typing")
-            subtext: Tr.tr("Speech recognition, microphone and floating pill")
-            onClicked: root.nState.openSubPage(8)
-        }
-
         // Connections
         SectionHeader {
             text: Tr.tr("Polling")
