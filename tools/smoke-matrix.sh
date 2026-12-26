@@ -467,6 +467,11 @@ drive_shell() {
         sleep 0.4
     done
 
+    check_ipc clipboard toggle
+    sleep 1.0
+    check_ipc clipboard toggle
+    sleep 0.4
+
     check_ipc toaster info "smoke" "interaction pass" "info"
     sleep 0.6
 

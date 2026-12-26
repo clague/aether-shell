@@ -141,7 +141,30 @@ def delete_item(item_id: str, cache_dir: Path) -> None:
     (cache_dir / f"{item_id}.png").unlink(missing_ok=True)
 
 
+def self_test() -> int:
+    image = item_description("[[ binary data 120 KiB png 1920x1080 ]]")
+    if image["type"] != "image" or "1920 × 1080" not in image["title"] or "PNG" not in image["details"]:
+        print("clipboard-helper self-test: image metadata failed", file=sys.stderr)
+        return 1
+    url = item_description("https://example.com/a")
+    if url["type"] != "url":
+        print("clipboard-helper self-test: URL classification failed", file=sys.stderr)
+        return 1
+    code = item_description("const value = 1;\nconsole.log(value)")
+    if code["type"] != "code":
+        print("clipboard-helper self-test: code classification failed", file=sys.stderr)
+        return 1
+    text = item_description("plain clipboard text")
+    if text["type"] != "text" or text["title"] != "plain clipboard text":
+        print("clipboard-helper self-test: text classification failed", file=sys.stderr)
+        return 1
+    print("clipboard-helper self-test: PASS")
+    return 0
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--self-test":
+        sys.exit(self_test())
     command = sys.argv[1] if len(sys.argv) > 1 else "list"
     if command == "list":
         limit = (

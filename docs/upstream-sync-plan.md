@@ -113,6 +113,17 @@ adapting them, and record provenance in `docs/provenance.md`.
   NM VPN/WireGuard import, hostname/networking controls and saved-connections view on top
   of the local nmcli backend; local VPN provider and known-good hotspot code retained.
 - [x] OP network popout height cap (`55ca725a`); no `create_ap` dependency.
+- [x] Notification click activation (`cef22221`): source-window resolution, special-workspace and
+  minimized-window restore, tray/desktop fallback.
+- [x] Live wallpaper per-workspace pause (`51ee0b8c`, `82e46521`) merged into the existing
+  `WallpaperPauser`/video engine instead of adding OP's second wallpaper implementation.
+- [x] Clipboard manager (`f32c5306`, `0a709667`, `4a7675a2`, `2f05082d`, `5719f3e5`,
+  `be82f34e`): native searchable history/emoji modal, image previews, delete/copy and
+  Nexus Services > Clipboard settings.
+- [x] Voice typing and per-app notification controls (`f2fce464`): local whisper.cpp-backed
+  dictation with floating pill and Nexus page; per-app block/popup rules in Notifications.
+- [x] Applicable dock fixes (`e4d42d55`, `a51d3dc9`, `d7a6bbc7`): closed-dock scale/bottom
+  margin alignment and bottom-edge click/hover strip.
 
 Progress (2026-12-26): low-risk OP fixes adopted directly into `main` before the larger
 backlog: `5a3d1223` Qt 6.12 HTTP/2 crash workaround + remote cover-art cache + collapsed menu
@@ -122,7 +133,10 @@ closing windows, `843f2fec` Wi-Fi/hotspot QR sharing in Nexus, `0c01a533` virtua
 handling in display layouts, `8c87ec6d` launcher `=`/`?` prefixes routed to the local
 sidebar AI assistant, `59164d21` lid-close keep-awake mode via logind inhibitor, and the
 advanced network/802.1X/VPN/hostname controls. Also adopted `19674efe` monitor hotplug
-reconciliation and the applicable `418ca6c7` audio/bar/dock fixes. Remaining OP feature
-areas: AI/clipboard/voice, live wallpaper per-workspace pause, UI visual pass (on hold), and
-installer commits. Multi-monitor workspace distribution (`1133b3f7` + `418ca6c7` gestures) was
-added on 2026-12-26.
+reconciliation and the applicable `418ca6c7` audio/bar/dock fixes. Multi-monitor workspace
+distribution (`1133b3f7` + `418ca6c7` gestures), notification click activation, live wallpaper
+per-workspace pause, the native clipboard manager, voice typing/per-app notification controls
+and the remaining dock edge/scale fixes were added on 2026-12-26. Remaining OP areas: UI
+visual pass (on hold), installer/packaging commits (skipped), and full chat-AI upgrades that
+were not part of the approved batch. Voice typing requires a local whisper.cpp server on
+`127.0.0.1:8089`, `wtype`, and `python-numpy`; `sherpa-onnx`/Silero VAD is optional.
