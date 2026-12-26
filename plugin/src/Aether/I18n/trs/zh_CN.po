@@ -9924,3 +9924,21 @@ msgstr "AI 助手不可用"
 #: modules/launcher/items/AiPromptItem.qml
 msgid "Enable an AI provider in Nexus first"
 msgstr "请先在 Nexus 中启用 AI 提供程序"
+
+
+
+
+#: modules/utilities/cards/IdleInhibit.qml
+msgctxt "idle inhibitor"
+msgid "Stays awake when lid is closed"
+msgstr "合盖时保持唤醒"
+
+#: modules/utilities/cards/IdleInhibit.qml
+msgctxt "idle inhibitor"
+msgid "Won't lock or sleep when idle"
+msgstr "空闲时不会锁定或睡眠"
+
+#: modules/utilities/cards/IdleInhibit.qml
+msgctxt "idle inhibitor"
+msgid "Won't sleep when idle, still locks"
+msgstr "空闲时不睡眠但仍会锁定"

@@ -177,7 +177,6 @@ ShellRoot {
     // Daemons
     Shortcuts {}
     BatteryMonitor {}
-    IdleInhibit {}
     IdleMonitors {}
 
     BluetoothReconnect {}

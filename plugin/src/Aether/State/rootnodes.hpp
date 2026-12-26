@@ -22,8 +22,6 @@ class RStateRoot : public settings::RootNode {
     QML_ANONYMOUS
 
     STATE_GLOBAL_PROPERTY(bool, gameMode, false)
-    STATE_GLOBAL_PROPERTY(bool, inhibitIdle, false)
-    STATE_GLOBAL_PROPERTY(qreal, inhibitingIdleSince, -1)
 
 public:
     explicit RStateRoot(const QString& path, RStateRoot* fallback = nullptr, QObject* parent = nullptr);

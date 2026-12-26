@@ -9,6 +9,8 @@
 #include <qloggingcategory.h>
 #include <qprocess.h>
 
+#include <utility>
+
 #include "core/toaster.hpp"
 #include "util/i18n.hpp"
 
@@ -71,6 +73,26 @@ void SessionManager::setLocked(bool locked) {
 
     m_locked = locked;
     emit lockedChanged();
+}
+
+bool SessionManager::lidInhibited() const {
+    return m_lidInhibitorFd.isValid();
+}
+
+void SessionManager::setLidInhibited(bool inhibit) {
+    if (inhibit == m_lidInhibitorFd.isValid())
+        return;
+
+    if (inhibit) {
+        if (auto fd = acquireInhibitor(u"handle-lid-switch:sleep:idle"_s, u"Keep awake with lid closed"_s, u"block"_s);
+            fd && fd->isValid()) {
+            m_lidInhibitorFd = std::move(*fd);
+            emit lidInhibitedChanged();
+        }
+    } else {
+        m_lidInhibitorFd = QDBusUnixFileDescriptor();
+        emit lidInhibitedChanged();
+    }
 }
 
 bool SessionManager::exec(const QStringList& command) {
@@ -202,6 +224,25 @@ void SessionManager::call(const QString& path, const QString& iface, const QStri
     // immediately above the closing brace rather than next to the `new`: the diagnostic is
     // reported there. Anything inserted between the two detaches it silently (trap T24).
     // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks)
+}
+
+std::optional<QDBusUnixFileDescriptor> SessionManager::acquireInhibitor(
+    const QString& what, const QString& why, const QString& mode) {
+    auto bus = getSystemBus();
+    if (!bus)
+        return std::nullopt;
+
+    auto msg = QDBusMessage::createMethodCall(k_loginService, k_loginPath, k_loginIface, u"Inhibit"_s);
+    msg.setArguments({ what, u"aether"_s, why, mode });
+
+    const QDBusReply<QDBusUnixFileDescriptor> reply = bus->call(msg);
+    if (!reply.isValid()) {
+        qCWarning(lcSessionManager) << "Failed to acquire" << mode << "inhibitor for" << what << ":"
+                                    << reply.error().message();
+        return std::nullopt;
+    }
+
+    return reply.value();
 }
 
 void SessionManager::callManager(const QString& method) {

@@ -6,7 +6,6 @@ import Quickshell.Wayland
 import Quickshell.Services.UPower
 import Aether.Config
 import Aether.Services
-import Aether.State
 import qs.services
 
 Scope {
@@ -15,8 +14,6 @@ Scope {
     readonly property bool hasPlayer: Players.list.some(p => p.isPlaying)
     readonly property bool isCharging: !UPower.onBattery
     readonly property bool enabled: {
-        if (RuntimeState.inhibitIdle)
-            return false;
         if (GlobalConfig.general.idle.inhibitWhenAudio && hasPlayer)
             return false;
         if (GlobalConfig.general.idle.inhibitWhenCharging && isCharging)
@@ -28,14 +25,21 @@ Scope {
         if (!action)
             return;
 
-        if (action === "lock")
-            SessionManager.lockRequested();
-        else if (action === "unlock")
+        if (action === "lock") {
+            if (!IdleInhibitor.preventLock)
+                SessionManager.lockRequested();
+        } else if (action === "unlock") {
             SessionManager.unlockRequested();
-        else if (typeof action === "string")
+        } else if (action === "dpms off") {
+            if (!IdleInhibitor.preventSleep)
+                Hypr.dispatch(Hypr.usingLua ? 'hl.dsp.dpms({ action = "disable" })' : action);
+        } else if (action === "dpms on") {
+            Hypr.dispatch(Hypr.usingLua ? 'hl.dsp.dpms({ action = "enable" })' : action);
+        } else if (typeof action === "string") {
             Hypr.dispatch(Hypr.usingLua && ["dpms off", "dpms on"].includes(action) ? `hl.dsp.dpms({ action = "${action === "dpms off" ? "disable" : "enable"}" })` : action);
-        else if (!SessionManager.exec(action))
+        } else if (!IdleInhibitor.preventSleep && !SessionManager.exec(action)) {
             Quickshell.execDetached(action);
+        }
     }
 
     Connections {
