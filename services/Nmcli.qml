@@ -1956,34 +1956,36 @@ Singleton {
 
             Qt.callLater(() => {
                 processFinished();
-                proc.destroy();
+                try {
+                    if (callbackCalled || !proc.callback)
+                        return;
 
-                if (callbackCalled || !proc.callback)
-                    return;
+                    const output = (stdoutCollector && stdoutCollector.text) ? stdoutCollector.text : "";
+                    const error = (stderrCollector && stderrCollector.text) ? stderrCollector.text : "";
+                    const success = exitCode === 0;
+                    const cmdIsConnection = isConnectionCommand(cmdArgs);
 
-                const output = (stdoutCollector && stdoutCollector.text) ? stdoutCollector.text : "";
-                const error = (stderrCollector && stderrCollector.text) ? stderrCollector.text : "";
-                const success = exitCode === 0;
-                const cmdIsConnection = isConnectionCommand(cmdArgs);
+                    if (root.handlePasswordRequired(proc, error, output, exitCode))
+                        return;
 
-                if (root.handlePasswordRequired(proc, error, output, exitCode))
-                    return;
+                    const needsPassword = cmdIsConnection && root.detectPasswordRequired(error);
 
-                const needsPassword = cmdIsConnection && root.detectPasswordRequired(error);
+                    if (!success && cmdIsConnection && root.pendingConnection) {
+                        const failedSsid = root.pendingConnection.ssid;
+                        root.connectionFailed(failedSsid);
+                    }
 
-                if (!success && cmdIsConnection && root.pendingConnection) {
-                    const failedSsid = root.pendingConnection.ssid;
-                    root.connectionFailed(failedSsid);
+                    callbackCalled = true;
+                    callback({
+                        success: success,
+                        output: output,
+                        error: error,
+                        exitCode: exitCode,
+                        needsPassword: needsPassword || false
+                    });
+                } finally {
+                    proc.destroy();
                 }
-
-                callbackCalled = true;
-                callback({
-                    success: success,
-                    output: output,
-                    error: error,
-                    exitCode: exitCode,
-                    needsPassword: needsPassword || false
-                });
             });
         }
     }
