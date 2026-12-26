@@ -20,8 +20,12 @@ Item {
     readonly property int rounding: Tokens.rounding.extraLarge
 
     function focusSearch(): void {
-        if (root.screenState?.launcher && search)
-            search.forceActiveFocus();
+        if (!root.screenState?.launcher || !search)
+            return;
+        const w = root.Window.window;
+        if (w && !w.active && typeof w.requestActivate === "function")
+            w.requestActivate();
+        search.forceActiveFocus();
     }
 
     implicitWidth: listWrapper.width + padding * 2
