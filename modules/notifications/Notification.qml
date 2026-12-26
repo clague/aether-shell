@@ -81,12 +81,11 @@ StyledRect {
             }
         }
         onClicked: event => {
-            if (!GlobalConfig.notifs.actionOnClick || event.button !== Qt.LeftButton)
+            if (event.button !== Qt.LeftButton || Math.abs(root.x) > 4)
                 return;
-
-            const actions = root.modelData.actions;
-            if (actions.length === 1)
-                actions[0].invoke();
+            if (root.expanded && body.hoveredLink)
+                return;
+            root.modelData?.activate(true);
         }
 
         Item {
