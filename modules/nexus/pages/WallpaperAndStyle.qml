@@ -360,6 +360,7 @@ PageBase {
         }
 
         NavRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             icon: "lyrics"
             text: Tr.tr("Desktop lyrics")
             subtext: root.targetConfig.background.desktopLyrics.enabled ? Tr.tr("Enabled") : Tr.tr("Disabled")
@@ -367,6 +368,7 @@ PageBase {
         }
 
         NavRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             icon: "equalizer"
             text: Tr.tr("Background visualiser")
             subtext: root.targetConfig.background.visualiser.enabled ? Tr.tr("Enabled") : Tr.tr("Disabled")
@@ -374,6 +376,7 @@ PageBase {
         }
 
         NavRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
             last: true
             icon: "pets"
             text: Tr.tr("Shimeji characters")
