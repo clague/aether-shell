@@ -23,6 +23,10 @@
 #   SMOKE_SOCKET pre-existing WAYLAND_DISPLAY to test against instead of spawning
 #                a nested compositor. Must NOT be your live session (see below).
 #
+# When run from a live Hyprland session, the nested compositor's host window is
+# moved to the hidden `special:smoke` workspace without following it, so the test
+# does not cover the desktop or steal the user's focus. Other hosts simply skip it.
+#
 # WHY A COMPOSITOR: Quickshell's PanelWindow is a wlr-layer-shell surface. Without a
 # Wayland backend it is unavailable, and the failure poisons the whole singleton graph
 # ("No PanelWindow backend loaded"). QT_QPA_PLATFORM=offscreen therefore CANNOT boot
@@ -89,6 +93,10 @@ AUDIT=0
 IGNORE_FILE=$ROOT/tools/smoke-ignore.txt
 IGNORE_HEADLESS=$ROOT/tools/smoke-ignore-headless.txt
 LOG_DIR=$ROOT/.smoke-logs
+# Host Hyprland details, captured before the script may replace XDG_RUNTIME_DIR.
+HOST_HYPR_SIG=${HYPRLAND_INSTANCE_SIGNATURE:-}
+HOST_WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}
+HOST_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}
 # A CI container has no XDG_RUNTIME_DIR and no /run/user/<uid>. Wayland needs one, so
 # make a private one rather than failing in the compositor with something obscure.
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -139,6 +147,50 @@ red()   { printf '\033[1;31m%s\033[0m' "$*"; }
 green() { printf '\033[1;32m%s\033[0m' "$*"; }
 yellow(){ printf '\033[1;33m%s\033[0m' "$*"; }
 strip() { sed 's/\x1b\[[0-9;]*m//g'; }
+
+host_hyprctl() {
+    HYPRLAND_INSTANCE_SIGNATURE="$HOST_HYPR_SIG" \
+    WAYLAND_DISPLAY="$HOST_WAYLAND_DISPLAY" \
+    XDG_RUNTIME_DIR="$HOST_RUNTIME_DIR" \
+    hyprctl "$@"
+}
+
+host_client_addresses() {
+    host_hyprctl -j clients 2>/dev/null |
+        python3 -c 'import json,sys; print("\n".join(c["address"] for c in json.load(sys.stdin)))' 2>/dev/null ||
+        true
+}
+
+# Keep the nested compositor's host window out of the user's way. Match it by the
+# nested Hyprland PID and only consider clients that appeared after we launched it.
+move_nested_to_host_special() {
+    local before=$1 addr="" clients i
+    [ -n "$HOST_HYPR_SIG" ] || return 0
+    command -v hyprctl >/dev/null 2>&1 || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+
+    for i in $(seq 1 100); do
+        clients=$(host_hyprctl -j clients 2>/dev/null) || { sleep 0.05; continue; }
+        addr=$(printf '%s' "$clients" | python3 -c '
+import json, sys
+pid, known = sys.argv[1], set(sys.argv[2].split())
+for client in json.load(sys.stdin):
+    if client["address"] in known:
+        continue
+    if str(client.get("pid")) == pid or client.get("class", "").lower() == "aquamarine":
+        print(client["address"])
+        break
+' "$COMP_PID" "$before" 2>/dev/null) || addr=""
+        [ -n "$addr" ] && break
+        sleep 0.05
+    done
+    [ -n "$addr" ] || return 0
+
+    # Hyprland's Lua and legacy configs take different dispatch spellings; one fails
+    # harmlessly and is silenced. follow=false keeps the user on their workspace.
+    host_hyprctl dispatch "hl.dsp.window.move({ window = \"address:$addr\", workspace = \"special:smoke\", follow = false })" >/dev/null 2>&1 || true
+    host_hyprctl dispatch "movetoworkspacesilent special:smoke,address:$addr" >/dev/null 2>&1 || true
+}
 
 # ------------------------------------------------------------------ preflight
 
@@ -274,8 +326,9 @@ EOF
             ;;
     esac
 
-    local before after
+    local before after host_before=""
     before=$(ls "$RUNTIME" 2>/dev/null | grep -E '^wayland-[0-9]+$' | sort)
+    [ -n "$HOST_HYPR_SIG" ] && host_before=$(host_client_addresses)
 
     setsid env XDG_RUNTIME_DIR="$RUNTIME" \
         Hyprland --config "$cfg" > "$COMP_DIR/compositor.log" 2>&1 &
@@ -294,6 +347,7 @@ EOF
         tail -15 "$COMP_DIR/compositor.log" | sed 's/^/      /'
         exit 2
     }
+    move_nested_to_host_special "$host_before"
     SIG=$(ls -t "$RUNTIME/hypr" 2>/dev/null | head -1)
 }
 
