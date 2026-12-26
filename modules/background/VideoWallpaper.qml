@@ -34,19 +34,48 @@ Item {
     // Deferred swap: store pending direction for the timer
     property bool _pendingSwapToA: true
 
+    property var _ratePlayer: null
+
+    function _easeTo(player, rate: real): void {
+        rateAnim.stop();
+        rateAnim.target = player;
+        rateAnim.from = player.playbackRate;
+        rateAnim.to = rate;
+        rateAnim.start();
+    }
+
+    function _startPlayback(player): void {
+        rateAnim.stop();
+        _ratePlayer = null;
+        player.playbackRate = 0.1;
+        player.play();
+        _easeTo(player, 1);
+    }
+
     function play() {
         // Note: _swapping selects the incoming player. If play() is called during a swap,
         // it acts on the incoming video.
         const active = _swapping ? (_pendingSwapToA ? playerA : playerB) : (_usePlayerA ? playerA : playerB);
-        if (videoSource.toString() !== "")
+        if (videoSource.toString() !== "") {
+            rateAnim.stop();
+            _ratePlayer = null;
             active.play();
+            _easeTo(active, 1);
+        }
     }
 
     function pause() {
         // Note: _swapping selects the incoming player. If pause() is called during a swap,
         // it pauses the incoming video rather than the fading-out one.
         const active = _swapping ? (_pendingSwapToA ? playerA : playerB) : (_usePlayerA ? playerA : playerB);
-        active.pause();
+        if (active.playbackState !== MediaPlayer.PlayingState)
+            return;
+        rateAnim.stop();
+        _ratePlayer = active;
+        rateAnim.target = active;
+        rateAnim.from = active.playbackRate;
+        rateAnim.to = 0.1;
+        rateAnim.start();
     }
 
     function stop() {
@@ -71,12 +100,13 @@ Item {
         const oldPlayer = swapToA ? playerB : playerA;
 
         if (root.autoStart) {
-            newPlayer.play();
+            root._startPlayback(newPlayer);
         } else {
             if (swapToA)
                 root.forceFrameRenderA = true;
             else
                 root.forceFrameRenderB = true;
+            newPlayer.playbackRate = 0.1;
             newPlayer.play();
         }
 
@@ -157,9 +187,10 @@ Item {
             // First load: player A loaded and is already the active player
             if (root._usePlayerA && mediaStatus === MediaPlayer.LoadedMedia && playerB.source.toString() === "" && !root._swapping) {
                 if (root.autoStart) {
-                    playerA.play();
+                    root._startPlayback(playerA);
                 } else {
                     root.forceFrameRenderA = true;
+                    playerA.playbackRate = 0.1;
                     playerA.play();
                 }
             }
@@ -202,6 +233,20 @@ Item {
             // If this is the INCOMING player and it's ready, perform the swap
             if (root._usePlayerA && !root._swapping && mediaStatus === MediaPlayer.LoadedMedia) {
                 root._performSwap(false);
+            }
+        }
+    }
+
+    NumberAnimation {
+        id: rateAnim
+
+        duration: 200
+        easing.type: Easing.Linear
+
+        onFinished: {
+            if (root._ratePlayer) {
+                root._ratePlayer.pause();
+                root._ratePlayer = null;
             }
         }
     }
