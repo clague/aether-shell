@@ -17,6 +17,7 @@ Item {
     readonly property bool shouldBeActive: screenState.dock && Config.dock.enabled && GlobalConfig.aether.variants.dock === AetherVariant.Op
 
     property real offsetScale: shouldBeActive ? 0 : 1
+    readonly property real openScale: Math.max(0.8, 1 - 0.14 * offsetScale)
     property bool editMode: false
     property bool contextMenuOpen: false
     property real contextMenuHeight: 0
@@ -29,7 +30,7 @@ Item {
     }
 
     visible: offsetScale < 1
-    anchors.bottomMargin: (-implicitHeight - 5) * offsetScale
+    anchors.bottomMargin: (-implicitHeight * openScale - 5) * offsetScale
     implicitHeight: content.implicitHeight
     implicitWidth: content.implicitWidth || 300 // Fallback
     width: implicitWidth
@@ -74,6 +75,8 @@ Item {
 
         anchors.top: parent.top
         anchors.horizontalCenter: parent.horizontalCenter
+        transformOrigin: Item.Bottom
+        scale: root.openScale
         implicitWidth: item ? item.implicitWidth : 0
         implicitHeight: item ? item.implicitHeight : 0
 

@@ -20,6 +20,7 @@ Item {
     readonly property int rounding: Tokens.rounding.extraLarge
     readonly property int itemSize: Tokens.sizes.launcher.itemHeight * 1.2
     readonly property int iconSize: itemSize * 0.7
+    readonly property real bottomReach: padding + (panels?.borderThickness ?? 0) + 4
 
     property bool editMode: false
     readonly property bool contextMenuOpen: contextMenu.expanded
@@ -82,6 +83,7 @@ Item {
     property real dockHoverX: -1
 
     readonly property bool dockHovered: !editMode && dockHoverHandler.hovered
+    readonly property var bottomEdgeTarget: bottomEdgeClickArea.containsMouse ? findItemAtRowX(bottomEdgeClickArea.mouseX) : null
 
     // ── Helpers ──────────────────────────────────────────────────────
     function getMagnificationScale(itemCenterX: real): real {
@@ -93,6 +95,69 @@ Item {
             return 1.0;
         const factor = 0.5 * (1.0 + Math.cos(Math.PI * dist / maxDist));
         return 1.0 + 0.25 * factor;
+    }
+
+    function activatePinnedApp(index: int): void {
+        if (root.editMode)
+            return;
+        const appId = GlobalConfig.dock.pinnedApps[index];
+        if (!appId)
+            return;
+        const instances = root.toplevelsByEntryId[appId] ?? [];
+        if (instances.length > 0) {
+            root.focusWindow(instances[0]);
+        } else {
+            const entry = root.getAppEntry(appId);
+            if (entry) {
+                Apps.launch(entry);
+                root.screenState.dock = false;
+            }
+        }
+    }
+
+    function activateRunningApp(index: int): void {
+        if (root.editMode)
+            return;
+        const app = root.runningOnlyApps[index];
+        if (app && app.toplevels && app.toplevels.length > 0)
+            root.focusWindow(app.toplevels[0]);
+    }
+
+    function findItemAtRowX(x: real): var {
+        const stride = root.itemSize + Tokens.spacing.medium;
+        const halfGap = Tokens.spacing.medium / 2;
+        const pinnedCount = GlobalConfig.dock.pinnedApps.length;
+
+        if (pinnedCount > 0 && x >= -halfGap && x <= listView.width + halfGap) {
+            const scrolledX = x + listView.contentX;
+            for (let i = 0; i < pinnedCount; i++) {
+                const left = i * stride - halfGap;
+                const right = i * stride + root.itemSize + halfGap;
+                if (scrolledX >= left && scrolledX <= right)
+                    return {
+                        type: "pinned",
+                        index: i
+                    };
+            }
+        }
+
+        const runningCount = root.runningOnlyApps.length;
+        if (runningCount > 0) {
+            let startX = 0;
+            if (pinnedCount > 0)
+                startX = listView.width + Tokens.spacing.medium + 2 + Tokens.spacing.medium;
+            for (let j = 0; j < runningCount; j++) {
+                const left = startX + j * stride - halfGap;
+                const right = startX + j * stride + root.itemSize + halfGap;
+                if (x >= left && x <= right)
+                    return {
+                        type: "running",
+                        index: j
+                    };
+            }
+        }
+
+        return null;
     }
 
     function getAppEntry(id: string): var {
@@ -413,13 +478,19 @@ Item {
     implicitWidth: row.implicitWidth + padding * 2
     implicitHeight: row.implicitHeight + padding * 2
 
-    WheelHandler {
-        target: null
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        onWheel: event => {
-            if (GlobalConfig.dock.scrollToLauncher && event.angleDelta.y !== 0) {
-                root.screenState.launcher = true;
-                root.screenState.dock = false;
+    Item {
+        anchors.fill: parent
+        anchors.bottomMargin: -root.bottomReach
+        z: 100
+
+        WheelHandler {
+            target: null
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onWheel: event => {
+                if (GlobalConfig.dock.scrollToLauncher && event.angleDelta.y !== 0) {
+                    root.screenState.launcher = true;
+                    root.screenState.dock = false;
+                }
             }
         }
     }
@@ -439,6 +510,7 @@ Item {
     // Long-press on empty dock space to enter edit mode
     MouseArea {
         anchors.fill: parent
+        anchors.bottomMargin: -root.bottomReach
         acceptedButtons: Qt.LeftButton
         onPressAndHold: root.editMode = true
         z: -1
@@ -447,11 +519,86 @@ Item {
     // Right-click on empty dock space
     MouseArea {
         anchors.fill: parent
+        anchors.bottomMargin: -root.bottomReach
         acceptedButtons: Qt.RightButton
         onClicked: mouse => {
-            root.openEmptySpaceMenu(root, mouse.x, mouse.y);
+            root.openEmptySpaceMenu(root, mouse.x, Math.min(mouse.y, root.height));
         }
         z: -1
+    }
+
+    // Extended passive hover zone covering the app row and the space down to the screen edge,
+    // without blocking the icon MouseAreas.
+    Item {
+        id: dockHoverZone
+
+        anchors.top: row.top
+        anchors.left: row.left
+        anchors.right: row.right
+        anchors.bottom: row.bottom
+        anchors.bottomMargin: -root.bottomReach
+        z: 50
+
+        HoverHandler {
+            id: dockHoverHandler
+
+            blocking: false
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+            onHoveredChanged: {
+                if (hovered)
+                    root.dockHoverX = point.position.x;
+            }
+            onPointChanged: {
+                root.dockHoverX = point.position.x;
+            }
+        }
+    }
+
+    // Bottom-edge click/hover strip directly below the row down to the screen edge.
+    MouseArea {
+        id: bottomEdgeClickArea
+
+        anchors.top: row.bottom
+        anchors.left: row.left
+        anchors.right: row.right
+        height: root.bottomReach
+        enabled: !root.editMode
+        hoverEnabled: !root.editMode
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: (!root.editMode && root.bottomEdgeTarget !== null) ? Qt.PointingHandCursor : undefined
+        z: 10
+
+        onClicked: mouse => {
+            const target = root.findItemAtRowX(mouse.x);
+            if (!target) {
+                if (mouse.button === Qt.RightButton)
+                    root.openEmptySpaceMenu(root, row.x + mouse.x, root.height);
+                return;
+            }
+
+            if (mouse.button === Qt.RightButton) {
+                if (target.type === "pinned") {
+                    const appId = GlobalConfig.dock.pinnedApps[target.index];
+                    if (appId)
+                        root.openPinnedAppMenu(row, mouse.x, row.height, appId, target.index);
+                } else if (target.type === "running") {
+                    const app = root.runningOnlyApps[target.index];
+                    if (app)
+                        root.openRunningAppMenu(row, mouse.x, row.height, app.className);
+                }
+                return;
+            }
+
+            if (target.type === "pinned")
+                root.activatePinnedApp(target.index);
+            else if (target.type === "running")
+                root.activateRunningApp(target.index);
+        }
+
+        onPressAndHold: mouse => {
+            if (mouse.button === Qt.LeftButton)
+                root.editMode = true;
+        }
     }
 
     // ── Main layout ─────────────────────────────────────────────────
@@ -460,13 +607,6 @@ Item {
 
         anchors.centerIn: parent
         spacing: Tokens.spacing.medium
-
-        HoverHandler {
-            id: dockHoverHandler
-
-            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-            onPointChanged: root.dockHoverX = point.position.x
-        }
 
         // ── Pinned apps ─────────────────────────────────────────────
         ListView {
