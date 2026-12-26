@@ -785,6 +785,50 @@ env -i PATH="$doctor_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
 check "doctor fix failure exits nonzero" "1" "$doctor_fix_fail_rc"
 grep -q "That profile is not listed any more" "$work/doctor-fix-fail.out" && checks=$((checks + 1))
 
+# A coredump line starts with '-' (or '*') before the date. Treating it as unparseable used
+# to stamp every old crash with "now", so "Dismiss" never took effect.
+crash_bin=$work/doctor-crash-bin
+mkdir -p "$crash_bin"
+ln -s "$(command -v python3)" "$crash_bin/python3"
+cp "$doctor_bin/systemctl" "$doctor_bin/rfkill" "$doctor_bin/nmcli" "$crash_bin/"
+crash_time=$(LC_ALL=C date -d '1 hour ago' '+%a %Y-%m-%d %H:%M:%S %Z')
+cat >"$crash_bin/coredumpctl" <<EOF
+#!/bin/sh
+printf '%s\n' "-                                $crash_time  581186 1000 1000 SIGABRT present /usr/bin/Hyprland 12.1M"
+EOF
+chmod +x "$crash_bin/coredumpctl"
+crash_state=$work/doctor-crash-state
+mkdir -p "$crash_state"
+env -i PATH="$crash_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$crash_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/crash-before.json" 2>&1
+crash_before=$(python3 - "$work/crash-before.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+print(checks["crashes"]["status"])
+PY
+)
+check "doctor sees a recent coredump entry" "warn" "$crash_before"
+env -i PATH="$crash_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$crash_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor fix crashes >/dev/null 2>&1
+env -i PATH="$crash_bin" HOME="$doctor_home" XDG_CONFIG_HOME="$doctor_cfg" \
+    XDG_STATE_HOME="$crash_state" XDG_DATA_HOME="$doctor_data" \
+    XDG_CACHE_HOME="$doctor_cache" LANG=C LC_ALL=C \
+    AETHER_SDDM_THEME_DIR="$work/doctor-sddm" \
+    "$AETHER" doctor --json >"$work/crash-after.json" 2>&1
+crash_after=$(python3 - "$work/crash-after.json" <<'PY'
+import json, sys
+checks = {c["id"]: c for c in json.load(open(sys.argv[1]))}
+print(checks["crashes"]["status"])
+PY
+)
+check "dismissed coredump entries stay dismissed" "ok" "$crash_after"
+
 # `aether setup`: cancel changes nothing; -y installs Hyprland config and (when a Firefox
 # profile exists) aetherfox, and prints the SDDM instructions. Re-running reports completed
 # steps and skips them.
