@@ -126,8 +126,9 @@ ShellRoot {
 
         source: "modules/displays/DisplayProfileAsk.qml"
     }
-    Lock {
-        id: lock
+    Loader {
+        active: GlobalConfig.lock.enabled
+        sourceComponent: Lock {}
     }
 
     PolkitModule {}
@@ -177,9 +178,7 @@ ShellRoot {
     Shortcuts {}
     BatteryMonitor {}
     IdleInhibit {}
-    IdleMonitors {
-        lock: lock
-    }
+    IdleMonitors {}
 
     BluetoothReconnect {}
 }

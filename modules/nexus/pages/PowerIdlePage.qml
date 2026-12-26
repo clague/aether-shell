@@ -4,10 +4,20 @@ import QtQuick
 import QtQuick.Layouts
 import Aether.Config
 import Aether.I18n
+import qs.components.controls
 import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    readonly property list<MenuItem> faceAuthItems: [
+        MenuItem {
+            text: "Howdy"
+        },
+        MenuItem {
+            text: "Visage"
+        }
+    ]
 
     function getTimeout(action: string, defaultSec: int): int {
         const list = GlobalConfig.general.idle.timeouts;
@@ -89,6 +99,69 @@ PageBase {
             subtext: Tr.tr("Automatically lock the session before system suspends")
             checked: GlobalConfig.general.idle.lockBeforeSleep
             onToggled: GlobalConfig.general.idle.lockBeforeSleep = checked
+        }
+
+        // Lock screen
+        SectionHeader {
+            text: Tr.tr("Lock screen")
+        }
+
+        ToggleRow {
+            first: true
+            text: Tr.tr("Enabled")
+            subtext: Tr.tr("Show the lock screen and allow locking the session")
+            checked: GlobalConfig.lock.enabled
+            onToggled: GlobalConfig.lock.enabled = checked
+        }
+        ToggleRow {
+            text: Tr.tr("Hidden")
+            subtext: Tr.tr("Keep the lock screen active but hide the centre panel")
+            checked: GlobalConfig.lock.hidden
+            onToggled: GlobalConfig.lock.hidden = checked
+        }
+        ToggleRow {
+            text: Tr.tr("Enable face authentication")
+            subtext: Tr.tr("Use face authentication to unlock the lock screen")
+            checked: GlobalConfig.lock.enableFaceAuth
+            onToggled: GlobalConfig.lock.enableFaceAuth = checked
+        }
+        SelectRow {
+            label: Tr.tr("Face authentication provider")
+            subtext: Tr.tr("PAM provider used for face authentication")
+            menuItems: root.faceAuthItems
+            active: root.faceAuthItems[GlobalConfig.lock.faceAuthProvider] ?? root.faceAuthItems[0]
+            onSelected: item => GlobalConfig.lock.faceAuthProvider = root.faceAuthItems.indexOf(item)
+        }
+        StepperRow {
+            label: Tr.tr("Maximum face authentication attempts")
+            subtext: Tr.tr("Attempts before face authentication stops")
+            value: GlobalConfig.lock.maxFaceAuthTries
+            from: 1
+            to: 10
+            stepSize: 1
+            onMoved: v => GlobalConfig.lock.maxFaceAuthTries = v
+        }
+        ToggleRow {
+            text: Tr.tr("Trigger face authentication on wake")
+            subtext: Tr.tr("Start face authentication when resuming from sleep")
+            checked: GlobalConfig.lock.triggerFaceAuthOnWake
+            onToggled: GlobalConfig.lock.triggerFaceAuthOnWake = checked
+        }
+        ToggleRow {
+            text: Tr.tr("Enable fingerprint authentication")
+            subtext: Tr.tr("Use fingerprint authentication to unlock the lock screen")
+            checked: GlobalConfig.lock.enableFprint
+            onToggled: GlobalConfig.lock.enableFprint = checked
+        }
+        StepperRow {
+            last: true
+            label: Tr.tr("Maximum fingerprint attempts")
+            subtext: Tr.tr("Attempts before fingerprint authentication stops")
+            value: GlobalConfig.lock.maxFprintTries
+            from: 1
+            to: 10
+            stepSize: 1
+            onMoved: v => GlobalConfig.lock.maxFprintTries = v
         }
 
         // Timeouts

@@ -5,6 +5,7 @@
 #include <qjsonparseerror.h>
 #include <qlocalsocket.h>
 #include <qloggingcategory.h>
+#include <qqmlengine.h>
 #include <qtimer.h>
 #include <qvariant.h>
 
@@ -85,6 +86,33 @@ void HyprExtras::batchMessage(const QStringList& messages) {
         if (!success) {
             qCWarning(lcHypr) << "batchMessage: request error:" << QString::fromUtf8(res);
         }
+    });
+}
+
+void HyprExtras::batchRequest(const QStringList& requests, const QJSValue& callback) {
+    if (requests.isEmpty())
+        return;
+
+    makeRequest(u"[[BATCH]]"_s + requests.join(u';'), [callback, this](bool success, const QByteArray& res) {
+        if (!success) {
+            qCWarning(lcHypr) << "batchRequest: request error:" << QString::fromUtf8(res);
+            return;
+        }
+
+        auto* const engine = qmlEngine(this);
+        if (!engine)
+            return;
+
+        QJSValueList args;
+        const auto replies = QString::fromUtf8(res.trimmed()).split(u"\n\n\n"_s);
+        for (const auto& reply : replies) {
+            QJsonParseError err{};
+            const auto doc = QJsonDocument::fromJson(reply.toUtf8(), &err);
+            args << (err.error == QJsonParseError::NoError ? engine->toScriptValue(doc.toVariant())
+                                                           : engine->toScriptValue(reply));
+        }
+
+        callback.call(args);
     });
 }
 

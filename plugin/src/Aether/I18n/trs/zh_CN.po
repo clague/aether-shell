@@ -9760,3 +9760,59 @@ msgstr "运行 aether-sddm-setup 以连接 Aether 的配色与壁纸"
 #: modules/nexus/common/DoctorText.qml
 msgid "Aether SDDM theme is installed and synced"
 msgstr "Aether SDDM 主题已安装并已同步"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Show the lock screen and allow locking the session"
+msgstr "显示锁屏并允许锁定会话"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Keep the lock screen active but hide the centre panel"
+msgstr "保持锁屏生效但隐藏中心面板"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Enable face authentication"
+msgstr "启用人脸认证"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Use face authentication to unlock the lock screen"
+msgstr "使用人脸认证解锁锁屏"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Face authentication provider"
+msgstr "人脸认证提供程序"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "PAM provider used for face authentication"
+msgstr "用于人脸认证的 PAM 提供程序"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Maximum face authentication attempts"
+msgstr "人脸认证最大尝试次数"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Attempts before face authentication stops"
+msgstr "人脸认证停止前允许的尝试次数"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Trigger face authentication on wake"
+msgstr "唤醒时触发人脸认证"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Start face authentication when resuming from sleep"
+msgstr "从睡眠恢复时启动人脸认证"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Enable fingerprint authentication"
+msgstr "启用指纹认证"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Use fingerprint authentication to unlock the lock screen"
+msgstr "使用指纹认证解锁锁屏"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Maximum fingerprint attempts"
+msgstr "指纹最大尝试次数"
+
+#: modules/nexus/pages/PowerIdlePage.qml
+msgid "Attempts before fingerprint authentication stops"
+msgstr "指纹认证停止前允许的尝试次数"

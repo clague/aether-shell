@@ -5,13 +5,17 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import Aether.Config
+import Aether.Services
 import qs.components.misc
 import qs.services
 
 Scope {
-    property alias lock: lock
-
     Component.onCompleted: {
+        Hypr.extras.batchRequest(["j/getoption misc:allow_session_lock_restore", "j/locked"], (allowRestore, locked) => {
+            if (allowRestore.bool && locked.locked)
+                SessionManager.lockRequested();
+        });
+
         if (GlobalConfig.lock.lockOnStartup) {
             startupLockProc.running = true;
         }
@@ -24,9 +28,7 @@ Scope {
 
         onUnlock: Audio.playUnlock()
 
-        onLockedChanged: {
-            // Nothing needed here anymore since we play sounds explicitly
-        }
+        onSecureChanged: SessionManager.locked = secure
 
         LockSurface {
             lock: lock
@@ -38,6 +40,20 @@ Scope {
         id: pam
 
         lock: lock
+    }
+
+    Connections {
+        function onLockRequested(): void {
+            lock.locked = true;
+            Qt.callLater(() => SessionManager.locked = lock.locked);
+        }
+
+        function onUnlockRequested(): void {
+            if (lock.locked)
+                lock.unlock();
+        }
+
+        target: SessionManager
     }
 
     Loader {
@@ -60,19 +76,31 @@ Scope {
         name: "lock"
         description: "Lock the current session"
         onPressed: {
-            lock.locked = true;
+            SessionManager.lockRequested();
             Audio.playLock();
         }
     }
 
+    // qmllint disable unresolved-type
+    CustomShortcut {
+        // qmllint enable unresolved-type
+        name: "unlock"
+        description: "Unlock the current session"
+        onPressed: SessionManager.unlockRequested()
+    }
+
     IpcHandler {
         function lock(): void {
-            lock.locked = true;
+            SessionManager.lockRequested();
             Audio.playLock();
         }
 
+        function unlock(): void {
+            SessionManager.unlockRequested();
+        }
+
         function isLocked(): bool {
-            return lock.locked;
+            return SessionManager.locked;
         }
 
         target: "lock"
@@ -84,7 +112,7 @@ Scope {
         interval: 750
         onTriggered: {
             if (GlobalConfig.lock.lockOnStartup) {
-                lock.locked = true;
+                SessionManager.lockRequested();
             }
         }
     }

@@ -757,7 +757,7 @@ For example, to automatically hide the bar on the monitor named `DP-1`:
 >   `favouriteApps`, `hiddenApps`, `actions`)
 > - `launcher.useFuzzy` (`apps`, `actions`, `schemes`, `variants`, `wallpapers`)
 > - `notifs` (`expire`, `fullscreen`, `defaultExpireTimeout`, `fullscreenExpireTimeout`, `actionOnClick`)
-> - `lock` (`enableFprint`, `maxFprintTries`)
+> - `lock` (`enabled`, `enableFprint`, `maxFprintTries`, `enableFaceAuth`, `faceAuthProvider`, `maxFaceAuthTries`, `triggerFaceAuthOnWake`, `lockOnStartup`)
 > - `nexus` (`networkRescanInterval`)
 > - `utilities.gameMode` (all)
 > - `utilities.toasts` (all except `fullscreen`)
@@ -1533,15 +1533,19 @@ setting still applies live, it just does not survive a Hyprland restart.
     },
     "lock": {
         "enabled": true,
+        "hidden": false,
         "useWallpaper": false,
         "enableFprint": true,
         "hideNotifs": false,
         "maxFprintTries": 3,
         "profilePicShape": 12,
         "recolourLogo": true,
-        "enableHowdy": true,
-        "maxHowdyTries": 3,
-        "triggerHowdyOnWake": true    },    "nexus": {
+        "enableFaceAuth": true,
+        "faceAuthProvider": "Howdy",
+        "maxFaceAuthTries": 3,
+        "triggerFaceAuthOnWake": true
+    },
+    "nexus": {
         "networkRescanInterval": 15000,
         "wallpapersPerRow": 4
     },

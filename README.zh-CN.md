@@ -717,7 +717,7 @@ hyprctl monitors -j | jq -r '.[].name'
 >   `favouriteApps`, `hiddenApps`, `actions`)
 > - `launcher.useFuzzy` (`apps`, `actions`, `schemes`, `variants`, `wallpapers`)
 > - `notifs` (`expire`, `fullscreen`, `defaultExpireTimeout`, `fullscreenExpireTimeout`, `actionOnClick`)
-> - `lock` (`enableFprint`, `maxFprintTries`)
+> - `lock` (`enabled`, `enableFprint`, `maxFprintTries`, `enableFaceAuth`, `faceAuthProvider`, `maxFaceAuthTries`, `triggerFaceAuthOnWake`, `lockOnStartup`)
 > - `nexus` (`networkRescanInterval`)
 > - `utilities.gameMode` (all)
 > - `utilities.toasts` (all except `fullscreen`)
@@ -1489,15 +1489,19 @@ checkout 同步；`hypr/README.md` 将每个 Nexus 设置映射到它写入的�
     },
     "lock": {
         "enabled": true,
+        "hidden": false,
         "useWallpaper": false,
         "enableFprint": true,
         "hideNotifs": false,
         "maxFprintTries": 3,
         "profilePicShape": 12,
         "recolourLogo": true,
-        "enableHowdy": true,
-        "maxHowdyTries": 3,
-        "triggerHowdyOnWake": true    },    "nexus": {
+        "enableFaceAuth": true,
+        "faceAuthProvider": "Howdy",
+        "maxFaceAuthTries": 3,
+        "triggerFaceAuthOnWake": true
+    },
+    "nexus": {
         "networkRescanInterval": 15000,
         "wallpapersPerRow": 4
     },
