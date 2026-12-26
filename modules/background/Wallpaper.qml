@@ -19,6 +19,7 @@ Item {
     property var screen: null
     property bool weActive: false
     property string weDir: ""
+    readonly property bool paused: WallpaperPauser.pausedScreens[root.screen ? root.screen.name : ""] ?? false
 
     readonly property string currentSchemeName: (Colours.showPreview ? Colours["previewScheme"] : Colours.scheme) || ""
 
@@ -360,7 +361,7 @@ Item {
                 // ~130MB for a 7680x4320 source. Only bind it when the wallpaper really is
                 // animated; a static one is drawn by thumbImg/CachingImage above.
                 source: (img.isGif && !img.isVideo) ? (img.verifiedPath || "") : ""
-                playing: !WallpaperPauser.paused
+                playing: !root.paused
                 visible: img.isGif && !img.isVideo
                 asynchronous: true
 
@@ -405,7 +406,7 @@ Item {
                 onLoaded: {
                     if (item && img.verifiedPath !== "") {
                         item.videoSource = root.toFileUrl(img.verifiedPath); // qmllint disable missing-property
-                        item.autoStart = !WallpaperPauser.paused; // qmllint disable missing-property
+                        item.autoStart = !root.paused; // qmllint disable missing-property
                     }
                 }
 
@@ -415,31 +416,27 @@ Item {
                     interval: 150
                     repeat: false
                     onTriggered: {
-                        if (videoChannelLoader.item && img.isVideo && !WallpaperPauser.paused && img.state === "active") {
+                        if (videoChannelLoader.item && img.isVideo && !root.paused && img.state === "active") {
                             videoChannelLoader.item["stop"](); // qmllint disable missing-property
                             videoChannelLoader.item["play"](); // qmllint disable missing-property
                         }
                     }
                 }
+            }
 
-                Connections {
-                    function onPausedChanged() {
-                        if (videoChannelLoader.item && img.isVideo) {
-                            if (WallpaperPauser.paused) {
-                                resumeTimer.stop();
-                                videoChannelLoader.item["pause"](); // qmllint disable missing-property
-                            } else {
-                                if (img.state === "active") {
-                                    resumeTimer.restart();
-                                }
-                            }
-                        }
+            Connections {
+                function onPausedScreensChanged(): void {
+                    if (!videoChannelLoader.item || !img.isVideo)
+                        return;
+                    if (root.paused) {
+                        resumeTimer.stop();
+                        videoChannelLoader.item["pause"](); // qmllint disable missing-property
+                    } else if (img.state === "active") {
+                        resumeTimer.restart();
                     }
-
-                    target: WallpaperPauser
-                    ignoreUnknownSignals: true
-                    enabled: img.isVideo && videoChannelLoader.active
                 }
+
+                target: WallpaperPauser
             }
         }
 

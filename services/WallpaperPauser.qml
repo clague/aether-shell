@@ -10,6 +10,7 @@ import Aether.Config
 import Aether.Services
 import qs.services
 import qs.utils
+import "wallpaperpause.js" as WallpaperPause
 
 Singleton {
     id: root
@@ -20,64 +21,41 @@ Singleton {
     property string hwDecoder: "none"
 
     property bool paused: false
-
+    // Per-monitor pause state, keyed by ShellScreen name.
+    property var pausedScreens: ({})
     property bool _loaded: false
 
     property string pauseReason: "None"
 
     function recalculate() {
-        let newPaused = false;
+        let globalReason = "";
         let reason = "None";
-        const monitor = Hyprland.focusedMonitor;
 
         // Rule #0 — Manual / Config Pause
-        if (GlobalConfig.background.videoWallpaperPaused || manualPause) {
-            newPaused = true;
-            reason = "Manual / Config Pause";
-        } else if (SessionManager.locked) {
-            newPaused = true;
-            reason = "Session locked";
-        } else if (Hypr.hasFullscreenWindow(monitor)) {
-            newPaused = true;
-            reason = "Fullscreen window";
-        } else if (pauseOnBattery && UPower.onBattery) {
-            newPaused = true;
-            reason = "Battery";
-        } else if (pauseOnWindowOverlap) {
-            const ws = monitor && monitor.activeWorkspace ? monitor.activeWorkspace : Hyprland.focusedWorkspace;
+        if (GlobalConfig.background.videoWallpaperPaused || manualPause)
+            globalReason = "Manual / Config Pause";
+        else if (SessionManager.locked)
+            globalReason = "Session locked";
+        else if (pauseOnBattery && UPower.onBattery)
+            globalReason = "Battery";
 
-            if (ws) {
-                // Strictly filter global toplevels to ONLY the focused workspace
-                const toplevels = ws.toplevels.values;
-
-                // Rule #3 — 2+ visible windows
-                if (toplevels.length >= 2) {
-                    newPaused = true;
-                    reason = "2+ windows (" + toplevels.length + " total)";
-                } else {
-                    // Rule #2 — 70% of monitor area
-                    if (monitor) {
-                        const screen = Quickshell.screens.find(s => s.name === monitor.name);
-                        if (screen) {
-                            const screenArea = screen.width * screen.height;
-                            if (screenArea > 0) {
-                                const threshold = screenArea * 0.7;
-                                for (const t of toplevels) {
-                                    const size = t.lastIpcObject?.size;
-                                    if (size && size.length >= 2 && size[0] * size[1] >= threshold) {
-                                        newPaused = true;
-                                        reason = "70% area rule by: " + (t.lastIpcObject?.title ?? "Unknown") + " (" + size[0] + "x" + size[1] + ")";
-                                        break;
-                                    }
-                                }
-                            }
-                        }
-                    }
+        const next = {};
+        let anyPaused = false;
+        for (const monitor of Hypr.monitors.values) {
+            const ws = monitor?.activeWorkspace;
+            const special = Hypr.specialWorkspaceFor(monitor);
+            const monitorReason = globalReason || WallpaperPause.reasonForMonitor(ws?.toplevels?.values ?? [], special?.toplevels?.values ?? [], pauseOnWindowOverlap, Hypr.hasFullscreenWindow(monitor));
+            if (monitor && monitor.name) {
+                next[monitor.name] = monitorReason !== "";
+                if (monitorReason !== "") {
+                    anyPaused = true;
+                    if (reason === "None")
+                        reason = monitorReason;
                 }
             }
         }
-
-        paused = newPaused;
+        pausedScreens = next;
+        paused = anyPaused;
         root.pauseReason = reason;
     }
 

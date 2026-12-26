@@ -44,6 +44,7 @@ ALLOWED = {
     "Nothing imports it, which is the point.",
     "tests/hypr-vars.qml": "the same, for services/hyprvars.js.",
     "tests/workspace-rules.qml": "the same, for services/workspacerules.js.",
+    "tests/wallpaper-pause.qml": "the same, for services/wallpaperpause.js.",
 }
 
 
