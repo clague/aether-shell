@@ -4,8 +4,9 @@ Run everything through `tools/verify.sh`, or run one suite from the repo root:
 
 | Command | What it covers |
 |---|---|
-| `./tests/plugin-test.sh [filter]` | C++ unit tests: UKEY2, beat tracker, mDNS, QuickShare frames, download names, config migration, Qt theme |
-| `./tests/cli-test.sh` | `bin/aether` scheme/preview and wallpaper set/print against throwaway XDG directories |
+| `./tests/plugin-test.sh [filter]` | C++ unit tests: UKEY2, QuickShare state and frames, beat tracker, mDNS, download names, config migration, Qt theme |
+| `./tests/cli-test.sh` | `bin/aether` commands, scripts, atomic writes, and credentials against throwaway XDG directories |
+| `./tests/bt-agent-response.py` | Bluetooth pairing response matching and timeout cancellation over a socketpair |
 | `./tests/config-scope-test.sh` | per-monitor config scope, offscreen |
 | `./tests/settings-paths.sh` | every settings schema path is referenced by the UI, offscreen |
 | `QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/ai-endpoints.qml` | AI provider URL, header, model-list and insecure-HTTP rules |

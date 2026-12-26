@@ -96,6 +96,8 @@ step "cli deps self-test"; ./tools/cli-deps.py --self-test | tail -1; ./tools/cl
 # alive on exactly the machines that have the package installed.
 step "cli deps";      ./tools/cli-deps.py           | tail -1; ./tools/cli-deps.py           >/dev/null || fail=1
 step "cli tests";     ./tests/cli-test.sh            | tail -1; ./tests/cli-test.sh            >/dev/null || fail=1
+step "bt-agent response test"
+python3 tests/bt-agent-response.py | tail -1; python3 tests/bt-agent-response.py >/dev/null || fail=1
 step "ai endpoints"
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/ai-endpoints.qml >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
 step "hypr-vars parser"

@@ -156,6 +156,19 @@ PY2
 )
 check "display draft applies patches" "2560x1440@60 False 10" "$draft_info"
 
+fonts_conf=$XDG_CONFIG_HOME/fontconfig/conf.d/60-aether-app-fonts.conf
+fonts_restore=$XDG_STATE_HOME/aether/app-fonts-restore.json
+mkdir -p "$(dirname "$fonts_conf")"
+printf '<!-- aether-app-fonts -->\n<fontconfig/>\n' >"$fonts_conf"
+printf '{broken json' >"$fonts_restore"
+fonts_rc=0
+python3 "$ROOT/scripts/app-fonts.py" off >/dev/null 2>&1 || fonts_rc=$?
+check "app-fonts off survives a corrupt restore file" "0" "$fonts_rc"
+check "app-fonts off removes its marker config" "no" \
+    "$([ -e "$fonts_conf" ] && echo yes || echo no)"
+check "app-fonts off drops the corrupt restore state" "no" \
+    "$([ -e "$fonts_restore" ] && echo yes || echo no)"
+
 # The settings page greys a selector from this: catppuccin ships a light-only and a dark-only
 # flavour, so the mode list has to come from the scheme data rather than a guess.
 modes=$("$AETHER" scheme list | python3 -c 'import json,sys; d=json.load(sys.stdin); print(json.dumps([d["catppuccin"]["latte"]["modes"], d["catppuccin"]["mocha"]["modes"]]))')
@@ -940,6 +953,12 @@ cat >"$wifi_bin/nmcli" <<'SH'
 printf '%s\n' "$*" >>"$FAKE_NM_LOG"
 case "$*" in
   "-g connection.uuid connection show id "*) echo "test-uuid" ;;
+  "--wait 45 connection up "*)
+    if [ -n "${FAKE_NM_UP_ERROR:-}" ]; then
+      printf '%s\n' "$FAKE_NM_UP_ERROR" >&2
+      exit 1
+    fi
+    ;;
 esac
 exit 0
 SH
@@ -958,6 +977,21 @@ check "hidden wifi password stays out of argv" "no" \
 wifi_passwd_file=$(awk '/passwd-file/{print $NF}' "$wifi_log" | tail -1)
 check "hidden wifi temp password file is removed" "no" \
     "$([ -e "$wifi_passwd_file" ] && echo yes || echo no)"
+
+wifi_fail_log=$work/wifi-fail-nm.log
+wifi_fail_psk=$work/wifi-fail-psk
+wifi_fail_rc=0
+WIFI_PASSWORD='wrong-password' WIFI_HIDDEN=1 PATH="$wifi_bin:$PATH" \
+    PYTHONPATH="$wifi_dbus" FAKE_NM_LOG="$wifi_fail_log" FAKE_PSK_OUT="$wifi_fail_psk" \
+    FAKE_NM_UP_ERROR='Secrets were required, but not provided' \
+    "$ROOT/scripts/wifi-connect.sh" HiddenNet >/dev/null 2>&1 || wifi_fail_rc=$?
+check "hidden wifi wrong password reports exit 11" "11" "$wifi_fail_rc"
+
+wifi_missing_rc=0
+PATH="$wifi_bin:$PATH" PYTHONPATH="$wifi_dbus" FAKE_NM_LOG="$wifi_fail_log" \
+    FAKE_PSK_OUT="$wifi_fail_psk" \
+    "$ROOT/scripts/wifi-connect.sh" MissingNet >/dev/null 2>&1 || wifi_missing_rc=$?
+check "missing visible wifi reports exit 12" "12" "$wifi_missing_rc"
 
 hotspot_log=$work/hotspot-nm.log
 hotspot_psk=$work/hotspot-psk
