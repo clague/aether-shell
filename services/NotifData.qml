@@ -69,7 +69,7 @@ QtObject {
         const byText = acts.find(a => (a.text ?? "").trim().toLowerCase() === "open");
         if (byText)
             return byText;
-        return acts.length === 1 ? acts[0] : null;
+        return acts[0];
     }
 
     readonly property bool hasFullscreen: {

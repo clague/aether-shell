@@ -26,6 +26,30 @@ Rules for every step:
    file is newly imported or substantially taken from upstream.
 4. Run `./tools/verify.sh` before closing a step. Do not batch unrelated upstream areas.
 
+### Pending Caelestia triage — 2026-12-26
+
+Triaged all 74 commits in `b51fdb35..6dfba122` before starting C3:
+
+- Already covered in main (kept, no duplicate port): C1/C2 items and earlier local ports
+  (`40bb89f2`, `374d3ce3`, `e2548b68`, `f6fd2ae2`, `e357dfb2`, `a1cceed4`, `ef5f7656`,
+  `179c6203`, `72f60b1d`, `cb43fc71`, `0e6da612`, `284d111f`, `6e6577dd`, `fd630ffe`,
+  `466aaaf5`, `872554e6`, `e2d12b9c`, `18e5e002`, `9a60cc0b`, `77a7e1e7`, `08a82412`,
+  `df1bf2a5`, `7188d480`, `b9a15ba9`, `7007350c`, `019bda23`, `795e4350`, `bcbb5d51`,
+  `39fab9b5`, `3605357e`, `1e44367c`).
+- Local equivalents already present: `6dfba122` (manual TextMetrics elision and
+  `WrapAtWordBoundaryOrAnywhere` in `Notification.qml`), `ebe500dd` (`animate: true` on local
+  notification text), `5eed782b` (local areapicker has no `RegionSelectOverlay`),
+  `6243d2dd` (no C++ notif models; local `NotifData` already has reactive image updates).
+- Ported during triage: `8c92a8cf` default/first action fallback for `actionOnClick`.
+- Deferred (not low-risk fixes): `c0451ad8` (needs the lib `media::videoFrame` API / C3),
+  `7490f463` (custom notification action hints feature), `36cc254b` (video profile pictures
+  feature), plus the C3 batch below.
+- Skipped: Nix/CI/packaging commits (`392906cb`, `2d186dd7`, `9e9bc9b9`, `dd7414e2`,
+  `886941fe`, `acd4024b`, `b67a32cb`, `d88fc0a1`, `8c3cb1d5`, `2665432b`, `4cb1b36b`,
+  `e72df8eb`, `f80a9807`, `3628f561`, `8ba51e4b`) and low-value refactors (`5cbf60e7`,
+  `80bd0021`, `0314f12c`).
+
+
 ## Caelestia phases
 
 ### C1 — Hyprland 0.57 compatibility (do first)
