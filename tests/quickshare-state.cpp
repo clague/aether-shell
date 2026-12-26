@@ -5,6 +5,7 @@
 #include <qbytearray.h>
 #include <qcoreapplication.h>
 #include <qdir.h>
+#include <qeventloop.h>
 #include <qfile.h>
 #include <qtcpserver.h>
 #include <qtcpsocket.h>
@@ -121,6 +122,39 @@ int main(int argc, char** argv) {
     check(serverSuccess == 1, "receiver reported success");
     check(QFile::exists(QDir(home.path()).filePath("Downloads/send-me.txt")),
         "receiver saved the file under HOME/Downloads");
+
+    // A peer that drops before any file transfer must finish false exactly once.
+    {
+        QTcpServer abortServer;
+        check(abortServer.listen(QHostAddress::LocalHost, 0), "abort server listens");
+        QTcpSocket peer;
+        peer.connectToHost(QHostAddress::LocalHost, abortServer.serverPort());
+        check(peer.waitForConnected(2000), "abort peer connects");
+        check(abortServer.waitForNewConnection(2000), "abort server accepts a peer");
+        if (QTcpSocket* accepted = abortServer.nextPendingConnection()) {
+            QuickShareConnection pending(accepted, &app);
+            int finished = 0;
+            int failed = 0;
+            QEventLoop loop;
+            QTimer timeoutTimer;
+            timeoutTimer.setSingleShot(true);
+            timeoutTimer.setInterval(2000);
+            QObject::connect(&pending, &QuickShareConnection::transferFinished, &loop, [&](bool success) {
+                ++finished;
+                if (!success)
+                    ++failed;
+                loop.quit();
+            });
+            QObject::connect(&timeoutTimer, &QTimer::timeout, &loop, &QEventLoop::quit);
+            timeoutTimer.start();
+            peer.disconnectFromHost();
+            if (finished == 0)
+                loop.exec();
+            QCoreApplication::processEvents();
+            check(finished == 1, "aborted connection emits transferFinished once");
+            check(failed == 1, "aborted connection reports failure");
+        }
+    }
 
     std::printf("%s: %d failure(s)\n", failures ? "FAIL" : "PASS", failures);
     return failures ? 1 : 0;
