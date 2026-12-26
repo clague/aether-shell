@@ -609,6 +609,82 @@ AETHER_SDDM_THEME_DIR="$sddm_theme" AETHER_SDDM_SOURCE="$sddm_src" \
     "$AETHER" sddm install -y >"$work/sddm-install-zh.out" 2>&1
 grep -q "包管理器" "$work/sddm-install-zh.out" && checks=$((checks + 1))
 
+# Shell completion: `aether completion` prints the static scripts, `__complete` derives
+# subcommands, options and dynamic scheme values from the same parser.
+for shell_name in bash zsh fish; do
+    case "$shell_name" in
+        bash) comp_file=$ROOT/cli/aether_cli/completions/aether.bash ;;
+        zsh) comp_file=$ROOT/cli/aether_cli/completions/_aether ;;
+        fish) comp_file=$ROOT/cli/aether_cli/completions/aether.fish ;;
+    esac
+    "$AETHER" completion "$shell_name" | cmp -s - "$comp_file" || {
+        echo "FAIL: aether completion $shell_name differs from $comp_file" >&2
+        exit 1
+    }
+    checks=$((checks + 1))
+done
+bash -n "$ROOT/cli/aether_cli/completions/aether.bash" && checks=$((checks + 1))
+if command -v zsh >/dev/null; then
+    zsh -n "$ROOT/cli/aether_cli/completions/_aether" && checks=$((checks + 1))
+    comp_zsh=$(PATH="$work/comp-bin:$PATH" zsh -fc '
+        autoload -Uz compinit
+        compinit -u -d "$1/zcompdump"
+        source "$2"
+        print -r -- "${_comps[aether]}"
+    ' _ "$work" "$ROOT/cli/aether_cli/completions/_aether" 2>/dev/null)
+    check "zsh completion registers aether" "_aether" "$comp_zsh"
+fi
+if command -v fish >/dev/null; then
+    fish -n "$ROOT/cli/aether_cli/completions/aether.fish" && checks=$((checks + 1))
+fi
+
+comp_bin=$work/comp-bin
+mkdir -p "$comp_bin" "$work/comp-fish-config" "$work/comp-fish-data"
+ln -sf "$AETHER" "$comp_bin/aether"
+comp_bash=$(PATH="$comp_bin:$PATH" bash -c '
+    source "$1"
+    COMP_WORDS=(aether sddm ""); COMP_CWORD=2; _aether
+    printf "%s\n" "${COMPREPLY[@]}"
+    COMP_WORDS=(aether scheme set -n cat); COMP_CWORD=4; _aether
+    printf "%s\n" "${COMPREPLY[@]}"
+' bash "$ROOT/cli/aether_cli/completions/aether.bash")
+printf '%s\n' "$comp_bash" | grep -qx 'install' && checks=$((checks + 1))
+printf '%s\n' "$comp_bash" | grep -qx 'setup' && checks=$((checks + 1))
+printf '%s\n' "$comp_bash" | grep -qx 'catppuccin' && checks=$((checks + 1))
+if command -v fish >/dev/null; then
+    comp_fish=$(COMP_FILE="$ROOT/cli/aether_cli/completions/aether.fish" \
+        PATH="$comp_bin:$PATH" XDG_CONFIG_HOME="$work/comp-fish-config" \
+        XDG_DATA_HOME="$work/comp-fish-data" \
+        fish -c 'source "$COMP_FILE"; complete -C "aether sddm "' 2>/dev/null)
+    printf '%s\n' "$comp_fish" | grep -qx 'install' && checks=$((checks + 1))
+    printf '%s\n' "$comp_fish" | grep -qx 'setup' && checks=$((checks + 1))
+    comp_fish_scheme=$(COMP_FILE="$ROOT/cli/aether_cli/completions/aether.fish" \
+        PATH="$comp_bin:$PATH" XDG_CONFIG_HOME="$work/comp-fish-config" \
+        XDG_DATA_HOME="$work/comp-fish-data" \
+        fish -c 'source "$COMP_FILE"; complete -C "aether scheme set -n cat"' 2>/dev/null)
+    printf '%s\n' "$comp_fish_scheme" | grep -qx 'catppuccin' && checks=$((checks + 1))
+fi
+
+comp_sddm=$("$AETHER" __complete -- sddm "")
+printf '%s\n' "$comp_sddm" | grep -qx 'install' && checks=$((checks + 1))
+printf '%s\n' "$comp_sddm" | grep -qx 'setup' && checks=$((checks + 1))
+comp_names=$("$AETHER" __complete -- scheme set -n ca)
+printf '%s\n' "$comp_names" | grep -qx 'catppuccin' && checks=$((checks + 1))
+comp_flavours=$("$AETHER" __complete -- scheme set -n catppuccin -f m)
+printf '%s\n' "$comp_flavours" | grep -qx 'macchiato' && checks=$((checks + 1))
+printf '%s\n' "$comp_flavours" | grep -qx 'mocha' && checks=$((checks + 1))
+comp_options=$("$AETHER" __complete -- sddm install --s)
+printf '%s\n' "$comp_options" | grep -qx -- '--source' && checks=$((checks + 1))
+comp_fix=$("$AETHER" __complete -- doctor fix r)
+printf '%s\n' "$comp_fix" | grep -qx 'rfkill' && checks=$((checks + 1))
+"$AETHER" --help >"$work/help-completion.txt" 2>&1
+grep -q 'completion' "$work/help-completion.txt" && checks=$((checks + 1))
+if grep -q '__complete' "$work/help-completion.txt"; then
+    echo "FAIL: internal __complete leaked into --help" >&2
+    exit 1
+fi
+checks=$((checks + 1))
+
 # `aether hypr restore`: cancel, no backup, normal restore, latest selection, and a current
 # config containing files the user added after install.
 restore_cfg=$work/restore-config
