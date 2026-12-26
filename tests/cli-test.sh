@@ -1206,6 +1206,93 @@ check "hotspot script creates an AP profile" "yes" \
 check "hotspot password stays out of argv" "no" \
     "$(grep -qF 'hotspot-pass-1234' "$hotspot_log" && echo yes || echo no)"
 
+profile_bin=$work/profile-bin
+profile_dbus=$work/profile-dbus
+mkdir -p "$profile_bin" "$profile_dbus"
+cat >"$profile_dbus/dbus.py" <<'PY'
+import os
+
+
+class DBusException(Exception):
+    pass
+
+
+class String(str):
+    pass
+
+
+class UInt32(int):
+    pass
+
+
+class Dictionary(dict):
+    def __init__(self, value=(), signature=None, **kwargs):
+        super().__init__(value, **kwargs)
+
+
+class Connection:
+    def GetSettings(self):
+        return {"802-11-wireless-security": {"key-mgmt": "wpa-psk"}}
+
+    def Update2(self, data, flags):
+        with open(os.environ["FAKE_SECRETS_OUT"], "w") as handle:
+            for section, props in sorted(data.items()):
+                for key, val in sorted(props.items()):
+                    handle.write(f"{section}.{key}={val}\n")
+
+
+class Settings:
+    def GetConnectionByUuid(self, uuid):
+        return "/org/freedesktop/NetworkManager/Settings/1"
+
+
+class _Object:
+    pass
+
+
+class SystemBus:
+    def get_object(self, service, path):
+        return _Object()
+
+
+def Interface(obj, name):
+    if name.endswith(".Connection"):
+        return Connection()
+    return Settings()
+PY
+cat >"$profile_bin/nmcli" <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$FAKE_NM_LOG"
+case "$*" in
+  "-g connection.uuid connection show "*) echo "test-uuid" ;;
+esac
+exit 0
+SH
+chmod +x "$profile_bin/nmcli"
+
+profile_log=$work/profile-nm.log
+profile_secrets=$work/profile-secrets
+NM_PROFILE_SPEC='{"ssid":"Campus","security":"wpa-eap","eapMethod":"peap","identity":"alice","password":"corp-secret"}' \
+    PATH="$profile_bin:$PATH" PYTHONPATH="$profile_dbus" \
+    FAKE_NM_LOG="$profile_log" FAKE_SECRETS_OUT="$profile_secrets" \
+    python3 "$ROOT/cli/aether_cli/utils/nm_profile.py" add >/dev/null 2>&1
+check "enterprise profile is created with EAP settings" "yes" \
+    "$(grep -q '802-1x.eap peap' "$profile_log" && grep -q '802-1x.identity alice' "$profile_log" && echo yes || echo no)"
+check "enterprise password reaches NetworkManager" "802-1x.password=corp-secret" \
+    "$(grep '^802-1x.password=' "$profile_secrets")"
+check "enterprise password stays out of argv" "no" \
+    "$(grep -qF 'corp-secret' "$profile_log" && echo yes || echo no)"
+
+profile_secrets=$work/profile-secrets-update
+NM_SECRETS='{"802-11-wireless-security.psk":"new-wifi-secret"}' \
+    PATH="$profile_bin:$PATH" PYTHONPATH="$profile_dbus" \
+    FAKE_NM_LOG="$profile_log" FAKE_SECRETS_OUT="$profile_secrets" \
+    python3 "$ROOT/cli/aether_cli/utils/nm_profile.py" secrets "Campus" >/dev/null 2>&1
+check "password update reaches NetworkManager" "802-11-wireless-security.psk=new-wifi-secret" \
+    "$(grep '^802-11-wireless-security.psk=' "$profile_secrets")"
+check "password update stays out of argv" "no" \
+    "$(grep -qF 'new-wifi-secret' "$profile_log" && echo yes || echo no)"
+
 if "$AETHER" screenshot -w 1 -r >"$work/window-region.out" 2>&1; then
     echo "FAIL: --window and --region were accepted together" >&2
     exit 1

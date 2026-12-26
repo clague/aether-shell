@@ -101,7 +101,7 @@ PageBase {
         if (!root.supportsPsk || root.passwordLoaded || root.loadingPassword)
             return;
         root.loadingPassword = true;
-        Nmcli.getWifiPassword(root.ssid, res => {
+        Nmcli.getWifiPassword(root.ssid, false, res => {
             root.loadingPassword = false;
             if (res && res.success) {
                 root.storedPassword = res.password || "";
