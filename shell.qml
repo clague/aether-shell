@@ -16,6 +16,7 @@ import qs.utils
 import qs.modules
 import qs.modules.areapicker
 import qs.modules.background
+import qs.modules.clipboard
 import qs.modules.displays // qmllint disable unused-imports
 import qs.modules.drawers
 import qs.modules.lock
@@ -110,6 +111,8 @@ ShellRoot {
 
         sourceComponent: QuickNote {}
     }
+
+    ClipboardManager {}
 
     Loader {
         active: Displays.pending

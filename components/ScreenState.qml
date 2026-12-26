@@ -27,6 +27,8 @@ PersistentProperties {
 
     property bool quicknote
 
+    property bool clipboard
+
     property var launcherPickCallback: undefined
 
     // OP's dock is a drawer panel with its own visibility, like the others here. MiDnight's is a
@@ -46,6 +48,18 @@ PersistentProperties {
             launcher = false;
             dashboard = false;
             session = false;
+            clipboard = false;
+        }
+    }
+
+    onClipboardChanged: {
+        if (clipboard) {
+            dock = false;
+            overview = false;
+            launcher = false;
+            dashboard = false;
+            session = false;
+            quicknote = false;
         }
     }
 
@@ -55,6 +69,7 @@ PersistentProperties {
             overview = false;
             quicknote = false;
             session = false;
+            clipboard = false;
         }
     }
 
@@ -64,6 +79,7 @@ PersistentProperties {
             quicknote = false;
             dashboard = false;
             session = false;
+            clipboard = false;
         }
     }
 
@@ -71,6 +87,7 @@ PersistentProperties {
         if (dashboard) {
             overview = false;
             session = false;
+            clipboard = false;
         }
     }
 
@@ -79,6 +96,7 @@ PersistentProperties {
             launcher = false;
             overview = false;
             dashboard = false;
+            clipboard = false;
         }
     }
 }

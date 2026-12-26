@@ -1,0 +1,141 @@
+pragma ComponentBehavior: Bound
+
+import QtQuick
+import Quickshell
+import Quickshell.Wayland
+import qs.components
+import qs.components.containers
+import qs.services
+
+Scope {
+    id: root
+
+    readonly property string helper: `${Quickshell.shellDir}/modules/clipboard/clipboard-helper.py`
+
+    property string requestedTab: "clipboard"
+    property var cachedItems: []
+    property real cardOpacity: 0
+
+    function targetScreenState(): ScreenState {
+        const active = ShellState.forActive();
+        if (active)
+            return active;
+        if (Screens.screens.length > 0)
+            return ShellState.forScreen(Screens.screens[0]);
+        return null;
+    }
+
+    function toggleTab(tab: string): void {
+        const state = root.targetScreenState();
+        if (!state)
+            return;
+        if (state.clipboard && root.requestedTab === tab) {
+            state.clipboard = false;
+        } else {
+            root.requestedTab = tab;
+            state.clipboard = true;
+        }
+    }
+
+    function openTab(tab: string): void {
+        const state = root.targetScreenState();
+        if (!state)
+            return;
+        root.requestedTab = tab;
+        state.clipboard = true;
+    }
+
+    function close(): void {
+        for (const screen of Screens.screens) {
+            const state = ShellState.forScreen(screen);
+            if (state)
+                state.clipboard = false;
+        }
+    }
+
+    Variants {
+        model: Screens.screens
+
+        Scope {
+            id: scope
+
+            required property ShellScreen modelData
+            readonly property ScreenState screenState: ShellState.forScreen(modelData)
+
+            LazyLoader {
+                id: loader
+
+                active: scope.screenState?.clipboard ?? false
+
+                StyledWindow {
+                    id: win
+
+                    screen: scope.modelData
+
+                    name: "clipboard"
+                    WlrLayershell.exclusionMode: ExclusionMode.Ignore
+                    WlrLayershell.layer: WlrLayer.Overlay
+                    WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
+
+                    anchors.top: true
+                    anchors.bottom: true
+                    anchors.right: true
+                    anchors.left: true
+
+                    MouseArea {
+                        anchors.fill: parent
+
+                        onClicked: content.requestClose()
+
+                        Rectangle {
+                            anchors.fill: parent
+                            color: Qt.rgba(0, 0, 0, 0.25)
+                            opacity: root.cardOpacity
+                        }
+                    }
+
+                    ClipboardContent {
+                        id: content
+
+                        anchors.fill: parent
+                        initialTab: root.requestedTab
+                        initialItems: root.cachedItems
+
+                        onItemsUpdated: items => {
+                            root.cachedItems = items;
+                        }
+                        onCloseRequested: {
+                            if (scope.screenState)
+                                scope.screenState.clipboard = false;
+                        }
+                        onCardOpacityChanged: root.cardOpacity = content.cardOpacity
+                    }
+                }
+            }
+        }
+    }
+
+    IpcHandler {
+        function open(): void {
+            root.openTab("clipboard");
+        }
+
+        function openTab(tab: string): void {
+            root.openTab(tab || "clipboard");
+        }
+
+        function close(): void {
+            root.close();
+        }
+
+        function toggle(): void {
+            root.toggleTab("clipboard");
+        }
+
+        function toggleTab(tab: string): void {
+            root.toggleTab(tab || "clipboard");
+        }
+
+        target: "clipboard"
+    }
+}

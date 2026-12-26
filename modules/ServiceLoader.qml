@@ -23,5 +23,6 @@ Scope {
         Glass;
         Motion;
         AppFonts;
+        ClipboardSettings;
     }
 }

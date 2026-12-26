@@ -304,6 +304,9 @@ QtObject {
                 Component {
                     QuickSharePage {}
                 }
+                Component {
+                    ClipboardPage {}
+                }
             }
         },
         Component {

@@ -204,8 +204,13 @@ Scope {
     CustomShortcut {
         // qmllint enable unresolved-type
         name: "clipboard"
-        description: "Open clipboard history"
-        onPressed: root.toggleLauncher("clipboard")
+        description: "Toggle clipboard manager"
+        onPressed: {
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            screenState.clipboard = !screenState.clipboard;
+        }
     }
 
     // qmllint disable unresolved-type

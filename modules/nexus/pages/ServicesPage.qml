@@ -88,6 +88,20 @@ PageBase {
             onClicked: root.nState.openSubPage(1)
         }
 
+        // Clipboard
+        SectionHeader {
+            text: Tr.tr("Clipboard")
+        }
+
+        NavRow {
+            first: true
+            last: true
+            icon: "content_paste"
+            text: Tr.tr("Clipboard")
+            subtext: Tr.tr("History, image previews and shortcuts")
+            onClicked: root.nState.openSubPage(7)
+        }
+
         // Connections
         SectionHeader {
             text: Tr.tr("Polling")
