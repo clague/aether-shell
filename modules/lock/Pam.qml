@@ -169,7 +169,7 @@ Scope {
         id: face
 
         config: root.faceAuthProvider
-        availCommand: ["sh", "-c", `command -v ${root.faceAuthProvider}`]
+        availCommand: ["sh", "-c", 'command -v "$1"', "sh", root.faceAuthProvider]
         enabled: GlobalConfig.lock.enableFaceAuth
         maxTries: GlobalConfig.lock.maxFaceAuthTries
     }
