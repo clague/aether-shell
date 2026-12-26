@@ -9816,3 +9816,67 @@ msgstr "指纹最大尝试次数"
 #: modules/nexus/pages/PowerIdlePage.qml
 msgid "Attempts before fingerprint authentication stops"
 msgstr "指纹认证停止前允许的尝试次数"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Install 'qrencode' to generate Wi-Fi QR codes"
+msgstr "安装 'qrencode' 以生成 Wi-Fi 二维码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Failed to generate QR code"
+msgstr "生成二维码失败"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Scan to connect"
+msgstr "扫描以连接"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "%1 • Open"
+msgstr "%1 • 开放网络"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "%1 • %2"
+msgstr "%1 • %2"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Copy password"
+msgstr "复制密码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Password copied"
+msgstr "密码已复制"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Copy QR text"
+msgstr "复制二维码文本"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Wi-Fi QR text copied"
+msgstr "Wi-Fi 二维码文本已复制"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Share QR code"
+msgstr "分享二维码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Hide hotspot QR code"
+msgstr "隐藏热点二维码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Scan on a phone or tablet to join this hotspot"
+msgstr "使用手机或平板扫描以加入此热点"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Share QR"
+msgstr "分享二维码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Hide QR"
+msgstr "隐藏二维码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Could not read password"
+msgstr "无法读取密码"
+
+#: modules/nexus/common/WifiQrCard.qml
+msgid "Permission denied"
+msgstr "权限被拒绝"

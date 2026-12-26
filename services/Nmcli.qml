@@ -1177,6 +1177,45 @@ Singleton {
         });
     }
 
+    // Reads the saved WPA PSK for a Wi-Fi connection. Secrets are requested with -s;
+    // NetworkManager may refuse unless the user is authorized (e.g. polkit).
+    function getWifiPassword(connectionName: string, callback: var): void {
+        if (!connectionName || connectionName.length === 0) {
+            if (callback)
+                callback({
+                    success: false,
+                    password: "",
+                    error: "No connection specified"
+                });
+            return;
+        }
+
+        executeCommand(["-s", "-t", "-f", "802-11-wireless-security.psk", root.nmcliCommandConnection, "show", connectionName], result => {
+            if (!result.success) {
+                if (callback)
+                    callback({
+                        success: false,
+                        password: "",
+                        error: result.error || result.output || ""
+                    });
+                return;
+            }
+
+            let password = "";
+            for (const line of result.output.trim().split("\n")) {
+                const parts = root.splitTerse(line);
+                if (parts.length >= 2 && parts[0].trim() === "802-11-wireless-security.psk")
+                    password = parts.slice(1).join(":");
+            }
+            if (callback)
+                callback({
+                    success: true,
+                    password: password,
+                    error: ""
+                });
+        });
+    }
+
     // Reads the IPv4 configuration (method, address, gateway, DNS, autoconnect)
     // of a connection profile for the ethernet detail page.
     function getIpv4Config(connectionName: string, callback: var): void {

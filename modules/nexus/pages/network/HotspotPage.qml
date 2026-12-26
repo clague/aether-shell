@@ -15,6 +15,7 @@ PageBase {
     id: root
 
     property bool showPassword: false
+    property bool showQr: false
     property bool savedFeedback: false
 
     title: Tr.tr("Wi-Fi Hotspot")
@@ -227,6 +228,27 @@ PageBase {
                     Toaster.toast(Tr.tr("Wi-Fi Hotspot"), Tr.tr("Hotspot settings updated to '%1'").arg(s), "wifi_tethering");
                 }
             }
+        }
+
+        RowButton {
+            visible: Hotspot.active
+            first: true
+            last: !root.showQr
+            icon: "qr_code_2"
+            text: Tr.tr("Share QR code")
+            subtext: root.showQr ? Tr.tr("Hide hotspot QR code") : Tr.tr("Scan on a phone or tablet to join this hotspot")
+            trailingIcon: root.showQr ? "expand_less" : "expand_more"
+            onClicked: root.showQr = !root.showQr
+        }
+
+        WifiQrCard {
+            Layout.topMargin: Tokens.spacing.small
+            visible: Hotspot.active && root.showQr
+            active: Hotspot.active && root.showQr
+            ssid: Hotspot.ssid
+            password: Hotspot.password
+            securityType: "WPA"
+            hidden: false
         }
 
         // 3. Connected Devices Section

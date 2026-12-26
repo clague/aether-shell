@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import Aether
 import Aether.Components
 import Aether.Config
 import Aether.I18n
@@ -20,6 +21,15 @@ PageBase {
     readonly property var ap: Nmcli.findNetwork(root.ssid)
     readonly property var details: Nmcli.wirelessDeviceDetails
     readonly property bool isActive: !!Nmcli.active && Nmcli.active.ssid === root.ssid
+    readonly property string keyMgmt: (Nmcli.savedSecurityFor(root.ssid) || "").trim().toLowerCase()
+    readonly property bool supportsPsk: root.keyMgmt === "wpa-psk" || root.keyMgmt === "sae"
+    readonly property bool canShareQr: root.ipLoaded && (root.supportsPsk || root.keyMgmt === "" || root.keyMgmt === "none" || root.keyMgmt === "owe")
+
+    // QR sharing state.
+    property bool showQr: false
+    property bool passwordLoaded: false
+    property bool loadingPassword: false
+    property string storedPassword: ""
 
     // Locally-edited IPv4 form state.
     property string ipMethod: "auto" // "auto" | "auto-dns" | "manual"
@@ -78,6 +88,27 @@ PageBase {
                 root.origAddress = addressField.text.trim();
                 root.origGateway = gatewayField.text.trim();
                 root.origDns = dnsField.text.trim();
+            }
+        });
+    }
+
+    function toggleQr(): void {
+        if (root.showQr) {
+            root.showQr = false;
+            return;
+        }
+        root.showQr = true;
+        if (!root.supportsPsk || root.passwordLoaded || root.loadingPassword)
+            return;
+        root.loadingPassword = true;
+        Nmcli.getWifiPassword(root.ssid, res => {
+            root.loadingPassword = false;
+            if (res && res.success) {
+                root.storedPassword = res.password || "";
+                root.passwordLoaded = true;
+            } else {
+                root.showQr = false;
+                Toaster.toast(Tr.tr("Could not read password"), res?.error || Tr.tr("Permission denied"), "lock", Toast.Error);
             }
         });
     }
@@ -149,6 +180,42 @@ PageBase {
             }
 
             ButtonBase {
+                id: shareQrBtn
+
+                visible: root.canShareQr
+                fillWidth: true
+                shapeMorph: true
+                isRound: true
+                inactiveColour: root.showQr ? Colours.palette.m3tertiaryContainer : Colours.palette.m3secondaryContainer
+                inactiveOnColour: root.showQr ? Colours.palette.m3onTertiaryContainer : Colours.palette.m3onSecondaryContainer
+
+                implicitWidth: shareQrLayout.implicitWidth + Tokens.padding.extraLarge * 2
+                implicitHeight: shareQrLayout.implicitHeight + Tokens.padding.medium * 2
+
+                onClicked: root.toggleQr()
+
+                ColumnLayout {
+                    id: shareQrLayout
+
+                    anchors.centerIn: parent
+                    spacing: 0
+
+                    MaterialIcon {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: "qr_code_2"
+                        color: shareQrBtn.onColour
+                        fontStyle: Tokens.font.icon.medium
+                    }
+
+                    StyledText {
+                        Layout.alignment: Qt.AlignHCenter
+                        text: root.showQr ? Tr.tr("Hide QR") : Tr.tr("Share QR")
+                        color: shareQrBtn.onColour
+                    }
+                }
+            }
+
+            ButtonBase {
                 id: disconnectBtn
 
                 visible: root.isActive
@@ -186,6 +253,18 @@ PageBase {
                     }
                 }
             }
+        }
+
+        // ---- Wi-Fi QR code sharing card --------------------------------------
+        WifiQrCard {
+            Layout.bottomMargin: Tokens.spacing.medium
+            visible: root.showQr
+            active: root.showQr
+            ssid: root.ssid
+            password: root.storedPassword
+            securityType: root.supportsPsk ? "WPA" : "nopass"
+            hidden: false
+            loading: root.supportsPsk && (!root.passwordLoaded || root.loadingPassword)
         }
 
         // ---- Connection info (only shows when active) ---------------------------------

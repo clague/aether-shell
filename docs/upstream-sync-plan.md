@@ -105,6 +105,7 @@ adapting them, and record provenance in `docs/provenance.md`.
 Progress (2026-12-26): low-risk OP fixes adopted directly into `main` before the larger
 backlog: `5a3d1223` Qt 6.12 HTTP/2 crash workaround + remote cover-art cache + collapsed menu
 hitbox fix, `aaa49f67` interface sizes down to 65%, `ce598aed` polkit password focus + IPC,
-`31f8ee0a` Hypr trailing refresh coalescing, and `f00511ba` overview screencopy detach before
-closing windows. Network/QR/802.1X, GlassRim, lock layout editor, AI/clipboard/voice, live
-wallpaper per-workspace pause, and installer commits remain undecided.
+`31f8ee0a` Hypr trailing refresh coalescing, `f00511ba` overview screencopy detach before
+closing windows, and `843f2fec` Wi-Fi/hotspot QR sharing in Nexus. Remaining OP feature areas:
+network/802.1X/VPN/hostname controls, GlassRim, lock layout editor, AI/clipboard/voice, live
+wallpaper per-workspace pause, lid-close keep-awake, and installer commits.

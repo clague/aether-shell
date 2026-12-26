@@ -350,6 +350,7 @@ QtObject {
         { kind: "page", page: 9, sub: 6, label: Tr.tr("Saved networks"), subtext: "", section: "", subTitle: Tr.tr("Saved networks"), kw: [] },
         { kind: "page", page: 9, sub: 7, label: Tr.tr("Wi-Fi Hotspot"), subtext: "", section: "", subTitle: Tr.tr("Wi-Fi Hotspot"), kw: [] },
         { kind: "row", page: 9, sub: 7, label: Tr.tr("Frequency band"), subtext: "", section: Tr.tr("Hotspot Settings"), subTitle: Tr.tr("Wi-Fi Hotspot"), kw: [] },
+        { kind: "row", page: 9, sub: 7, label: Tr.tr("Share QR code"), subtext: "", section: Tr.tr("Hotspot Settings"), subTitle: Tr.tr("Wi-Fi Hotspot"), kw: [] },
         { kind: "page", page: 10, sub: 0, label: Tr.tr("Power & idle"), subtext: Tr.tr("Idle timeouts, sleep and screen-off behaviour"), section: "", subTitle: "", kw: [] },
         { kind: "row", page: 10, sub: 0, label: Tr.tr("Inhibit sleep during audio"), subtext: Tr.tr("Keep system awake while media or music is playing"), section: Tr.tr("Idle & Sleep"), subTitle: Tr.tr("Power & idle"), kw: [] },
         { kind: "row", page: 10, sub: 0, label: Tr.tr("Inhibit sleep when plugged in"), subtext: Tr.tr("Keep system awake while charging on AC power"), section: Tr.tr("Idle & Sleep"), subTitle: Tr.tr("Power & idle"), kw: [] },
