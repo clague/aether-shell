@@ -44,6 +44,14 @@ QtObject {
             return;
         }
 
+        // Enterprise (802.1X) or password-protected networks with no saved profile
+        // need credentials up front; stay connected to the current network while
+        // the user fills them in.
+        if (Nmcli.needsNewPassword(network) || (Nmcli.isEnterpriseSecurity(network.security) && !Nmcli.hasSavedProfile(network.ssid))) {
+            root.askForPassword(network, session, onPasswordNeeded);
+            return;
+        }
+
         if (Nmcli.active && Nmcli.active.ssid !== network.ssid) {
             Nmcli.disconnectFromNetwork();
             Qt.callLater(() => {
@@ -63,13 +71,22 @@ QtObject {
      * @param session Optional Session object (for controlcenter - must have network property with showPasswordDialog and pendingNetwork)
      * @param onPasswordNeeded Optional callback function(network) called when password is needed (for bar popouts)
      */
+    function askForPassword(network, session, onPasswordNeeded): void {
+        if (session && session.network) {
+            session.network.showPasswordDialog = true;
+            session.network.pendingNetwork = network;
+        } else if (onPasswordNeeded) {
+            onPasswordNeeded(network);
+        }
+    }
+
     function connectToNetwork(network, session, onPasswordNeeded): void {
         if (!network) {
             return;
         }
 
         // Always listen for the outcome: a saved profile can hold a stale
-        // password (e.g. a phone hotspot that changed it), and that failure must
+        // password (e.g. a router whose password was changed), and that failure must
         // lead to the password dialog instead of silently doing nothing.
         Nmcli.connectToNetwork(network.ssid, "", network.bssid, result => {
             if (result.success) {
@@ -77,12 +94,7 @@ QtObject {
             }
 
             if (result.needsPassword) {
-                if (session && session.network) {
-                    session.network.showPasswordDialog = true;
-                    session.network.pendingNetwork = network;
-                } else if (onPasswordNeeded) {
-                    onPasswordNeeded(network);
-                }
+                root.askForPassword(network, session, onPasswordNeeded);
             } else if (result.notFound) {
                 Toaster.toast(Tr.tr("Network not found"), Tr.tr("%1 is out of range or not broadcasting").arg(network.ssid), "wifi_off");
             } else {

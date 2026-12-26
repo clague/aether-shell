@@ -62,12 +62,19 @@ ItemList {
 
         onClicked: {
             if (!modelData.active) {
-                NetworkConnection.handleConnect(modelData);
                 currentSelected = true;
                 root.networkSelected(modelData);
+                NetworkConnection.handleConnect(modelData, null, net => {
+                    network.currentSelected = false;
+                    root.nState.prefillNetworkSsid = net.ssid;
+                    root.nState.prefillNetworkHidden = false;
+                    root.nState.prefillNetworkSecurity = Nmcli.isEnterpriseSecurity(net.security) ? "wpa-eap" : (/SAE|WPA3/i.test(net.security || "") && !/WPA2/i.test(net.security || "") ? "sae" : "wpa-psk");
+                    root.nState.openSubPage(2);
+                });
             } else {
                 // Active network: open its detail/settings sub-page.
                 root.nState.selectedNetworkSsid = modelData.ssid;
+                root.nState.selectedConnectionUuid = Nmcli.resolveWifiUuid(modelData.ssid);
                 root.nState.networkDetailsFromSaved = false;
                 root.nState.openSubPage(3);
             }
@@ -95,6 +102,15 @@ ItemList {
             }
 
             target: root
+        }
+
+        Connections {
+            function onConnectionFailed(ssid: string): void {
+                if (ssid === network.modelData.ssid)
+                    network.currentSelected = false;
+            }
+
+            target: Nmcli
         }
 
         RowLayout {
@@ -152,7 +168,7 @@ ItemList {
                     id: iconComp
 
                     MaterialIcon {
-                        text: network.modelData.active ? "settings" : "lock"
+                        text: network.modelData.active ? "settings" : (network.modelData.isSecure ? "lock" : "lock_open")
                         color: network.modelData.active ? Colours.palette.m3primary : Colours.palette.m3onSurfaceVariant
                         fontStyle: Tokens.font.icon.medium
                         opacity: network.textOpacity

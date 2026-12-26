@@ -109,9 +109,11 @@ adapting them, and record provenance in `docs/provenance.md`.
   `82212d36`), dock edit mode (`5a1a12ac`), lock layout editor (`09e93286`, `2719ee7d`,
   `2f5f4e05`), overview drawer (`a2c2055c`, `bd060897`). Concept previews were rendered to
   `/tmp/opencode/visual-previews/` for review; regenerate them before picking a direction.
-- [ ] Remaining OP network work: advanced profile/802.1X/IP routing/VPN/hostname controls
-  (`d465bc58`), and any remaining simultaneous-hotspot polish; local nmcli hotspot backend
-  is kept and extended (no `create_ap` dependency).
+- [x] OP advanced network profiles (`d465bc58`, 2026-12-26): profile/802.1X/IP routing,
+  NM VPN/WireGuard import, hostname/networking controls and saved-connections view on top
+  of the local nmcli backend; local VPN provider and known-good hotspot code retained.
+- [ ] Remaining OP network polish (e.g. popout list height cap `55ca725a`); no `create_ap`
+  dependency.
 
 Progress (2026-12-26): low-risk OP fixes adopted directly into `main` before the larger
 backlog: `5a3d1223` Qt 6.12 HTTP/2 crash workaround + remote cover-art cache + collapsed menu

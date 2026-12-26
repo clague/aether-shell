@@ -9950,3 +9950,525 @@ msgstr "正在广播 '%1'，同时保持 Wi-Fi 连接（已连接 %2 台设备�
 #: modules/nexus/pages/network/HotspotPage.qml
 msgid "Turn your device into an Access Point (stays connected to Wi-Fi when supported)"
 msgstr "将设备变为接入点（硬件支持时保持 Wi-Fi 连接）"
+
+msgctxt "connection filter"
+msgid "All"
+msgstr "全部"
+
+msgctxt "connection filter"
+msgid "Other"
+msgstr "其他"
+
+msgctxt "connection type"
+msgid "Other"
+msgstr "其他"
+
+msgctxt "ipv6 configuration method"
+msgid "Ignore"
+msgstr "忽略"
+
+msgctxt "ethernet link negotiation"
+msgid "Manual"
+msgstr "手动"
+
+msgctxt "connection filter heading"
+msgid "Type"
+msgstr "类型"
+
+msgid "%1 • Connected"
+msgstr "%1 • 已连接"
+
+msgid "%1 • Connected (%2)"
+msgstr "%1 • 已连接 (%2)"
+
+msgid "%1 • Disconnected"
+msgstr "%1 • 未连接"
+
+msgid "2.4 GHz"
+msgstr "2.4 GHz"
+
+msgid "5 GHz"
+msgstr "5 GHz"
+
+msgid "Actively probe for this SSID when scanning"
+msgstr "扫描时主动探测此 SSID"
+
+msgid "Add wired profile"
+msgstr "添加有线配置"
+
+msgid "Addresses (CIDR)"
+msgstr "地址 (CIDR)"
+
+msgid "Advanced routing & DNS"
+msgstr "高级路由与 DNS"
+
+msgid "All NetworkManager interfaces are offline"
+msgstr "所有 NetworkManager 接口均已离线"
+
+msgid "Anonymous identity (optional)"
+msgstr "匿名身份（可选）"
+
+msgid "Authentication failed — check credentials"
+msgstr "认证失败——请检查凭据"
+
+msgid "Auto-negotiate"
+msgstr "自动协商"
+
+msgid "Auto-negotiate or force a specific speed and duplex"
+msgstr "自动协商或强制指定速率与双工"
+
+msgid "Autoconnect priority"
+msgstr "自动连接优先级"
+
+msgid "Available to all users"
+msgstr "所有用户可用"
+
+msgid "BSSID lock (optional)"
+msgstr "BSSID 锁定（可选）"
+
+msgid "Bond"
+msgstr "网卡绑定"
+
+msgid "Bridge"
+msgstr "桥接"
+
+msgid "Bring up this profile automatically when a cable is plugged in"
+msgstr "插入网线时自动启用此配置"
+
+msgid "Broadcast"
+msgstr "广播"
+
+msgid "CA certificate path (optional)"
+msgstr "CA 证书路径（可选）"
+
+msgid "Captive portal login required"
+msgstr "需要登录强制门户"
+
+msgid "Click Reveal to inspect or enter a new password to replace it"
+msgstr "点击“显示”查看或输入新密码替换"
+
+msgid "Client certificate is required for EAP-TLS"
+msgstr "EAP-TLS 需要客户端证书"
+
+msgid "Client certificate path"
+msgstr "客户端证书路径"
+
+msgid "Cloned MAC address"
+msgstr "克隆的 MAC 地址"
+
+msgid "Comma-separated, e.g. 192.168.1.50/24"
+msgstr "逗号分隔，例如 192.168.1.50/24"
+
+msgid "Comma-separated, e.g. 2001:db8::1/64"
+msgstr "逗号分隔，例如 2001:db8::1/64"
+
+msgid "Comma-separated, e.g. corp.local, home.arpa"
+msgstr "逗号分隔，例如 corp.local, home.arpa"
+
+msgid "Config format"
+msgstr "配置格式"
+
+msgid "Configure Ethernet power-on wake triggers"
+msgstr "配置以太网唤醒触发条件"
+
+msgid "Connected to a network without internet access"
+msgstr "已连接到无互联网访问的网络"
+
+msgid "Connection action failed"
+msgstr "连接操作失败"
+
+msgid "Connection deleted"
+msgstr "连接已删除"
+
+msgid "Could not update password"
+msgstr "无法更新密码"
+
+msgid "Create an additional profile (e.g. static IP or lab subnet)"
+msgstr "创建额外的配置（例如静态 IP 或实验室子网）"
+
+msgid "Custom MAC address"
+msgstr "自定义 MAC 地址"
+
+msgid "DNS search domains"
+msgstr "DNS 搜索域"
+
+msgid "Default"
+msgstr "默认"
+
+msgid "Domain suffix match (optional)"
+msgstr "域后缀匹配（可选）"
+
+msgid "Duplex"
+msgstr "双工"
+
+msgid "EAP authentication"
+msgstr "EAP 认证"
+
+msgid "Edit and click Update to change the saved password"
+msgstr "编辑后点击“更新”以更改已保存的密码"
+
+msgid "Editing"
+msgstr "编辑中"
+
+msgid "Enable"
+msgstr "启用"
+
+msgid "Enter a non-negative integer"
+msgstr "请输入非负整数"
+
+msgid "Enter a valid BSSID (AA:BB:CC:DD:EE:FF)"
+msgstr "请输入有效的 BSSID (AA:BB:CC:DD:EE:FF)"
+
+msgid "Enter a valid MAC address"
+msgstr "请输入有效的 MAC 地址"
+
+msgid "Enter an MTU >= 576"
+msgstr "请输入不小于 576 的 MTU"
+
+msgid "Enter the details below to manually connect to a Wi-Fi network, including hidden and Enterprise (802.1X) networks."
+msgstr "在下方输入详细信息以手动连接 Wi-Fi 网络，包括隐藏网络和企业级 (802.1X) 网络。"
+
+msgid "Enter valid IPv4 CIDR addresses"
+msgstr "请输入有效的 IPv4 CIDR 地址"
+
+msgid "Enter valid IPv6 CIDR addresses"
+msgstr "请输入有效的 IPv6 CIDR 地址"
+
+msgid "Ethernet settings saved"
+msgstr "以太网设置已保存"
+
+msgid "Fail the connection if addressing does not succeed"
+msgstr "地址配置失败时连接失败"
+
+msgid "Failed to create profile"
+msgstr "创建配置失败"
+
+msgid "Failed to save settings"
+msgstr "保存设置失败"
+
+msgid "Failed to update hostname"
+msgstr "更新主机名失败"
+
+msgid "Format: AA:BB:CC:DD:EE:FF"
+msgstr "格式：AA:BB:CC:DD:EE:FF"
+
+msgid "Full"
+msgstr "全双工"
+
+msgid "Half"
+msgstr "半双工"
+
+msgid "Hardware & link"
+msgstr "硬件与链路"
+
+msgid "Hide"
+msgstr "隐藏"
+
+msgid "Hide password"
+msgstr "隐藏密码"
+
+msgid "Hide search domains, static routes & routing flags"
+msgstr "隐藏搜索域、静态路由与路由标记"
+
+msgid "Higher numbers are preferred when multiple networks are in range"
+msgstr "范围内有多个网络时优先选择数值更高的配置"
+
+msgid "Higher numbers are preferred when multiple profiles match"
+msgstr "多个配置匹配时优先选择数值更高的配置"
+
+msgid "Hostname updated"
+msgstr "主机名已更新"
+
+msgid "IPv6 Addresses (CIDR)"
+msgstr "IPv6 地址 (CIDR)"
+
+msgid "Identity is required for 802.1X"
+msgstr "802.1X 需要身份标识"
+
+msgid "Ignore"
+msgstr "忽略"
+
+msgid "Ignore (hardware default)"
+msgstr "忽略（硬件默认）"
+
+msgid "Ignore automatic routes"
+msgstr "忽略自动路由"
+
+msgid "Ignore routes pushed by DHCP / router advertisements"
+msgstr "忽略 DHCP / 路由器通告推送的路由"
+
+msgid "Import"
+msgstr "导入"
+
+msgid "Import OpenVPN (.ovpn) or WireGuard (.conf) into NetworkManager"
+msgstr "将 OpenVPN (.ovpn) 或 WireGuard (.conf) 导入 NetworkManager"
+
+msgid "Import VPN config"
+msgstr "导入 VPN 配置"
+
+msgid "Import failed — check file path and format"
+msgstr "导入失败——请检查文件路径和格式"
+
+msgid "Importing..."
+msgstr "正在导入..."
+
+msgid "Inner authentication (Phase 2)"
+msgstr "内部认证（阶段 2）"
+
+msgid "Leave empty for automatic (default 1500)"
+msgstr "留空则自动（默认 1500）"
+
+msgid "Leave empty for automatic metric"
+msgstr "留空则自动选择跃点数"
+
+msgid "Leave empty to skip CA verification"
+msgstr "留空则跳过 CA 验证"
+
+msgid "Limited connectivity"
+msgstr "连接受限"
+
+msgid "Link negotiation"
+msgstr "链路协商"
+
+msgid "Link speed"
+msgstr "链路速率"
+
+msgid "MTU"
+msgstr "MTU"
+
+msgid "Magic packet"
+msgstr "魔术包"
+
+msgid "Manage Wi-Fi, Ethernet, VPN & other profiles"
+msgstr "管理 Wi-Fi、以太网、VPN 及其他配置"
+
+msgid "Metered connection"
+msgstr "按量计费连接"
+
+msgid "Multicast"
+msgstr "组播"
+
+msgid "Network name used to identify this device"
+msgstr "用于标识此设备的网络名称"
+
+msgid "Network settings saved"
+msgstr "网络设置已保存"
+
+msgid "NetworkManager VPN & WireGuard"
+msgstr "NetworkManager VPN 与 WireGuard"
+
+msgid "NetworkManager connection name"
+msgstr "NetworkManager 连接名称"
+
+msgid "Networking"
+msgstr "网络"
+
+msgid "Networking is disabled"
+msgstr "网络已禁用"
+
+msgid "Never use for default route"
+msgstr "永不作为默认路由"
+
+msgid "New profile name"
+msgstr "新配置名称"
+
+msgid "No (unmetered)"
+msgstr "否（不计费）"
+
+msgid "No NetworkManager VPN or WireGuard profiles"
+msgstr "没有 NetworkManager VPN 或 WireGuard 配置"
+
+msgid "No saved connections"
+msgstr "没有已保存的连接"
+
+msgid "Only route traffic for this network's subnet and static routes"
+msgstr "仅路由此网络子网和静态路由的流量"
+
+msgid "Open login"
+msgstr "打开登录页"
+
+msgid "Override the hardware MAC address for this profile"
+msgstr "为此配置覆盖硬件 MAC 地址"
+
+msgid "PHY activity"
+msgstr "物理层活动"
+
+msgid "Password is required"
+msgstr "需要密码"
+
+msgid "Password updated"
+msgstr "密码已更新"
+
+msgid "Path to .conf file"
+msgstr ".conf 文件路径"
+
+msgid "Path to .ovpn file"
+msgstr ".ovpn 文件路径"
+
+msgid "Path to PEM/DER/PKCS#12 certificate file"
+msgstr "PEM/DER/PKCS#12 证书文件路径"
+
+msgid "Permanent"
+msgstr "永久"
+
+msgid "Pin to a specific access point MAC address"
+msgstr "固定到指定的接入点 MAC 地址"
+
+msgid "Preserve"
+msgstr "保留"
+
+msgid "Private key is required for EAP-TLS"
+msgstr "EAP-TLS 需要私钥"
+
+msgid "Private key password (optional)"
+msgstr "私钥密码（可选）"
+
+msgid "Private key path"
+msgstr "私钥路径"
+
+msgid "Profile & behaviour"
+msgstr "配置与行为"
+
+msgid "Profile deleted"
+msgstr "配置已删除"
+
+msgid "Profile name cannot be empty"
+msgstr "配置名称不能为空"
+
+msgid "Require IPv4 addressing"
+msgstr "要求 IPv4 地址配置"
+
+msgid "Require IPv6 addressing"
+msgstr "要求 IPv6 地址配置"
+
+msgid "Restrict connection to 2.4 GHz or 5 GHz"
+msgstr "限制连接到 2.4 GHz 或 5 GHz"
+
+msgid "Reveal"
+msgstr "显示"
+
+msgid "Route metric"
+msgstr "路由跃点数"
+
+msgid "Saved connections"
+msgstr "已保存的连接"
+
+msgid "Saved password"
+msgstr "已保存的密码"
+
+msgid "Saving..."
+msgstr "正在保存..."
+
+msgid "Search domains, static routes, metric & routing flags"
+msgstr "搜索域、静态路由、跃点数及路由标记"
+
+msgid "Share this connection profile with all system users"
+msgstr "与所有系统用户共享此连接配置"
+
+msgid "Shared to other computers"
+msgstr "共享给其他计算机"
+
+msgid "Show password"
+msgstr "显示密码"
+
+msgid "Sign in through your browser to access the internet"
+msgstr "通过浏览器登录以访问互联网"
+
+msgid "Signal apps to limit background data usage"
+msgstr "通知应用限制后台数据用量"
+
+msgid "Stable random"
+msgstr "稳定随机"
+
+msgid "Static routes"
+msgstr "静态路由"
+
+msgid "System hostname"
+msgstr "系统主机名"
+
+msgid "Tap to edit"
+msgstr "点击编辑"
+
+msgid "This network uses 802.1X Enterprise authentication. Configure it in Nexus → Network → Add network."
+msgstr "此网络使用 802.1X 企业级认证。请在 Nexus → 网络 → 添加网络 中配置。"
+
+msgid "Tunnel"
+msgstr "隧道"
+
+msgid "Turn off to put all NetworkManager interfaces offline (airplane mode)"
+msgstr "关闭后会使所有 NetworkManager 接口离线（飞行模式）"
+
+msgid "Unicast"
+msgstr "单播"
+
+msgid "Update password"
+msgstr "更新密码"
+
+msgid "Updating..."
+msgstr "正在更新..."
+
+msgid "Use 'dest/prefix [gateway] [metric]' format"
+msgstr "使用 'dest/prefix [gateway] [metric]' 格式"
+
+msgid "Use letters, digits, and hyphens"
+msgstr "请使用字母、数字和连字符"
+
+msgid "Use permanent, randomized, or custom MAC for this network"
+msgstr "为此网络使用永久、随机或自定义 MAC 地址"
+
+msgid "Use system CA certificates"
+msgstr "使用系统 CA 证书"
+
+msgid "Username / Identity"
+msgstr "用户名 / 身份"
+
+msgid "VPN import failed"
+msgstr "VPN 导入失败"
+
+msgid "VPN imported"
+msgstr "VPN 已导入"
+
+msgid "VPN profile deleted"
+msgstr "VPN 配置已删除"
+
+msgid "Validate server certificate using system trust store"
+msgstr "使用系统信任存储验证服务器证书"
+
+msgid "WPA Enterprise (802.1X)"
+msgstr "WPA 企业版 (802.1X)"
+
+msgid "WPA/WPA2 Personal"
+msgstr "WPA/WPA2 个人版"
+
+msgid "WPA3 Personal (SAE)"
+msgstr "WPA3 个人版 (SAE)"
+
+msgid "Wake-on-LAN"
+msgstr "网络唤醒"
+
+msgid "Wi-Fi & security"
+msgstr "Wi-Fi 与安全"
+
+msgid "Wired profile created"
+msgstr "有线配置已创建"
+
+msgid "Wired profiles"
+msgstr "有线配置"
+
+msgid "Yes (metered)"
+msgstr "是（按量计费）"
+
+msgid "dest/prefix [gateway] [metric], comma-separated"
+msgstr "dest/prefix [gateway] [metric]，逗号分隔"
+
+msgid "e.g. 10.0.0.0/8 192.168.1.1 100 (comma-separated)"
+msgstr "例如 10.0.0.0/8 192.168.1.1 100（逗号分隔）"
+
+msgid "e.g. radius.example.edu"
+msgstr "例如 radius.example.edu"
+
+msgid "e.g. user@university.edu"
+msgstr "例如 user@university.edu"
+
+msgid "e.g. ~/vpn/work.ovpn or /etc/wireguard/wg0.conf"
+msgstr "例如 ~/vpn/work.ovpn 或 /etc/wireguard/wg0.conf"

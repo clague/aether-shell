@@ -16,8 +16,10 @@ ColumnLayout {
     required property PopoutState popouts
     property var network: null
     property bool isClosing: false
+    property bool showPassword: false
 
     readonly property bool shouldBeVisible: root.popouts.currentName === "wirelesspassword"
+    readonly property bool isEnterprise: !!root.network && Nmcli.isEnterpriseSecurity(root.network.security)
 
     property bool _isSidebarOpen: popouts.sidebarOpen && popouts.isHorizontal && popouts.currentSection === "end"
 
@@ -57,6 +59,7 @@ ColumnLayout {
 
         isClosing = true;
         passwordContainer.passwordBuffer = "";
+        root.showPassword = false;
         connectButton.connecting = false;
         connectButton.hasError = false;
         connectButton.text = Tr.tr("Connect");
@@ -240,8 +243,10 @@ ColumnLayout {
 
                 Layout.alignment: Qt.AlignHCenter
                 Layout.topMargin: Tokens.spacing.small
-                visible: connectButton.connecting || connectButton.hasError
+                visible: connectButton.connecting || connectButton.hasError || root.isEnterprise
                 text: {
+                    if (root.isEnterprise)
+                        return Tr.tr("This network uses 802.1X Enterprise authentication. Configure it in Nexus → Network → Add network.");
                     if (connectButton.hasError) {
                         return Tr.tr("Connection failed. Please check your password and try again.");
                     }
@@ -261,6 +266,7 @@ ColumnLayout {
 
                 property string passwordBuffer: ""
 
+                visible: !root.isEnterprise
                 objectName: "passwordContainer"
                 Layout.topMargin: Tokens.spacing.largeIncreased
                 Layout.fillWidth: true
@@ -386,11 +392,23 @@ ColumnLayout {
                     }
                 }
 
+                StyledText {
+                    anchors.centerIn: parent
+                    visible: root.showPassword && passwordContainer.passwordBuffer.length > 0
+                    text: passwordContainer.passwordBuffer
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.mono.medium
+                    elide: Text.ElideLeft
+                    width: parent.width - Tokens.padding.extraLarge * 3
+                    horizontalAlignment: Text.AlignHCenter
+                }
+
                 ListView {
                     id: charList
 
                     readonly property int fullWidth: count * (implicitHeight + spacing) - spacing
 
+                    visible: !root.showPassword
                     anchors.centerIn: parent
                     implicitWidth: fullWidth
                     implicitHeight: Tokens.font.body.medium.pointSize
@@ -465,6 +483,30 @@ ColumnLayout {
                         Anim {}
                     }
                 }
+
+                StyledRect {
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.rightMargin: Tokens.padding.small
+                    implicitWidth: implicitHeight
+                    implicitHeight: eyeIcon.implicitHeight + Tokens.padding.small
+                    radius: Tokens.rounding.full
+                    color: "transparent"
+
+                    StateLayer {
+                        color: Colours.palette.m3onSurface
+                        onClicked: root.showPassword = !root.showPassword
+                    }
+
+                    MaterialIcon {
+                        id: eyeIcon
+
+                        anchors.centerIn: parent
+                        text: root.showPassword ? "visibility_off" : "visibility"
+                        fontStyle: Tokens.font.icon.small
+                        color: Colours.palette.m3onSurfaceVariant
+                    }
+                }
             }
 
             RowLayout {
@@ -495,6 +537,7 @@ ColumnLayout {
                     inactiveColour: Colours.palette.m3primary
                     inactiveOnColour: Colours.palette.m3onPrimary
                     text: Tr.tr("Connect")
+                    visible: !root.isEnterprise
                     enabled: passwordContainer.passwordBuffer.length > 0 && !connecting
 
                     onClicked: {
