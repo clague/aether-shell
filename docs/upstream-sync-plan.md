@@ -120,7 +120,8 @@ hitbox fix, `aaa49f67` interface sizes down to 65%, `ce598aed` polkit password f
 `31f8ee0a` Hypr trailing refresh coalescing, `f00511ba` overview screencopy detach before
 closing windows, `843f2fec` Wi-Fi/hotspot QR sharing in Nexus, `0c01a533` virtual-output
 handling in display layouts, `8c87ec6d` launcher `=`/`?` prefixes routed to the local
-sidebar AI assistant, and `59164d21` lid-close keep-awake mode via logind inhibitor. Remaining
-OP feature areas: advanced network/802.1X/VPN/hostname controls, AI/clipboard/voice,
-live wallpaper per-workspace pause, multi-monitor workspace distribution, UI visual pass
-(on hold), and installer commits.
+sidebar AI assistant, `59164d21` lid-close keep-awake mode via logind inhibitor, and the
+advanced network/802.1X/VPN/hostname controls. Also adopted `19674efe` monitor hotplug
+reconciliation and the applicable `418ca6c7` audio/bar/dock fixes. Remaining OP feature
+areas: AI/clipboard/voice, live wallpaper per-workspace pause, multi-monitor workspace
+distribution, UI visual pass (on hold), and installer commits.

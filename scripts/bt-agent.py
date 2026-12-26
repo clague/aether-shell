@@ -190,7 +190,7 @@ class BluezAgent(dbus.service.Object):
         super().__init__(bus, AGENT_PATH)
         self._bridge = bridge
 
-    @dbus.service.method("org.bluez.Agent1", in_signature="os", out_signature="")
+    @dbus.service.method("org.bluez.Agent1", in_signature="ou", out_signature="")
     def RequestConfirmation(self, device, passkey):
         """Ask user to confirm a numeric passkey for pairing."""
         name = get_device_name(device)

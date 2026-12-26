@@ -54,17 +54,25 @@ PageBase {
             label: Tr.trCtx("Output", "audio output")
             valueLabel: Strings.percentOne(value)
             value: Audio.volume
+            maxValue: GlobalConfig.services.maxVolume
             enabled: !Audio.muted
             onMoved: v => Audio.setVolume(v)
             onReleased: v => Audio.playEffectTick()
         }
 
         ToggleRow {
+            id: outputMuteToggle
+
             text: Tr.trCtx("Muted", "audio output muted")
 
-            checked: Audio.muted
-
             onToggled: Audio.setStreamMuted(Audio.sink, checked)
+
+            Binding {
+                target: outputMuteToggle
+                property: "checked"
+                value: Audio.muted
+                restoreMode: Binding.RestoreBinding
+            }
         }
 
         AudioDeviceList {
@@ -201,8 +209,9 @@ PageBase {
                             CustomMouseArea {
                                 function onWheel(event: WheelEvent): void {
                                     const step = GlobalConfig.services.audioIncrement;
+                                    const maxVol = GlobalConfig.services.maxVolume;
                                     if (event.angleDelta.y > 0)
-                                        Audio.setSinkTrimVolume(memberCard.modelData, Math.min(1.5, memberCard.curVolume + step));
+                                        Audio.setSinkTrimVolume(memberCard.modelData, Math.min(maxVol, memberCard.curVolume + step));
                                     else if (event.angleDelta.y < 0)
                                         Audio.setSinkTrimVolume(memberCard.modelData, Math.max(0, memberCard.curVolume - step));
                                 }
@@ -218,8 +227,8 @@ PageBase {
                                     implicitHeight: parent.implicitHeight
 
                                     radius: Tokens.rounding.small
-                                    value: memberCard.curVolume
-                                    onInteraction: v => Audio.setSinkTrimVolume(memberCard.modelData, v)
+                                    value: GlobalConfig.services.maxVolume > 0 ? Math.max(0, Math.min(1, memberCard.curVolume / GlobalConfig.services.maxVolume)) : 0
+                                    onInteraction: v => Audio.setSinkTrimVolume(memberCard.modelData, v * GlobalConfig.services.maxVolume)
                                 }
                             }
                         }
@@ -278,17 +287,25 @@ PageBase {
             label: Tr.trCtx("Input", "audio input")
             valueLabel: Strings.percentOne(value)
             value: Audio.sourceVolume
+            maxValue: GlobalConfig.services.maxVolume
             enabled: !Audio.sourceMuted
             onMoved: v => Audio.setSourceVolume(v)
             onReleased: v => Audio.playEffectTick()
         }
 
         ToggleRow {
+            id: inputMuteToggle
+
             text: Tr.trCtx("Muted", "audio input muted")
 
-            checked: Audio.sourceMuted
-
             onToggled: Audio.setStreamMuted(Audio.source, checked)
+
+            Binding {
+                target: inputMuteToggle
+                property: "checked"
+                value: Audio.sourceMuted
+                restoreMode: Binding.RestoreBinding
+            }
         }
 
         AudioDeviceList {

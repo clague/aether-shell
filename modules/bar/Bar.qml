@@ -197,7 +197,7 @@ Item {
                 Audio.incrementVolume();
             else if (angleDelta.y < 0)
                 Audio.decrementVolume();
-        } else if (Config.bar.scrollActions.brightness) {
+        } else if ((isHorizontal ? pos >= screen.width / 2 : pos >= screen.height / 2) && Config.bar.scrollActions.brightness) {
             // Brightness scroll on bottom half
             const monitor = Brightness.getMonitorForScreen(screen);
             if (monitor) {

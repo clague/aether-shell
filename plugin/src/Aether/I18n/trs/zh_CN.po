@@ -10472,3 +10472,27 @@ msgstr "例如 user@university.edu"
 
 msgid "e.g. ~/vpn/work.ovpn or /etc/wireguard/wg0.conf"
 msgstr "例如 ~/vpn/work.ovpn 或 /etc/wireguard/wg0.conf"
+
+msgid "Could not apply display profile"
+msgstr "无法应用显示配置"
+
+msgid "Display fallback restored"
+msgstr "显示回退已恢复"
+
+msgid "Display restored"
+msgstr "显示已恢复"
+
+msgid "Emergency Display Rescue"
+msgstr "紧急显示恢复"
+
+msgid "External monitor disconnected, restored %1"
+msgstr "外接显示器已断开，已恢复 %1"
+
+msgid "Recovered active display output"
+msgstr "已恢复活动显示输出"
+
+msgid "Restored laptop screen"
+msgstr "已恢复笔记本屏幕"
+
+msgid "Using saved layout \"%1\""
+msgstr "正在使用已保存的布局“%1”"

@@ -40,6 +40,8 @@ Singleton {
     property bool combinedSinkEnabled: false
     property var combinedSinkMembers: []
     property var sinkVolumeTrims: ({})
+    property bool _autoSelectCombined: false
+    property var _trimsRestored: ({})
     readonly property string combinedModuleName: "aether_combined"
     readonly property PwNode combinedSinkNode: sinks.find(s => s && s.name === combinedModuleName) ?? null
     readonly property bool isCombinedSinkActive: combinedSinkNode !== null
@@ -166,8 +168,27 @@ Singleton {
         });
     }
 
+    function applySavedSinkTrims(): void {
+        if (!combinedSinkEnabled || !routingStateLoaded)
+            return;
+        for (const s of sinks) {
+            if (!s?.ready || !s?.audio || s.name === combinedModuleName)
+                continue;
+            if (!combinedSinkMembers.includes(s.name))
+                continue;
+            if (_trimsRestored[s.name])
+                continue;
+            const saved = sinkVolumeTrims[s.name];
+            if (typeof saved === "number" && !isNaN(saved)) {
+                s.audio.volume = Math.max(0, Math.min(GlobalConfig.services.maxVolume, saved));
+            }
+            _trimsRestored[s.name] = true;
+        }
+    }
+
     function rebuildCombinedSink(): void {
         if (!combinedSinkEnabled) {
+            _autoSelectCombined = false;
             unloadCombinedModules(null);
             return;
         }
@@ -180,11 +201,15 @@ Singleton {
         }
 
         if (activeMembers.length >= 2) {
+            applySavedSinkTrims();
             const slavesStr = activeMembers.join(",");
+            _autoSelectCombined = false;
             unloadCombinedModules(() => {
+                _autoSelectCombined = true;
                 runAudioCommand(["pactl", "load-module", "module-combine-sink", `sink_name=${combinedModuleName}`, `slaves=${slavesStr}`, "sink_properties=device.description=Combined Output"], null);
             });
         } else {
+            _autoSelectCombined = false;
             unloadCombinedModules(null);
         }
     }
@@ -379,10 +404,13 @@ Singleton {
             metaProc.exec(["pw-metadata", "-n", "default"]);
 
         if (root.combinedSinkEnabled && root.routingStateLoaded) {
+            root.applySavedSinkTrims();
             const comb = newSinks.find(s => s && s.name === root.combinedModuleName);
-            if (comb && root.sink?.name !== root.combinedModuleName) {
-                root.setAudioSink(comb);
-            } else if (!comb) {
+            if (comb && root._autoSelectCombined) {
+                root._autoSelectCombined = false;
+                if (root.sink?.name !== root.combinedModuleName)
+                    root.setAudioSink(comb);
+            } else if (!comb && root._autoSelectCombined) {
                 root.rebuildCombinedSink();
             }
         }
