@@ -13,15 +13,19 @@ Scope {
     readonly property bool hasFullscreen: Hypr.hasFullscreenWindow(Hypr.focusedMonitor)
 
     function toggleClipboard(tab: string): void {
-        const screenState = ShellState.forActive();
-        if (!screenState)
-            return;
-        if (screenState.clipboard && Visibilities.initialClipboardTab === tab) {
-            screenState.clipboard = false;
+        if (GlobalConfig.aether.variants.clipboard === AetherVariant.Op) {
+            const screenState = ShellState.forActive();
+            if (!screenState)
+                return;
+            if (screenState.clipboard && Visibilities.initialClipboardTab === tab) {
+                screenState.clipboard = false;
+            } else {
+                Visibilities.initialClipboardTab = tab;
+                screenState.clipboard = true;
+            }
             return;
         }
-        Visibilities.initialClipboardTab = tab;
-        screenState.clipboard = true;
+        root.toggleLauncher(tab);
     }
 
     function toggleLauncher(mode: string): void {
@@ -216,7 +220,7 @@ Scope {
     CustomShortcut {
         // qmllint enable unresolved-type
         name: "clipboard"
-        description: "Toggle clipboard manager"
+        description: "Open clipboard history"
         onPressed: root.toggleClipboard("clipboard")
     }
 

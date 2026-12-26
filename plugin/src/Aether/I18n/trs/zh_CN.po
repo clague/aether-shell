@@ -10691,3 +10691,15 @@ msgstr "通知已屏蔽"
 
 msgid "Silent • Notification center only"
 msgstr "静音 • 仅通知中心"
+
+msgid "Clipboard implementation"
+msgstr "剪贴板实现"
+
+msgid "Launcher panel"
+msgstr "启动器面板"
+
+msgid "Native window"
+msgstr "独立窗口"
+
+msgid "Use the launcher clipboard list or the standalone clipboard window"
+msgstr "使用启动器剪贴板列表或独立剪贴板窗口"

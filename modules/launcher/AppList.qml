@@ -47,6 +47,8 @@ StyledListView {
             Schemes.reload();
         if (state === "emoji")
             Emojis.reload();
+        if (state === "clipboard")
+            Clipboard.reload();
         if (state !== "scheme" && state !== "variant")
             Colours.showPreview = false;
     }
@@ -75,7 +77,7 @@ StyledListView {
 
         const prefix = GlobalConfig.launcher.actionPrefix;
         if (text.startsWith(prefix)) {
-            const actionPrefixes = ["calc", "scheme", "variant", "emoji", "windows", "theme"];
+            const actionPrefixes = GlobalConfig.aether.variants.clipboard === AetherVariant.Op ? ["calc", "scheme", "variant", "emoji", "windows", "theme"] : ["calc", "scheme", "variant", "emoji", "clipboard", "windows", "theme"];
             for (const action of actionPrefixes)
                 if (text.startsWith(`${prefix}${action} `))
                     return action;
@@ -160,6 +162,16 @@ StyledListView {
                 const prefix = GlobalConfig.launcher.actionPrefix;
                 const queryText = text.slice((prefix + "emoji ").length).toLowerCase();
                 return Emojis.search(queryText);
+            }
+        case "clipboard":
+            {
+                const prefix = GlobalConfig.launcher.actionPrefix;
+                const queryText = text.slice((prefix + "clipboard ").length).toLowerCase();
+                if (!queryText)
+                    return Clipboard.getSortedItems();
+                return Clipboard.items.filter(function (item) {
+                    return item.preview.toLowerCase().includes(queryText);
+                });
             }
         case "windows":
             return Windows.items;
@@ -279,6 +291,13 @@ StyledListView {
 
             PropertyChanges {
                 root.delegate: emojiItem
+            }
+        },
+        State {
+            name: "clipboard"
+
+            PropertyChanges {
+                root.delegate: clipItem
             }
         },
         State {
@@ -499,6 +518,14 @@ StyledListView {
         id: emojiItem
 
         EmojiItem {
+            list: root
+        }
+    }
+
+    Component {
+        id: clipItem
+
+        ClipItem {
             list: root
         }
     }

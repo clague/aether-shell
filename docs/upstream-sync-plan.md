@@ -143,7 +143,8 @@ adapting them, and record provenance in `docs/provenance.md`.
   `WallpaperPauser`/video engine instead of adding OP's second wallpaper implementation.
 - [x] Clipboard manager (`f32c5306`, `0a709667`, `4a7675a2`, `2f05082d`, `5719f3e5`,
   `be82f34e`): native searchable history/emoji modal, image previews, delete/copy and
-  Nexus Services > Clipboard settings.
+  Nexus Services > Clipboard settings. Optional via `aether.variants.clipboard`; default
+  `Midnight` keeps the launcher clipboard panel, `Op` selects the standalone window.
 - [x] Per-app notification controls (`f2fce464`): block/popup rules in Notifications.
 - [x] ~~Voice typing~~ removed on 2026-12-26: the user decided dictation belongs to the input
   method; do not re-import it from OP.
@@ -160,8 +161,9 @@ sidebar AI assistant, `59164d21` lid-close keep-awake mode via logind inhibitor,
 advanced network/802.1X/VPN/hostname controls. Also adopted `19674efe` monitor hotplug
 reconciliation and the applicable `418ca6c7` audio/bar/dock fixes. Multi-monitor workspace
 distribution (`1133b3f7` + `418ca6c7` gestures), notification click activation, live wallpaper
-per-workspace pause, the native clipboard manager, per-app notification controls and the
-remaining dock edge/scale fixes were added on 2026-12-26. Voice typing was removed the same
-day because dictation belongs to the input method. Remaining OP areas: UI visual pass (on
-hold), installer/packaging commits (skipped), and full chat-AI upgrades that were not part of
-the approved batch.
+per-workspace pause, per-app notification controls and the remaining dock edge/scale fixes
+were added on 2026-12-26. Voice typing was removed the same day because dictation belongs to
+the input method; the clipboard manager is optional, with the launcher panel as the default
+and the native window selectable in Nexus. Remaining OP areas: UI visual pass (on hold),
+installer/packaging commits (skipped), and full chat-AI upgrades that were not part of the
+approved batch.

@@ -460,15 +460,13 @@ drive_shell() {
         sleep 0.4
     done
 
-    check_ipc launcher openEmoji
-    sleep 1.2
-    check_ipc drawers toggle launcher
-    sleep 0.4
+    for mode in openEmoji openClipboard; do
+        check_ipc launcher "$mode"
+        sleep 1.2
+        check_ipc drawers toggle launcher
+        sleep 0.4
+    done
 
-    check_ipc launcher openClipboard
-    sleep 1.2
-    check_ipc clipboard toggle
-    sleep 0.4
     check_ipc clipboard toggle
     sleep 1.0
     check_ipc clipboard toggle

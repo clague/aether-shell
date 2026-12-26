@@ -44,10 +44,13 @@ class AetherVariants : public settings::ObjectNode {
     // modules/overview/, two designs of the same thing (T44).
     CONFIG_GLOBAL_ENUM_PROPERTY(AetherVariant, overview, AetherVariant::Midnight)
 
-    // The sixth entry, which is exactly D4's stated cap. MiDnight's dock is a bar section
-    // (bar.dock), OP's a separate auto-hiding panel (dock.*). Same purpose, different objects,
-    // and wanting both at once is redundant UI -- which is what makes it a variant.
+    // MiDnight's dock is a bar section (bar.dock), OP's a separate auto-hiding panel
+    // (dock.*). Same purpose, different objects, and wanting both at once is redundant UI.
     CONFIG_GLOBAL_ENUM_PROPERTY(AetherVariant, dock, AetherVariant::Midnight)
+
+    // MiDnight's clipboard view is a mode of the launcher; OP's is a standalone modal.
+    // Default to the launcher panel, with the native window available per-user.
+    CONFIG_GLOBAL_ENUM_PROPERTY(AetherVariant, clipboard, AetherVariant::Midnight)
 };
 
 // Window screenshots are presented with a frame. Follow the compositor by default; the

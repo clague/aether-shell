@@ -444,6 +444,7 @@ QtObject {
         { kind: "row", page: 15, sub: 6, label: Tr.tr("Auto-start on launch"), subtext: Tr.tr("Enable Quick Share when the shell starts"), section: Tr.tr("Startup"), subTitle: Tr.tr("Quick Share"), kw: [] },
         { kind: "row", page: 15, sub: 6, label: Tr.tr("Enable Quick Share"), subtext: "", section: Tr.tr("Status"), subTitle: Tr.tr("Quick Share"), kw: [] },
         { kind: "page", page: 15, sub: 7, label: Tr.tr("Clipboard"), subtext: "", section: "", subTitle: Tr.tr("Clipboard"), kw: [] },
+        { kind: "row", page: 15, sub: 7, label: Tr.tr("Clipboard implementation"), subtext: Tr.tr("Use the launcher clipboard list or the standalone clipboard window"), section: Tr.tr("Implementation"), subTitle: Tr.tr("Clipboard"), kw: [] },
         { kind: "row", page: 15, sub: 7, label: Tr.tr("Show keyboard hints"), subtext: Tr.tr("Display the shortcut guide at the bottom of the clipboard window"), section: Tr.tr("Behaviour"), subTitle: Tr.tr("Clipboard"), kw: [] },
         { kind: "row", page: 15, sub: 7, label: Tr.tr("Clear search on close"), subtext: Tr.tr("Reset the search field whenever the clipboard closes"), section: Tr.tr("Behaviour"), subTitle: Tr.tr("Clipboard"), kw: [] },
         { kind: "row", page: 15, sub: 7, label: Tr.tr("Auto-focus search"), subtext: Tr.tr("Focus the search field when the clipboard opens"), section: Tr.tr("Behaviour"), subTitle: Tr.tr("Clipboard"), kw: [] },

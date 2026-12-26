@@ -2,11 +2,22 @@ import QtQuick
 import QtQuick.Layouts
 import Aether.Config
 import Aether.I18n
+import qs.components.controls
 import qs.services
 import qs.modules.nexus.common
 
 PageBase {
     id: root
+
+    // Ordered to match config::AetherVariant (Midnight, Op)
+    readonly property list<MenuItem> viewItems: [
+        MenuItem {
+            text: Tr.tr("Launcher panel")
+        },
+        MenuItem {
+            text: Tr.tr("Native window")
+        }
+    ]
 
     title: Tr.tr("Clipboard")
 
@@ -20,6 +31,24 @@ PageBase {
 
         SectionHeader {
             first: true
+            text: Tr.tr("Implementation")
+        }
+
+        SelectRow {
+            first: true
+            last: true
+            label: Tr.tr("Clipboard implementation")
+            subtext: Tr.tr("Use the launcher clipboard list or the standalone clipboard window")
+            configNode: GlobalConfig.aether.variants
+            propertyName: "clipboard"
+            menuItems: root.viewItems
+            active: root.viewItems[GlobalConfig.aether.variants.clipboard === AetherVariant.Op ? 1 : 0]
+            onSelected: item => {
+                GlobalConfig.aether.variants.clipboard = root.viewItems.indexOf(item) === 1 ? AetherVariant.Op : AetherVariant.Midnight;
+            }
+        }
+
+        SectionHeader {
             text: Tr.tr("Behaviour")
         }
 

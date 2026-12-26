@@ -46,7 +46,7 @@ Searcher {
             if (command[0] === "toggleTransparency" || (command[0] === "autocomplete" && command[1] === "transparency")) {
                 list.screenState.launcher = false;
                 Colours.toggleTransparency(true);
-            } else if (command[0] === "clipboard" || (command[0] === "autocomplete" && command[1] === "clipboard")) {
+            } else if (GlobalConfig.aether.variants.clipboard === AetherVariant.Op && (command[0] === "clipboard" || (command[0] === "autocomplete" && command[1] === "clipboard"))) {
                 list.screenState.launcher = false;
                 Visibilities.initialClipboardTab = "clipboard";
                 list.screenState.clipboard = true;
