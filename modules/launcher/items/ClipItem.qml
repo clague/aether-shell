@@ -13,6 +13,8 @@ Item {
     required property var modelData
     required property var list
 
+    readonly property bool imageReady: root.modelData?.isImage ? Clipboard.cachedIds[String(root.modelData?.id)] === true : false
+
     function clicked() {
         if (!root.modelData)
             return;
@@ -76,7 +78,8 @@ Item {
                     const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
                     return Qt.size(imagePreview.width * dpr, imagePreview.height * dpr);
                 }
-                source: imagePreview.imagePath.length > 0 ? "file://" + imagePreview.imagePath : ""
+                source: root.imageReady ? "file://" + imagePreview.imagePath : ""
+                cache: false
             }
         }
 
