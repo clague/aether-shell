@@ -7,6 +7,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import Aether.Config
+import Aether.Services
+import qs.services
 import qs.utils
 
 Singleton {
@@ -26,16 +28,22 @@ Singleton {
     function recalculate() {
         let newPaused = false;
         let reason = "None";
+        const monitor = Hyprland.focusedMonitor;
 
         // Rule #0 — Manual / Config Pause
         if (GlobalConfig.background.videoWallpaperPaused || manualPause) {
             newPaused = true;
             reason = "Manual / Config Pause";
+        } else if (SessionManager.locked) {
+            newPaused = true;
+            reason = "Session locked";
+        } else if (Hypr.hasFullscreenWindow(monitor)) {
+            newPaused = true;
+            reason = "Fullscreen window";
         } else if (pauseOnBattery && UPower.onBattery) {
             newPaused = true;
             reason = "Battery";
         } else if (pauseOnWindowOverlap) {
-            const monitor = Hyprland.focusedMonitor;
             const ws = monitor && monitor.activeWorkspace ? monitor.activeWorkspace : Hyprland.focusedWorkspace;
 
             if (ws) {
@@ -145,6 +153,14 @@ Singleton {
         }
 
         target: UPower
+    }
+
+    Connections {
+        function onLockedChanged() {
+            recalcTimer.restart();
+        }
+
+        target: SessionManager
     }
 
     Timer {
