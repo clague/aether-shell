@@ -1,0 +1,93 @@
+# Upstream sync plan (caelestia + OP)
+
+Snapshot: 2026-12-26, after fetching `caelestia`, `midnight`, `op`.
+
+- `caelestia/main` is at `6dfba122`; last imported point is upstream `b51fdb35`
+  (cherry-picked here as `f2f45b81` and `8dca7e48`), so 74 upstream commits are pending.
+- `caelestia/stable` is `v2.6.0` (`e357dfb2`), 32 commits behind `caelestia/main`.
+- `midnight/main` is unchanged at `f4ade958` and already merged.
+- `op/main` has only docs/packaging after our last imports. Its large feature work is on the
+  unmerged `op/sync-upstream-latest` branch (`f00511ba`, 68 commits since `73f46e49`).
+
+Rules for every step:
+
+1. Never merge or cherry-pick upstream wholesale. Port into the Aether tree one logical change
+   at a time; upstream `Caelestia` paths/namespaces map to `Aether`.
+2. Keep Aether-owned features (`aether.features`, `aether.variants`, CLI, Doctor, QuickShare,
+   Qt theme, screenshot editor, MiDnight/OP imports) unless a step explicitly replaces one.
+3. Every step gets its own small commit(s), tests where possible, and a provenance row when a
+   file is newly imported or substantially taken from upstream.
+4. Run `./tools/verify.sh` before closing a step. Do not batch unrelated upstream areas.
+
+## Caelestia phases
+
+### C1 — Hyprland 0.57 compatibility (do first)
+
+- `40bb89f2` Hyprland 0.57 workspace addresses/API, adapted to Aether's custom bar,
+  area picker, window info, notifications and Hypr helpers.
+- `374d3ce3` keep-awake disables idle monitors directly instead of trusting an inhibitor.
+- `e2548b68` caps/num lock binds: `transparent` + `submap_universal`.
+
+This is independent of `caelestia-lib` and matches the installed Hyprland 0.57.2.
+
+### C2 — v2.6.0-era fixes and features (before the architecture batch)
+
+Port selectively, keeping custom models where they already exist:
+
+- Lock: `f6fd2ae2` generic face auth + Visage, `e357dfb2` `lock.enabled`/`lock.hidden`,
+  `a1cceed4` PAM messages, `ef5f7656`/`179c6203` lock restore state.
+- Small fixes: `72f60b1d`, `cb43fc71`, `fb870e26` Bluetooth; `0e6da612` invalid Hypr JSON;
+  `284d111f` `LANGUAGE`; `6e6577dd` nmcli proc cleanup; `fd630ffe` dashboard clamp;
+  `466aaaf5` battery wrap; `872554e6` sidebar state; `e2d12b9c` utilities lerp;
+  `a1a2be81`/`18e5e002` shaders; `9a60cc0b`/`77a7e1e7` image cache.
+- Additive/config: `08a82412` OSD settings, `df1bf2a5` screen rounding, `7188d480` visualiser
+  center gap, `b9a15ba9` GameMode options only after deciding ours vs upstream map.
+- Video wallpapers `019bda23`/`795e4350`/`7007350c`: port behaviour into the existing
+  `WallpaperPauser` rather than adding a second pause stack.
+
+### C3 — post-v2.6.0 architecture batch (do not mix with C2)
+
+Each is its own decision/branch:
+
+- `caelestia-lib` dependency + CMake macros + Qt 6.10 (`691289d4`, `d80556bc`, `ffd9b9cf`,
+  `dd7414e2`): requires packaging the new library for AUR/Nix and keeping our version logic.
+- C++ Scheme/Wallpapers (`d7da41fd`, `a16c9a39`, `2db5a09b`, `23152036`): overlaps the heavily
+  modified `services/Colours.qml`/`Wallpapers.qml`, tree-wide `Colours.` consumers, CLI scheme
+  state, and moves `paths.wallpaperDir`/`services.smartScheme` to lib config.
+- Notifications C++ rewrite (`db5a1e57`..`6dfba122`): overlaps Aether/MiDnight notification UI.
+- FileDialog rewrite (`039ff5c8`): overlaps modified `components/filedialog` and raises Qt to
+  6.10.
+- Region picker/annotations (`de243690`, `94e2e4b4`, `5eed782b`): overlaps the existing
+  `modules/screenshoteditor` + `modules/areapicker` + CLI screenshot flow.
+- Recorder lib state (`8b3ba15e`) and internal IPC registry (`4a11471f`): needs CLI record
+  protocol alignment (`record start|stop|toggle-pause`) and QML call-site review.
+
+Skip/adapt separately: upstream CI workflows and removal of
+`scripts/qml-lint-conventions.py` (our gate owns that script).
+
+## OP phases
+
+### OP0 — monitor `op/main`
+
+`op/main` has no new feature code for us; it only has README/AUR/installer/doc changes.
+Do not import: they conflict with Aether's own packaging and D10 (pattern lock).
+
+### OP1 — triage `op/sync-upstream-latest`
+
+Treat this branch as a feature backlog, not an upstream merge. Start only after C1/C2 so the
+Hyprland 0.57 and config base is stable. Order candidates by isolation:
+
+1. Network/security features (native polkit dialog, Wi-Fi/hotspot QR sharing, nmtui-grade
+   profile/802.1X/VPN controls): useful, but must be ported on top of Aether's audited Wi-Fi,
+   hotspot and credential code; one feature per commit.
+2. UI features (GlassRim, dock ripple/edit mode, lock layout editor, overview drawer): high
+   visual/feature overlap with Aether's variants and screenshot/lock work; evaluate only after
+   C2/C3 decisions.
+3. AI/launcher/clipboard/voice: overlaps Aether's AI endpoint/security work and existing
+   clipboard; require explicit product decision and security review.
+4. Wallpapers/live wallpapers/per-workspace pause: wait for the C3 scheme/wallpaper decision
+   and keep a single wallpaper engine.
+5. Docs/installer/dist commits: skip; Aether has its own packaging.
+
+Use a separate `sync/op/<date>` branch, `git cherry-pick -x` only for selected commits after
+adapting them, and record provenance in `docs/provenance.md`.
