@@ -4,13 +4,22 @@ _aether() {
     if (( CURRENT == 1 )); then
         return
     fi
-    local -a req candidates
-    local out
+    local -a req matches
+    local out value desc
     req=("${words[@]:1:$((CURRENT - 1))}")
-    out=$(command aether __complete -- "${req[@]}" 2>/dev/null)
+    out=$(command aether __complete --descriptions -- "${req[@]}" 2>/dev/null)
     if [[ -n $out ]]; then
-        candidates=("${(@f)out}")
-        compadd -a candidates
+        while IFS=$'\t' read -r value desc; do
+            [[ -z $value ]] && continue
+            value=${value//:/\\:}
+            if [[ -n $desc ]]; then
+                desc=${desc//:/\\:}
+                matches+=("${value}:${desc}")
+            else
+                matches+=("$value")
+            fi
+        done <<< "$out"
+        _describe 'aether' matches
     else
         _files
     fi

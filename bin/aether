@@ -56,9 +56,12 @@ def main() -> None:
         from aether_cli.subcommands.completion import complete
 
         words = sys.argv[2:]
+        descriptions = bool(words[:1] == ["--descriptions"])
+        if descriptions:
+            words = words[1:]
         if words[:1] == ["--"]:
             words = words[1:]
-        for candidate in complete(words):
+        for candidate in complete(words, descriptions=descriptions):
             print(candidate)
         return
 

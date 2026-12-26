@@ -18,16 +18,16 @@ COMPLETION_FILES = {
     "zsh": "_aether",
     "fish": "aether.fish",
 }
-DOCTOR_FIXES = (
-    "rfkill",
-    "btagent",
-    "polkit",
-    "portal",
-    "audio",
-    "crashes",
-    "forget",
-    "keep",
-)
+DOCTOR_FIXES = {
+    "rfkill": "unblock Wi-Fi and Bluetooth radios",
+    "btagent": "start the Bluetooth pairing helper",
+    "polkit": "start a polkit authentication agent",
+    "portal": "restart screen-share portals",
+    "audio": "restart PipeWire and WirePlumber",
+    "crashes": "dismiss recent crashes",
+    "forget": "forget a leftover Wi-Fi profile",
+    "keep": "keep a leftover Wi-Fi profile",
+}
 
 
 def _subparser_action(parser: ArgumentParser):
@@ -75,33 +75,43 @@ def _is_scheme_setter(parser: ArgumentParser) -> bool:
 
 def _option_choices(
     parser: ArgumentParser, action, option_values: dict[str, str]
-) -> list[str]:
+) -> list[tuple[str, str]]:
     dest = getattr(action, "dest", "")
     if _is_scheme_setter(parser):
         if dest == "name":
-            return _scheme_names()
+            return [
+                (
+                    name,
+                    "derive colours from the current wallpaper"
+                    if name == "dynamic"
+                    else "colour scheme",
+                )
+                for name in _scheme_names()
+            ]
         if dest == "flavour":
             names = _scheme_names()
             name = option_values.get("name") or _current_scheme_name()
             if name not in names:
                 name = _current_scheme_name()
             try:
-                return sorted(get_scheme_flavours(name))
+                flavours = sorted(get_scheme_flavours(name))
             except OSError:
                 return []
+            return [(flavour, f"flavour of {name}") for flavour in flavours]
         if dest == "variant":
-            return list(scheme_variants)
+            return [(variant, "Material colour variant") for variant in scheme_variants]
         if dest == "mode":
-            return ["dark", "light"]
+            return [("dark", "dark mode"), ("light", "light mode")]
     choices = getattr(action, "choices", None)
     if choices:
-        return [str(choice) for choice in choices]
+        description = getattr(action, "help", None) or ""
+        return [(str(choice), description) for choice in choices]
     return []
 
 
 def _positional_choices(
     parser: ArgumentParser, path: list[str], positional_values: list[str]
-) -> list[str]:
+) -> list[tuple[str, str]]:
     actions = [
         action
         for action in parser._actions
@@ -110,24 +120,57 @@ def _positional_choices(
     index = len(positional_values)
     if index >= len(actions):
         return []
-    action = actions[index]
+    if path == ["doctor"] and index == 0:
+        return [("check", "run health checks"), ("fix", "run a safe fix")]
     if path == ["doctor"] and index == 1 and positional_values[0] == "fix":
-        return list(DOCTOR_FIXES)
+        return list(DOCTOR_FIXES.items())
+    if path == ["completion"] and index == 0:
+        return [
+            (name, f"print {name} completion script")
+            for name in ("bash", "zsh", "fish")
+        ]
+    action = actions[index]
     choices = getattr(action, "choices", None)
-    return [str(choice) for choice in choices] if choices else []
+    description = getattr(action, "help", None) or ""
+    return [(str(choice), description) for choice in choices] if choices else []
 
 
-def _matching(items, prefix: str) -> list[str]:
+def _subcommand_choices(parser: ArgumentParser) -> list[tuple[str, str]]:
+    sub = _subparser_action(parser)
+    if sub is None:
+        return []
+    descriptions = {
+        getattr(choice, "dest", ""): getattr(choice, "help", None) or ""
+        for choice in getattr(sub, "_choices_actions", [])
+    }
+    return [
+        (name, descriptions.get(name, ""))
+        for name in sub.choices
+        if name != "__complete"
+    ]
+
+
+def _filter(items: list[tuple[str, str]], prefix: str) -> list[tuple[str, str]]:
     seen: set[str] = set()
-    result: list[str] = []
-    for item in items:
-        if item.startswith(prefix) and item not in seen:
-            seen.add(item)
-            result.append(item)
+    result: list[tuple[str, str]] = []
+    for value, description in items:
+        if value.startswith(prefix) and value not in seen:
+            seen.add(value)
+            result.append((value, description))
     return result
 
 
-def complete(words: list[str]) -> list[str]:
+def _render(items: list[tuple[str, str]], descriptions: bool) -> list[str]:
+    if not descriptions:
+        return [value for value, _ in items]
+    rendered: list[str] = []
+    for value, description in items:
+        description = description.replace("\t", " ").replace("\n", " ")
+        rendered.append(f"{value}\t{description}" if description else value)
+    return rendered
+
+
+def complete(words: list[str], descriptions: bool = False) -> list[str]:
     from aether_cli.parser import build_parser
 
     tokens = list(words) or [""]
@@ -178,21 +221,26 @@ def complete(words: list[str]) -> list[str]:
         if pending.nargs == "?" and current.startswith("-"):
             pending = None
         else:
-            return _matching(_option_choices(parser, pending, option_values), current)
+            return _render(
+                _filter(_option_choices(parser, pending, option_values), current),
+                descriptions,
+            )
 
     if current.startswith("-"):
         options = []
         for action in parser._actions:
             if isinstance(action, _SubParsersAction):
                 continue
-            options.extend(action.option_strings)
-        return _matching(options, current)
+            description = getattr(action, "help", None) or ""
+            options.extend((option, description) for option in action.option_strings)
+        return _render(_filter(options, current), descriptions)
 
-    sub = _subparser_action(parser)
-    if sub is not None:
-        names = [name for name in sub.choices if name != "__complete"]
-        return _matching(names, current)
-    return _matching(_positional_choices(parser, path, positional_values), current)
+    if _subparser_action(parser) is not None:
+        return _render(_filter(_subcommand_choices(parser), current), descriptions)
+    return _render(
+        _filter(_positional_choices(parser, path, positional_values), current),
+        descriptions,
+    )
 
 
 class Command:
