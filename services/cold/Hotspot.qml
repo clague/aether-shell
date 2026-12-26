@@ -29,7 +29,9 @@ Singleton {
     // back by `readConfigProc` after a successful start and shown in the settings field.
     property string password: ""
     property string band: "bg" // "bg" (2.4 GHz) | "a" (5 GHz)
+    property string wifiIface: ""
     property string iface: ""
+    property bool sharingWifi: false
 
     // --- Connected Devices ---
     property var connectedClients: []
@@ -55,27 +57,12 @@ Singleton {
         pending = true;
         detectInterface();
 
-        if (password.length >= 8) {
-            // The helper reads the password from stdin, so it never appears in argv.
-            startProc.pendingPassword = password;
-            startProc.stdinEnabled = true;
-            startProc.command = ["python3", Quickshell.shellPath("cli/aether_cli/utils/nm_hotspot.py"), iface, ssid, band];
-        } else {
-            const args = ["device", "wifi", "hotspot"];
-            if (iface.length > 0) {
-                args.push("ifname", iface);
-            }
-            if (ssid.length > 0) {
-                args.push("ssid", ssid);
-            }
-            if (band === "bg" || band === "a") {
-                args.push("band", band);
-            }
-
-            startProc.pendingPassword = "";
-            startProc.stdinEnabled = false;
-            startProc.command = ["nmcli", ...args];
-        }
+        // The helper reads the password from stdin, so it never appears in argv. It also
+        // creates a virtual AP interface when the radio supports AP+STA, preserving the
+        // active Wi-Fi connection; otherwise it falls back to the shared device.
+        startProc.pendingPassword = password;
+        startProc.stdinEnabled = true;
+        startProc.command = ["python3", Quickshell.shellPath("cli/aether_cli/utils/nm_hotspot.py"), "--keep-wifi", wifiIface || iface, ssid, band];
         startProc.running = true;
     }
 
@@ -84,12 +71,12 @@ Singleton {
             return;
 
         pending = true;
-        stopProc.command = ["nmcli", "connection", "down", "Hotspot"];
+        stopProc.command = ["python3", Quickshell.shellPath("cli/aether_cli/utils/nm_hotspot.py"), "--stop"];
         stopProc.running = true;
     }
 
     function detectInterface(): void {
-        if (iface.length === 0) {
+        if (wifiIface.length === 0) {
             detectProc.running = true;
         }
     }
@@ -176,10 +163,8 @@ Singleton {
         command: ["nmcli", "device", "wifi", "hotspot"]
 
         onStarted: {
-            if (pendingPassword.length > 0) {
-                write(pendingPassword + "\n");
-                pendingPassword = "";
-            }
+            write(pendingPassword + "\n");
+            pendingPassword = "";
             stdinEnabled = false;
         }
 
@@ -204,11 +189,11 @@ Singleton {
             if (code === 0) {
                 root.active = true;
                 root.lastError = "";
-                // nmcli may have generated the password; re-read so the settings field can
+                // The helper may have generated the password; re-read so the settings field can
                 // show the user what it actually is.
                 root.readSavedConfig();
+                root.refreshStatus();
                 Toaster.toast(qsTr("Wi-Fi Hotspot"), qsTr("Hotspot '%1' is now active").arg(root.ssid), "wifi_tethering");
-                root.refreshClients();
             } else {
                 let msg = qsTr("Failed to start Hotspot.");
                 if (root.lastError.includes("IP configuration") || root.lastError.includes("reserved")) {
@@ -233,11 +218,13 @@ Singleton {
     Process {
         id: stopProc
 
-        command: ["nmcli", "connection", "down", "Hotspot"]
+        command: ["python3", Quickshell.shellPath("cli/aether_cli/utils/nm_hotspot.py"), "--stop"]
 
         onExited: (code, status) => { // qmllint disable signal-handler-parameters
             root.pending = false;
             root.active = false;
+            root.sharingWifi = false;
+            root.iface = root.wifiIface;
             root.connectedClients = [];
             if (root.restartAfterStop && code === 0) {
                 root.restartAfterStop = false;
@@ -261,8 +248,10 @@ Singleton {
                 const lines = data.trim().split("\n");
                 for (const line of lines) {
                     const parts = Nmcli.splitTerse(line);
-                    if (parts.length >= 2 && parts[1] === "wifi") {
-                        root.iface = parts[0];
+                    if (parts.length >= 2 && parts[1] === "wifi" && parts[0] !== "aether-ap0") {
+                        root.wifiIface = parts[0];
+                        if (root.iface.length === 0)
+                            root.iface = parts[0];
                         break;
                     }
                 }
@@ -284,15 +273,16 @@ Singleton {
                     const parts = Nmcli.splitTerse(line);
                     if (parts.length >= 2 && parts[0] === "802-11-wireless" && (parts[1] === "Hotspot" || parts[1].toLowerCase().includes("hotspot"))) {
                         isHotspotActive = true;
-                        if (parts.length >= 3 && parts[2].length > 0) {
+                        if (parts.length >= 3 && parts[2].length > 0)
                             root.iface = parts[2];
-                        }
                         break;
                     }
                 }
-                if (root.active !== isHotspotActive && !root.pending) {
+                root.sharingWifi = isHotspotActive && root.wifiIface.length > 0 && root.iface !== root.wifiIface;
+                if (root.active !== isHotspotActive && !root.pending)
                     root.active = isHotspotActive;
-                }
+                if (isHotspotActive)
+                    root.refreshClients();
             }
         }
     }

@@ -9942,3 +9942,11 @@ msgstr "空闲时不会锁定或睡眠"
 msgctxt "idle inhibitor"
 msgid "Won't sleep when idle, still locks"
 msgstr "空闲时不睡眠但仍会锁定"
+
+#: modules/nexus/pages/network/HotspotPage.qml
+msgid "Broadcasting '%1' while staying connected to Wi-Fi (%2 connected)"
+msgstr "正在广播 '%1'，同时保持 Wi-Fi 连接（已连接 %2 台设备）"
+
+#: modules/nexus/pages/network/HotspotPage.qml
+msgid "Turn your device into an Access Point (stays connected to Wi-Fi when supported)"
+msgstr "将设备变为接入点（硬件支持时保持 Wi-Fi 连接）"

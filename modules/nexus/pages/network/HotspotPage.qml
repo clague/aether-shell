@@ -39,7 +39,7 @@ PageBase {
             first: true
             last: true
             text: Tr.tr("Wi-Fi Hotspot")
-            subtext: Hotspot.active ? Tr.tr("Broadcasting '%1' (%2 connected)").arg(Hotspot.ssid).arg(Hotspot.clientCount) : Tr.tr("Turn your device into an Access Point")
+            subtext: Hotspot.active ? (Hotspot.sharingWifi ? Tr.tr("Broadcasting '%1' while staying connected to Wi-Fi (%2 connected)").arg(Hotspot.ssid).arg(Hotspot.clientCount) : Tr.tr("Broadcasting '%1' (%2 connected)").arg(Hotspot.ssid).arg(Hotspot.clientCount)) : Tr.tr("Turn your device into an Access Point (stays connected to Wi-Fi when supported)")
             font: Tokens.font.body.medium
             horizontalPadding: Tokens.padding.largeIncreased
             checked: Hotspot.active
