@@ -7,7 +7,6 @@ import Aether.I18n
 import Aether.Multimedia
 import qs.components
 import qs.components.effects
-import qs.components.filedialog
 import qs.services
 import qs.utils
 
@@ -15,7 +14,7 @@ Item {
     id: root
 
     required property ScreenState screenState
-    required property FileDialog facePicker
+    required property var openFacePicker
 
     property color pfpFallbackColour: Colours.layer(Colours.palette.m3surfaceContainerHighest, 2)
 
@@ -59,7 +58,7 @@ Item {
                 cursorShape: Qt.PointingHandCursor
                 onClicked: {
                     root.screenState.dashboard = false;
-                    root.facePicker.open();
+                    root.openFacePicker();
                 }
             }
         }
@@ -96,7 +95,7 @@ Item {
                 anchors.fill: parent
                 color: Qt.alpha(Colours.palette.m3scrim, pfp.ready ? 0.4 : 0)
                 opacity: mouse.containsMouse ? 1 : 0
-                layer.enabled: opacity < 1
+                layer.enabled: opacity > 0 && opacity < 1
 
                 Behavior on opacity {
                     Anim {

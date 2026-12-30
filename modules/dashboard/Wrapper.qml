@@ -20,6 +20,12 @@ Item {
     readonly property bool shouldBeActive: screenState.dashboard && Config.dashboard.enabled
     property real offsetScale: shouldBeActive ? 0 : 1
 
+    function openFacePicker(): void {
+        ensureFacePicker();
+        if (root.facePicker)
+            root.facePicker.open();
+    }
+
     function applyProfilePicture(path: string): void {
         if (CUtils.copyFile(Qt.resolvedUrl(path), Qt.resolvedUrl(`${Paths.home}/.face`)))
             // TRANSLATORS: %1 = a file path
@@ -48,6 +54,16 @@ Item {
         });
     }
 
+    onShouldBeActiveChanged: {
+        if (shouldBeActive)
+            content.load();
+    }
+
+    onVisibleChanged: {
+        if (!visible && Config.dashboard.enabled)
+            content.releaseSecondary();
+    }
+
     visible: offsetScale < 1
     anchors.topMargin: (-implicitHeight - 5) * offsetScale
     implicitHeight: content.implicitHeight
@@ -56,7 +72,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
 
     layer.smooth: true
     layer.effect: BicubicLayer {}
@@ -65,30 +81,55 @@ Item {
         Anim {}
     }
 
+    // Pre-warm Content.qml (current tab only) so opening Dashboard is instant with
+    // exact layout geometry; secondary tabs load asynchronously only while open.
+    Timer {
+        id: prewarmTimer
+
+        interval: 1000
+        running: Config.dashboard.enabled
+        onTriggered: content.load()
+    }
+
     Item {
         id: content
 
         property var item: null
         property var component: null
         property ScreenState screenState: root.screenState
-        property bool active: root.shouldBeActive || root.visible
+        property bool dashboardEnabled: Config.dashboard.enabled
+
+        function ensureComponent(): void {
+            if (!component && dashboardEnabled)
+                component = Qt.createComponent("Content.qml");
+        }
 
         function load(): void {
-            if (item)
+            if (item || !dashboardEnabled)
                 return;
-            root.ensureFacePicker();
-            if (!root.facePicker)
-                return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
-            if (component.status !== Component.Ready) {
-                console.warn("Failed to load dashboard content:", component.errorString());
+            ensureComponent();
+            if (!component || component.status !== Component.Ready) {
+                if (component)
+                    console.warn("Failed to load dashboard content:", component.errorString());
                 return;
             }
             item = component.createObject(content, {
                 screenState: content.screenState,
-                facePicker: root.facePicker
+                openFacePicker: () => root.openFacePicker(),
+                panelVisible: root.visible,
+                panelOpen: root.shouldBeActive
             });
+            item.panelVisible = Qt.binding(() => root.visible);
+            item.panelOpen = Qt.binding(() => root.shouldBeActive);
+        }
+
+        function releaseSecondary(): void {
+            if (root.facePicker && !root.facePicker.active) {
+                root.facePicker.destroy();
+                root.facePicker = null;
+                root.facePickerComponent = null;
+            }
+            CUtils.trimMemory();
         }
 
         function unload(): void {
@@ -96,6 +137,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            releaseSecondary();
         }
 
         anchors.horizontalCenter: parent.horizontalCenter
@@ -103,22 +146,16 @@ Item {
         implicitWidth: item ? item.implicitWidth : 0
         implicitHeight: item ? item.implicitHeight : 0
 
-        onActiveChanged: {
-            if (active)
-                load();
-            else
+        onDashboardEnabledChanged: {
+            if (!dashboardEnabled)
                 unload();
+            else if (root.shouldBeActive)
+                load();
         }
 
         Component.onCompleted: {
-            if (active)
+            if (root.shouldBeActive)
                 load();
         }
-    }
-
-    Timer {
-        interval: 400
-        running: Config.dashboard.enabled
-        onTriggered: content.load()
     }
 }

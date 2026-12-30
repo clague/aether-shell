@@ -15,6 +15,7 @@ Item {
     required property real nonAnimWidth
     required property ScreenState screenState
     required property var tabs
+    property int hoveredTab: -1
 
     readonly property alias count: bar.count
 
@@ -137,6 +138,11 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
 
+            onEntered: root.hoveredTab = tab.TabBar.index
+            onExited: {
+                if (root.hoveredTab === tab.TabBar.index)
+                    root.hoveredTab = -1;
+            }
             onPressed: root.screenState.dashboardTab = tab.TabBar.index
 
             StateLayer {

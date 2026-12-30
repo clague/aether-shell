@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Effects
+import Quickshell
 import Aether.Components
 import Aether.Config
 import Aether.I18n
@@ -10,6 +11,7 @@ import qs.components
 import qs.components.controls
 import qs.components.widgets
 import qs.services
+import qs.services.cold
 import qs.utils
 
 Item {
@@ -33,7 +35,7 @@ Item {
     }
 
     Timer {
-        running: Players.active?.isPlaying ?? false
+        running: root.visible && (Players.active?.isPlaying ?? false)
         interval: GlobalConfig.dashboard.mediaUpdateInterval
         triggeredOnStart: true
         repeat: true
@@ -41,7 +43,7 @@ Item {
     }
 
     ServiceRef {
-        service: Audio.beatTracker
+        service: root.visible ? AudioAnalysis.beatTracker : null
     }
 
     CircularProgress {
@@ -59,11 +61,13 @@ Item {
         wavy: true
         waveFrequency: 8
         waveDuration: 2000
-        wavePaused: !Players.active?.isPlaying
+        wavePaused: !root.visible || !Players.active?.isPlaying
     }
 
     CoverArt {
         id: cover
+
+        rotate: root.visible
 
         anchors.top: parent.top
         anchors.left: parent.left
@@ -178,9 +182,13 @@ Item {
 
             anchors.fill: parent
 
-            playing: Players.active?.isPlaying ?? false
-            speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
-            source: Paths.absolutePath(Config.paths.mediaGif)
+            playing: visible && (Players.active?.isPlaying ?? false)
+            speed: root.visible ? (AudioAnalysis.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment) : 1 // qmllint disable unresolved-type
+            source: (!Config.dashboard.useMediaShapes && width > 0 && height > 0) ? Paths.absolutePath(Config.paths.mediaGif) : ""
+            sourceSize: {
+                const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+                return Qt.size(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)));
+            }
             asynchronous: true
             fillMode: AnimatedImage.PreserveAspectFit
             visible: !Config.dashboard.useMediaShapes

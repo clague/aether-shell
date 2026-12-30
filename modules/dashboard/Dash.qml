@@ -2,14 +2,13 @@ import "dash"
 import QtQuick.Layouts
 import Aether.Config
 import qs.components
-import qs.components.filedialog
 import qs.services
 
 GridLayout {
     id: root
 
     required property ScreenState screenState
-    required property FileDialog facePicker
+    required property var openFacePicker
 
     rowSpacing: Tokens.spacing.medium
     columnSpacing: Tokens.spacing.medium
@@ -26,7 +25,7 @@ GridLayout {
             id: user
 
             screenState: root.screenState
-            facePicker: root.facePicker
+            openFacePicker: root.openFacePicker
         }
     }
 

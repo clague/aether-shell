@@ -5,6 +5,7 @@ import M3Shapes
 import Aether.Config
 import Aether.Services
 import qs.services
+import qs.services.cold
 
 Item {
     id: root
@@ -14,7 +15,7 @@ Item {
     readonly property list<string> colorPool: [Colours.palette.m3primary, Colours.palette.m3secondary, Colours.palette.m3tertiary, Colours.palette.m3primaryContainer, Colours.palette.m3secondaryContainer, Colours.palette.m3tertiaryContainer, Colours.palette.m3error]
 
     ServiceRef {
-        service: Audio.cava
+        service: root.visible ? AudioAnalysis.cava : null
     }
 
     MaterialShape {
@@ -28,8 +29,8 @@ Item {
                     materialShape.shape = root.shapeTiers[Math.floor(Math.random() * root.shapeTiers.length)];
                 } else {
                     let bassValue = 0;
-                    if (Audio.cava && Audio.cava.values && Audio.cava.values.length > 2) {
-                        bassValue = (Audio.cava.values[0] + Audio.cava.values[1] + Audio.cava.values[2]) / 3.0;
+                    if (AudioAnalysis.cava && AudioAnalysis.cava.values && AudioAnalysis.cava.values.length > 2) {
+                        bassValue = (AudioAnalysis.cava.values[0] + AudioAnalysis.cava.values[1] + AudioAnalysis.cava.values[2]) / 3.0;
                     }
                     bassValue = Math.min(1.0, bassValue * 1.3);
                     let tier = Math.floor(bassValue * root.shapeTiers.length);
@@ -65,7 +66,7 @@ Item {
         Timer {
             running: root.visible && Config.dashboard.useMediaShapes && (Players.active?.isPlaying ?? false)
             repeat: true
-            interval: (60000 / Math.max(1, Audio.beatTracker.bpm > 0 ? Audio.beatTracker.bpm : 120)) * materialShape.speedMultiplier // qmllint disable unresolved-type
+            interval: root.visible ? (60000 / Math.max(1, AudioAnalysis.beatTracker.bpm > 0 ? AudioAnalysis.beatTracker.bpm : 120)) * materialShape.speedMultiplier : 1000 // qmllint disable unresolved-type
             onTriggered: materialShape.morph()
         }
 
@@ -74,7 +75,8 @@ Item {
                 materialShape.morph();
             }
 
-            target: Audio.beatTracker
+            enabled: root.visible
+            target: root.visible ? AudioAnalysis.beatTracker : null
         }
 
         Behavior on rotation {

@@ -9,6 +9,7 @@ import Aether.I18n
 import qs.components
 import qs.components.controls
 import qs.services
+import qs.services.cold
 import qs.utils
 
 Item {
@@ -64,9 +65,13 @@ Item {
 
                     anchors.fill: parent
 
-                    playing: Players.active?.isPlaying ?? false
-                    speed: Audio.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
-                    source: Paths.absolutePath(Config.paths.mediaGif)
+                    playing: visible && (Players.active?.isPlaying ?? false)
+                    speed: AudioAnalysis.beatTracker.bpm / Config.general.mediaGifSpeedAdjustment // qmllint disable unresolved-type
+                    source: (!Config.dashboard.useMediaShapes && width > 0 && height > 0) ? Paths.absolutePath(Config.paths.mediaGif) : ""
+                    sourceSize: {
+                        const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+                        return Qt.size(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)));
+                    }
                     asynchronous: true
                     fillMode: AnimatedImage.PreserveAspectFit
                     visible: !Config.dashboard.useMediaShapes
