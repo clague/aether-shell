@@ -64,10 +64,10 @@ toggle on the Nexus page that uses it:
 | `hotspot` | on | Network |
 | `btAgent` | on | Connected devices |
 
-Three components genuinely exist in both forks — the audio popout, the workspace overview and the
-dock. Those live under `aether.variants` rather than `aether.features`, because the choice there is
-*which* implementation, not whether; their selectors are on the Audio, Taskview and Dock pages
-respectively. A fourth, the lock centre, is a genuine dual site but its OP side depends on the
+Four components genuinely exist in both forks — the audio popout, the workspace overview, the
+dock and the clipboard view. Those live under `aether.variants` rather than `aether.features`, because the choice there is
+*which* implementation, not whether; their selectors are on the Audio, Taskview, Dock and Services → Clipboard pages
+respectively. A fifth, the lock centre, is a genuine dual site but its OP side depends on the
 pattern lock this project rejects (D10), so it has no key until that is resolved.
 
 There is no preset layer: every default is static, and the switch on its own page is the only way

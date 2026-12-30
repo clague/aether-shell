@@ -110,7 +110,8 @@ periodically — we would be permanently duplicating their work.
     "variants": {
       "audioPopout": "op",
       "overview": "midnight",
-      "dock": "midnight"
+      "dock": "midnight",
+      "clipboard": "midnight"
     }
   }
 }
@@ -380,7 +381,7 @@ Phase 3   aether.features flag system + Nexus feature pages.                    
 Phase 4   Import OP's dock behind its own flag.            <- PROOF OF CONCEPT
 Phase 5   Import OP overview, hotspot/BtAgent/Nmcli, GPU detection, themes.       3-4 wks
 Phase 6   Single merged CLI.                                                       ~1 wk
-Phase 7   The three importable variants. Merge where possible; Loader-host the
+Phase 7   The four importable variants. Merge where possible; Loader-host the
           audio popout. The lock centre waits on Phase 8.
 Phase 8   Security: rework or drop OP's pattern lock. Blocks any release
           shipping pattern auth.

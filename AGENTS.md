@@ -19,7 +19,7 @@ on top of upstream **Caelestia**. One shell, one config, one CLI — features to
 | 4 | OP's dock behind `aether.variants.dock` | done, and verified on hardware |
 | 5 | OP overview, hotspot/BtAgent/Nmcli, GPU detection, themes | done |
 | 6 | single CLI (D6) | done -- in-tree at `bin/aether`; the separate repo is no longer used (D6 superseded) |
-| 7 | the real variants | 3 wired: `audioPopout`, `overview`, `dock` |
+| 7 | the real variants | 4 wired: `audioPopout`, `overview`, `dock`, `clipboard` |
 | 8 | OP's pattern lock | satisfied by omission -- it is not in the tree (D10) |
 
 Phase 6 was not cosmetic. Every CLI subcommand ran `qs -c caelestia`, which resolves a config
@@ -195,7 +195,7 @@ as a second boolean-gated implementation — that is precisely what D3 and D5 ex
 It is either left alone (MiDnight's works and is the baseline) or `overview` is promoted to
 `aether.variants` in Phase 7. That was done, and the list then went the other way.
 
-**`aether.variants` holds three entries: `audioPopout`, `overview`, `dock`.** All three are
+**`aether.variants` holds four entries: `audioPopout`, `overview`, `dock`, `clipboard`.** All four are
 wired. `desktopClock` and `colours` were declared and were removed on 2026-09-05, because
 neither is a dual site and the evidence is mechanical: OP never touched
 `modules/background/DesktopClock.qml` (its copy is identical to upstream's 161 lines), and its

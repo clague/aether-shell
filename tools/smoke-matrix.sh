@@ -15,6 +15,7 @@
 #   ./tools/smoke-matrix.sh --no-interact      # boot only, no IPC drive
 #   ./tools/smoke-matrix.sh --self-test        # prove the gate can still fail
 #   ./tools/smoke-matrix.sh --audit-ignores    # which ignore patterns still earn their place
+#   ./tools/smoke-matrix.sh --bg               # run detached; logs to .smoke-logs/latest.log
 #
 # Env:
 #   BUILD_DIR    default ./build
@@ -23,9 +24,11 @@
 #   SMOKE_SOCKET pre-existing WAYLAND_DISPLAY to test against instead of spawning
 #                a nested compositor. Must NOT be your live session (see below).
 #
-# When run from a live Hyprland session, the nested compositor's host window is
-# moved to the hidden `special:smoke` workspace without following it, so the test
-# does not cover the desktop or steal the user's focus. Other hosts simply skip it.
+# When run from a live Hyprland session, a temporary pre-launch window rule spawns
+# the nested compositor directly on the hidden `special:smoke` workspace with
+# `no_initial_focus` and `no_anim` (falling back to an immediate move on legacy
+# `.conf` hosts), so the test does not flash over the desktop or steal focus.
+# The rule is disabled on exit. Other hosts simply skip it.
 #
 # WHY A COMPOSITOR: Quickshell's PanelWindow is a wlr-layer-shell surface. Without a
 # Wayland backend it is unavailable, and the failure poisons the whole singleton graph
@@ -97,6 +100,18 @@ LOG_DIR=$ROOT/.smoke-logs
 HOST_HYPR_SIG=${HYPRLAND_INSTANCE_SIGNATURE:-}
 HOST_WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}
 HOST_RUNTIME_DIR=${XDG_RUNTIME_DIR:-}
+if [ -z "$HOST_HYPR_SIG" ] && [ -n "$HOST_WAYLAND_DISPLAY" ] && \
+    command -v hyprctl >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
+    HOST_HYPR_SIG=$(XDG_RUNTIME_DIR="${HOST_RUNTIME_DIR:-/run/user/$(id -u)}" \
+        hyprctl instances -j 2>/dev/null | python3 -c '
+import json, sys
+wl = sys.argv[1]
+for inst in json.load(sys.stdin):
+    if inst.get("wl_socket") == wl:
+        print(inst.get("instance", ""))
+        break
+' "$HOST_WAYLAND_DISPLAY" 2>/dev/null || true)
+fi
 # A CI container has no XDG_RUNTIME_DIR and no /run/user/<uid>. Wayland needs one, so
 # make a private one rather than failing in the compositor with something obscure.
 RUNTIME=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
@@ -112,23 +127,27 @@ TIMEOUT_S=15
 KEEP_LOGS=0
 BASELINE=0
 INTERACT=1
+BACKGROUND=0
 HYPR_FMTS=(lua)
 COMPOSITOR=auto
 WANTED=()
+FORWARD_ARGS=()
 
 while [ $# -gt 0 ]; do
     case $1 in
-        --timeout)   TIMEOUT_S=$2; shift 2 ;;
-        --keep-logs) KEEP_LOGS=1; shift ;;
-        --baseline)  BASELINE=1; KEEP_LOGS=1; shift ;;
-        --no-interact) INTERACT=0; shift ;;
-        --self-test)   SELF_TEST=1; shift ;;
-        --audit-ignores) AUDIT=1; KEEP_LOGS=1; shift ;;
+        --timeout)   TIMEOUT_S=$2; FORWARD_ARGS+=("$1" "$2"); shift 2 ;;
+        --keep-logs) KEEP_LOGS=1; FORWARD_ARGS+=("$1"); shift ;;
+        --baseline)  BASELINE=1; KEEP_LOGS=1; FORWARD_ARGS+=("$1"); shift ;;
+        --no-interact) INTERACT=0; FORWARD_ARGS+=("$1"); shift ;;
+        --self-test)   SELF_TEST=1; FORWARD_ARGS+=("$1"); shift ;;
+        --audit-ignores) AUDIT=1; KEEP_LOGS=1; FORWARD_ARGS+=("$1"); shift ;;
+        --bg|--background) BACKGROUND=1; shift ;;
         --compositor)
             case $2 in
                 hyprland|sway|auto) COMPOSITOR=$2 ;;
                 *) printf 'unknown --compositor value: %s (want hyprland, sway or auto)\n' "$2" >&2; exit 2 ;;
             esac
+            FORWARD_ARGS+=("$1" "$2")
             shift 2 ;;
         --hypr)
             case $2 in
@@ -136,10 +155,11 @@ while [ $# -gt 0 ]; do
                 both)     HYPR_FMTS=(lua conf) ;;
                 *) printf 'unknown --hypr value: %s (want lua, conf or both)\n' "$2" >&2; exit 2 ;;
             esac
+            FORWARD_ARGS+=("$1" "$2")
             shift 2 ;;
-        -h|--help)   sed -n '2,34p' "$0"; exit 0 ;;
+        -h|--help)   sed -n '2,37p' "$0"; exit 0 ;;
         -*)          printf 'unknown option: %s\n' "$1" >&2; exit 2 ;;
-        *)           WANTED+=("$1"); shift ;;
+        *)           WANTED+=("$1"); FORWARD_ARGS+=("$1"); shift ;;
     esac
 done
 
@@ -161,30 +181,68 @@ host_client_addresses() {
         true
 }
 
+HOST_RULE_ACTIVE=0
+MOVE_PID=""
+
+enable_host_smoke_rule() {
+    local out
+    [ -n "$HOST_HYPR_SIG" ] || return 1
+    command -v hyprctl >/dev/null 2>&1 || return 1
+
+    out=$(host_hyprctl eval '
+if not _G.__aether_smoke_rule then
+    _G.__aether_smoke_rule = hl.window_rule({
+        match = { class = "^aquamarine$" },
+        workspace = "special:smoke silent",
+        no_initial_focus = true,
+        no_anim = true,
+    })
+else
+    _G.__aether_smoke_rule:set_enabled(true)
+end
+' 2>/dev/null || true)
+    if [ "$out" = "ok" ]; then
+        HOST_RULE_ACTIVE=1
+        return 0
+    fi
+    return 1
+}
+
+disable_host_smoke_rule() {
+    [ "$HOST_RULE_ACTIVE" = 1 ] || return 0
+    host_hyprctl eval 'if _G.__aether_smoke_rule then _G.__aether_smoke_rule:set_enabled(false) end' >/dev/null 2>&1 || true
+    HOST_RULE_ACTIVE=0
+}
+
 # Keep the nested compositor's host window out of the user's way. Match it by the
 # nested Hyprland PID and only consider clients that appeared after we launched it.
 move_nested_to_host_special() {
-    local before=$1 addr="" clients i
+    local before=$1 info="" addr="" ws="" clients i
     [ -n "$HOST_HYPR_SIG" ] || return 0
     command -v hyprctl >/dev/null 2>&1 || return 0
     command -v python3 >/dev/null 2>&1 || return 0
 
     for i in $(seq 1 100); do
         clients=$(host_hyprctl -j clients 2>/dev/null) || { sleep 0.05; continue; }
-        addr=$(printf '%s' "$clients" | python3 -c '
+        info=$(printf '%s' "$clients" | python3 -c '
 import json, sys
 pid, known = sys.argv[1], set(sys.argv[2].split())
 for client in json.load(sys.stdin):
     if client["address"] in known:
         continue
     if str(client.get("pid")) == pid or client.get("class", "").lower() == "aquamarine":
-        print(client["address"])
+        ws = (client.get("workspace") or {}).get("name", "")
+        print(client["address"], ws)
         break
-' "$COMP_PID" "$before" 2>/dev/null) || addr=""
-        [ -n "$addr" ] && break
+' "$COMP_PID" "$before" 2>/dev/null) || info=""
+        if [ -n "$info" ]; then
+            read -r addr ws <<< "$info"
+            break
+        fi
         sleep 0.05
     done
     [ -n "$addr" ] || return 0
+    [ "$ws" = "special:smoke" ] && return 0
 
     # Hyprland's Lua and legacy configs take different dispatch spellings; one fails
     # harmlessly and is silenced. follow=false keeps the user on their workspace.
@@ -205,6 +263,16 @@ command -v timeout >/dev/null || { printf '%s coreutils timeout not found\n' "$(
 
 mkdir -p "$LOG_DIR"
 
+if [ "$BACKGROUND" = 1 ]; then
+    bg_log=$LOG_DIR/bg-$(date +%Y%m%d-%H%M%S).log
+    nohup "$0" "${FORWARD_ARGS[@]}" >"$bg_log" 2>&1 </dev/null &
+    bg_pid=$!
+    ln -sf "$bg_log" "$LOG_DIR/latest.log"
+    printf 'started smoke-matrix in background (pid=%s)\n' "$bg_pid"
+    printf 'log: %s\n' "$bg_log"
+    exit 0
+fi
+
 # --------------------------------------------------------------- compositor
 
 COMP_PID=""
@@ -213,11 +281,17 @@ SOCKET=""
 SIG=""
 
 cleanup() {
+    if [ -n "$MOVE_PID" ] && kill -0 "$MOVE_PID" 2>/dev/null; then
+        kill "$MOVE_PID" 2>/dev/null || true
+        wait "$MOVE_PID" 2>/dev/null || true
+    fi
+    MOVE_PID=""
     if [ -n "$COMP_PID" ] && kill -0 "$COMP_PID" 2>/dev/null; then
         kill -TERM "-$COMP_PID" 2>/dev/null || kill -TERM "$COMP_PID" 2>/dev/null
         for _ in $(seq 1 20); do kill -0 "$COMP_PID" 2>/dev/null || break; sleep 0.25; done
         kill -KILL "-$COMP_PID" 2>/dev/null
     fi
+    disable_host_smoke_rule
     [ -n "$COMP_DIR" ] && rm -rf "$COMP_DIR"
     [ -n "$RUNTIME_TMP" ] && rm -rf "$RUNTIME_TMP"
 }
@@ -326,20 +400,28 @@ EOF
             ;;
     esac
 
-    local before after host_before=""
+    local before after host_before="" rule_ok=0
     before=$(ls "$RUNTIME" 2>/dev/null | grep -E '^wayland-[0-9]+$' | sort)
     [ -n "$HOST_HYPR_SIG" ] && host_before=$(host_client_addresses)
+    if enable_host_smoke_rule; then
+        rule_ok=1
+    fi
 
     setsid env XDG_RUNTIME_DIR="$RUNTIME" \
         Hyprland --config "$cfg" > "$COMP_DIR/compositor.log" 2>&1 &
     COMP_PID=$!
 
-    for _ in $(seq 1 40); do
+    if [ "$rule_ok" = 0 ]; then
+        move_nested_to_host_special "$host_before" &
+        MOVE_PID=$!
+    fi
+
+    for _ in $(seq 1 100); do
         after=$(ls "$RUNTIME" 2>/dev/null | grep -E '^wayland-[0-9]+$' | sort)
         SOCKET=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") | head -1)
         [ -n "$SOCKET" ] && break
         kill -0 "$COMP_PID" 2>/dev/null || break
-        sleep 0.5
+        sleep 0.2
     done
 
     [ -n "$SOCKET" ] || {
@@ -347,7 +429,12 @@ EOF
         tail -15 "$COMP_DIR/compositor.log" | sed 's/^/      /'
         exit 2
     }
-    move_nested_to_host_special "$host_before"
+    if [ -n "$MOVE_PID" ]; then
+        wait "$MOVE_PID" 2>/dev/null || true
+        MOVE_PID=""
+    else
+        move_nested_to_host_special "$host_before"
+    fi
     SIG=$(ls -t "$RUNTIME/hypr" 2>/dev/null | head -1)
 }
 

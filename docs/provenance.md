@@ -258,6 +258,13 @@ do not change; only the paths that tied them to the installed package were rewri
 | command surface | `cli` | `68d1c64` | `caelestia/data/schemes/` (29 files) | `cli/aether_cli/data/schemes/` | `copied` | Plain `key value` colour files, one per name/flavour/mode. `dynamic` is generated from the wallpaper instead. |
 | command surface | `cli` | `68d1c64` | `caelestia/data/templates/` (13 of 16 files) | `cli/aether_cli/data/templates/` | `copied` | The three `qtengine` templates (`qtengine.json`, `qtdark.colors`, `qtlight.colors`) are not imported: nothing reads them since the platform theme change. |
 | command surface | `cli` | `68d1c64` | `caelestia/data/emojis.txt` | `cli/aether_cli/data/emojis.txt` | `copied` | 394 KB. Also fixes a hidden dependency: `modules/launcher/services/Emojis.qml` read this file through the absolute `site-packages` path, which pinned the launcher to one Python version. |
+
+## Internal module splits (resource optimizations)
+
+| Feature | Source | Source commit | Original path | Local path | Kind | Notes |
+|---|---|---|---|---|---|---|
+| `Aether.Video` lazy video backend | _(ours)_ | — | `plugin/src/Aether/Multimedia/{visualsource.hpp,visualsource.cpp,Visual.qml}` | `plugin/src/Aether/Video/{CMakeLists.txt,livevideoplayer.hpp,livevideoplayer.cpp,LiveVideo.qml}` | `adapted` | Splits `QtMultimedia`/FFmpeg out of `Aether.Multimedia` so static-image wallpapers never map `libQt6Multimedia` or `libavcodec` at boot. `Visual.qml` loads `Aether.Video/LiveVideo` lazily via `Qt.createComponent` only when `VisualSource.type === Live`. |
+| Pure-CPU `wl_shm` background & clock | _(ours)_ | — | — | `plugin/src/Aether/{waylandlayershell_p.hpp,waylandlayershell.cpp,shmwallpaper.hpp,shmwallpaper.cpp,shmclock.hpp,shmclock.cpp}` | `reimplemented` | Renders static wallpapers and the desktop clock on `zwlr_layer_shell_v1` `wl_shm` surfaces using `QImageReader`/`QPainter`, avoiding a second full-screen OpenGL context and `QSGRenderThread` when GL effects are not needed. |
 | screen rounding | `caelestia` | `df1bf2a5` | `modules/drawers/ScreenCorners.qml` | `modules/drawers/ScreenCorners.qml` | `copied` | Inverted corner shapes used by `ContentWindow.qml`; gated by `border.screenRounding`. |
 | face auth | `caelestia` | `f6fd2ae2` | `assets/pam.d/visage` | `assets/pam.d/visage` | `copied` | PAM config for the Visage face-auth provider; `Pam.qml` reads it when `lock.faceAuthProvider` is `"Visage"`. |
 | Wi-Fi QR sharing | `op` | `843f2fec` | `modules/nexus/common/WifiQrCard.qml` | `modules/nexus/common/WifiQrCard.qml` | `adapted` | Namespace/import mapping to Aether; payload still passed to `qrencode` via environment (never argv). Local pages use a simpler connection-name lookup for the saved PSK. |

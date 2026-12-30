@@ -48,6 +48,13 @@ done
 fail=0
 step() { printf '\n\033[1m===== %s =====\033[0m\n' "$1"; }
 count() { echo "$2: $1"; [ "$1" -eq 0 ] || fail=1; }
+run_check() {
+    local out rc
+    out=$("$@" 2>&1)
+    rc=$?
+    printf '%s\n' "$out" | tail -1
+    [ "$rc" -eq 0 ] || fail=1
+}
 
 # Passed empty exactly as build.yml does, so the gate never depends on the network or on how
 # the tree is tagged. CMake derives both from the local checkout otherwise (T34).
@@ -77,27 +84,27 @@ echo "$conv" | tail -1
 echo "$conv" | grep -q 'No violations found' || fail=1
 
 step "qmllint self-test"
-./tools/qml-lint.sh --self-test | tail -1; ./tools/qml-lint.sh --self-test >/dev/null || fail=1
+run_check ./tools/qml-lint.sh --self-test
 
 step "qmllint"
 ./tools/qml-lint.sh >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
 
 # The four checks below cover bug classes every other gate is blind to. Each needs no build.
-step "dead-signals self-test"; ./tools/dead-signals.py --self-test | tail -1; ./tools/dead-signals.py --self-test >/dev/null || fail=1
-step "dead signals";  ./tools/dead-signals.py      | tail -1; ./tools/dead-signals.py      >/dev/null || fail=1
-step "dead-qml self-test"; ./tools/dead-qml.py --self-test | tail -1; ./tools/dead-qml.py --self-test >/dev/null || fail=1
-step "dead qml";      ./tools/dead-qml.py          | tail -1; ./tools/dead-qml.py          >/dev/null || fail=1
-step "shell-safety self-test"; ./tools/shell-safety.py --self-test | tail -1; ./tools/shell-safety.py --self-test >/dev/null || fail=1
-step "shell safety";  ./tools/shell-safety.py      | tail -1; ./tools/shell-safety.py      >/dev/null || fail=1
-step "dead-config self-test"; ./tools/dead-config.py --self-test | tail -1; ./tools/dead-config.py --self-test >/dev/null || fail=1
-step "dead config";   ./tools/dead-config.py       | tail -1; ./tools/dead-config.py       >/dev/null || fail=1
-step "cli deps self-test"; ./tools/cli-deps.py --self-test | tail -1; ./tools/cli-deps.py --self-test >/dev/null || fail=1
+step "dead-signals self-test"; run_check ./tools/dead-signals.py --self-test
+step "dead signals";  run_check ./tools/dead-signals.py
+step "dead-qml self-test"; run_check ./tools/dead-qml.py --self-test
+step "dead qml";      run_check ./tools/dead-qml.py
+step "shell-safety self-test"; run_check ./tools/shell-safety.py --self-test
+step "shell safety";  run_check ./tools/shell-safety.py
+step "dead-config self-test"; run_check ./tools/dead-config.py --self-test
+step "dead config";   run_check ./tools/dead-config.py
+step "cli deps self-test"; run_check ./tools/cli-deps.py --self-test
 # The in-tree command surface replaced caelestia-cli; a stray argv would keep the old dependency
 # alive on exactly the machines that have the package installed.
-step "cli deps";      ./tools/cli-deps.py           | tail -1; ./tools/cli-deps.py           >/dev/null || fail=1
-step "cli tests";     ./tests/cli-test.sh            | tail -1; ./tests/cli-test.sh            >/dev/null || fail=1
+step "cli deps";      run_check ./tools/cli-deps.py
+step "cli tests";     run_check ./tests/cli-test.sh
 step "bt-agent response test"
-python3 tests/bt-agent-response.py | tail -1; python3 tests/bt-agent-response.py >/dev/null || fail=1
+run_check python3 tests/bt-agent-response.py
 step "ai endpoints"
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/ai-endpoints.qml >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
 step "hypr-vars parser"
@@ -107,26 +114,25 @@ QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/workspace-rules.qml >/dev/n
 step "wallpaper pause"
 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qml tests/wallpaper-pause.qml >/dev/null 2>&1 && echo clean || { echo FAILED; fail=1; }
 step "clipboard helper"
-PYTHONDONTWRITEBYTECODE=1 python3 modules/clipboard/clipboard-helper.py --self-test | tail -1
-[ "${PIPESTATUS[0]}" -eq 0 ] || fail=1
+PYTHONDONTWRITEBYTECODE=1 run_check python3 modules/clipboard/clipboard-helper.py --self-test
 step "singleton self-test"
-./tools/singleton-members.py --self-test | tail -1; ./tools/singleton-members.py --self-test >/dev/null || fail=1
-step "singletons";    ./tools/singleton-members.py | tail -1; ./tools/singleton-members.py >/dev/null || fail=1
+run_check ./tools/singleton-members.py --self-test
+step "singletons";    run_check ./tools/singleton-members.py
 step "i18n self-test"
-./tools/i18n-check.py --self-test | tail -1; ./tools/i18n-check.py --self-test >/dev/null || fail=1
+run_check ./tools/i18n-check.py --self-test
 # A string with no catalog entry renders as English in a Chinese UI and nothing else notices.
-step "i18n";          ./tools/i18n-check.py | tail -1; ./tools/i18n-check.py >/dev/null || fail=1
+step "i18n";          run_check ./tools/i18n-check.py
 # The Nexus search index is generated from page labels; a stale copy silently drops rows from
 # search. The generator owns the file, so this compares instead of reformatting.
 step "search index"
 python3 scripts/gen-nexus-search-index.py --check && echo clean || fail=1
 step "subpage index self-test"
-./tools/subpage-index.py --self-test | tail -1; ./tools/subpage-index.py --self-test >/dev/null || fail=1
+run_check ./tools/subpage-index.py --self-test
 # A row that opens the wrong sub-page compiles, lints and renders; only this compares the
 # index it pushes with the page it names.
-step "subpage index";  ./tools/subpage-index.py | tail -1; ./tools/subpage-index.py >/dev/null || fail=1
-step "config scope";  ./tests/config-scope-test.sh | tail -1; ./tests/config-scope-test.sh >/dev/null 2>&1 || fail=1
-step "settings paths"; ./tests/settings-paths.sh | tail -1; ./tests/settings-paths.sh >/dev/null 2>&1 || fail=1
+step "subpage index";  run_check ./tools/subpage-index.py
+step "config scope";  run_check ./tests/config-scope-test.sh
+step "settings paths"; run_check ./tests/settings-paths.sh
 step "index modes";   ./tools/check-index-modes.sh || fail=1
 
 step "plugin tests"

@@ -91,6 +91,8 @@ export XDG_CONFIG_HOME="$CFG_HOME"
 export XDG_CACHE_HOME="$DEV_HOME/cache"
 export XDG_STATE_HOME="$DEV_HOME/state"
 export QML2_IMPORT_PATH="$BUILD_DIR/qml:${QML2_IMPORT_PATH:-}"
+export MALLOC_CONF="${MALLOC_CONF:-narenas:4,dirty_decay_ms:500,muzzy_decay_ms:500}"
+export mesa_glthread="${mesa_glthread:-false}"
 [ "$OFFSCREEN" = 1 ] && export QT_QPA_PLATFORM=offscreen
 
 exec "$QS" -p "$ROOT"
