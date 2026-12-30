@@ -2,8 +2,10 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import qs.components
 import qs.components.containers
 import qs.services
@@ -70,12 +72,22 @@ Scope {
                     name: "overview"
                     WlrLayershell.exclusionMode: ExclusionMode.Ignore
                     WlrLayershell.layer: WlrLayer.Overlay
-                    WlrLayershell.keyboardFocus: content.closing ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+                    WlrLayershell.keyboardFocus: content.closing ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
+                    mask: content.closing ? empty : null
 
                     anchors.top: true
                     anchors.bottom: true
                     anchors.right: true
                     anchors.left: true
+
+                    Region {
+                        id: empty
+                    }
+
+                    HyprlandFocusGrab {
+                        active: !content.closing
+                        windows: [win]
+                    }
 
                     OverviewContent {
                         id: content
@@ -84,9 +96,15 @@ Scope {
                         screen: win.screen
 
                         onCloseRequested: {
-                            scope.screenState.overview = false;
+                            if (scope.screenState && scope.screenState.overview)
+                                scope.screenState.overview = false;
+                            else
+                                scope.syncOverview();
                         }
-                        onClosed: scope.overviewOpen = false
+                        onClosed: {
+                            scope.overviewOpen = false;
+                            CUtils.trimMemory();
+                        }
                     }
                 }
             }

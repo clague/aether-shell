@@ -35,6 +35,8 @@ Item {
     readonly property real targetW: Math.round(Math.max(36, Math.min(cardWidth - targetX, size[0] / monW * cardWidth)))
     readonly property real targetH: Math.round(Math.max(28, Math.min(cardHeight - targetY, size[1] / monH * cardHeight)))
 
+    signal closeRequested
+
     x: targetX
     y: targetY
     width: targetW
@@ -227,7 +229,7 @@ Item {
                 } else if (mouse.button === Qt.MiddleButton) {
                     OverviewState.closeWindow(root.modelData);
                 } else if (mouse.button === Qt.LeftButton) {
-                    OverviewState.focusWindow(root.modelData);
+                    OverviewState.focusWindow(root.modelData, () => root.closeRequested());
                 }
             }
         }

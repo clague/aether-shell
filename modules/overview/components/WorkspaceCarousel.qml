@@ -193,6 +193,7 @@ Item {
                                     onClicked: {
                                         OverviewState.focusWorkspace(modelData.id, () => root.closeRequested());
                                     }
+                                    onCloseRequested: root.closeRequested()
                                 }
                             }
                         }

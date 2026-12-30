@@ -26,6 +26,7 @@ Item {
         closing = false;
         closeTimer.stop();
         shown = true;
+        root.forceActiveFocus();
     }
 
     function closeAnimated(): void {

@@ -115,33 +115,34 @@ Singleton {
 
     // Focus a workspace and close overview
     function focusWorkspace(wsId: int, callback: var): void {
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${wsId}" })` : `workspace ${wsId}`);
         if (callback)
             callback();
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${wsId}" })` : `workspace ${wsId}`);
     }
 
     // Toggle/Focus a special workspace
     function toggleSpecialWorkspace(wsName: string, callback: var): void {
         const cleanName = wsName.startsWith("special:") ? wsName.slice("special:".length) : wsName;
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.workspace.toggle_special("${cleanName}")` : `togglespecialworkspace ${cleanName}`);
         if (callback)
             callback();
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.workspace.toggle_special("${cleanName}")` : `togglespecialworkspace ${cleanName}`);
     }
 
     // Focus a specific window
     function focusWindow(toplevel: HyprlandToplevel, callback: var): void {
         if (!toplevel)
             return;
-        const addr = toplevel.address;
+        const rawAddr = toplevel.address ?? "";
+        const addr = rawAddr ? (rawAddr.startsWith("0x") ? rawAddr : `0x${rawAddr}`) : "";
         const wsId = toplevel.workspace?.id;
-        if (wsId !== undefined) {
+        if (callback)
+            callback();
+        if (wsId !== undefined && wsId > 0) {
             Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${wsId}" })` : `workspace ${wsId}`);
         }
         if (addr) {
-            Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ window = "address:0x${addr}" })` : `focuswindow address:0x${addr}`);
+            Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ window = "address:${addr}" })` : `focuswindow address:${addr}`);
         }
-        if (callback)
-            callback();
     }
 
     function isWindowClosing(addr: var): bool {
@@ -292,9 +293,9 @@ Singleton {
             const maxId = Math.max(...normalWs.map(w => w.id));
             nextId = maxId + 1;
         }
-        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${nextId}" })` : `workspace ${nextId}`);
         if (callback)
             callback();
+        Hypr.dispatch(Hypr.usingLua ? `hl.dsp.focus({ workspace = "${nextId}" })` : `workspace ${nextId}`);
     }
 
     Timer {

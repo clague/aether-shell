@@ -26,6 +26,7 @@ Item {
     property bool selected: false
 
     signal clicked
+    signal closeRequested
 
     implicitWidth: baseWidth
     implicitHeight: baseHeight + 40
@@ -158,6 +159,12 @@ Item {
         }
     }
 
+    MouseArea {
+        anchors.fill: header
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
+    }
+
     // Main Card Body (16:9 Screen Preview Area) with rounded clipping
     StyledRect {
         id: cardBody
@@ -225,6 +232,7 @@ Item {
                             monitor: root.monitor
                             cardWidth: innerViewport.width
                             cardHeight: innerViewport.height
+                            onCloseRequested: root.closeRequested()
                         }
                     }
                 }

@@ -122,6 +122,7 @@ Item {
                         onClicked: {
                             OverviewState.toggleSpecialWorkspace(modelData.name, () => root.closeRequested());
                         }
+                        onCloseRequested: root.closeRequested()
                     }
                 }
             }
