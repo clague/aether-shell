@@ -171,7 +171,9 @@ Item {
 
         readonly property bool hasReadyContent: thumbImg.status === Image.Ready || isPlayerPlaying || gifImg.status === Image.Ready
 
-        readonly property bool needsMask: animsEnabled && img.z === 1 && hasReadyContent && img.maskRadius < (img.maxRadius - 1.5) && !!maskLoader.item
+        readonly property bool wantMask: animsEnabled && img.z === 1 && hasReadyContent && img.maskRadius < (img.maxRadius - 1.5)
+
+        readonly property bool needsMask: wantMask && !!maskLoader.item
 
         state: "inactive"
 
@@ -239,6 +241,7 @@ Item {
                 }
             } else {
                 cleanupTimer.stop();
+                path = "";
             }
         }
 
@@ -262,7 +265,7 @@ Item {
             id: maskLoader
 
             anchors.fill: parent
-            active: img.animsEnabled
+            active: img.wantMask
 
             sourceComponent: Item {
                 id: maskContainer
@@ -360,8 +363,9 @@ Item {
                 // AnimatedImage decodes at full resolution and keeps the frames, which is
                 // ~130MB for a 7680x4320 source. Only bind it when the wallpaper really is
                 // animated; a static one is drawn by thumbImg/CachingImage above.
-                source: (img.isGif && !img.isVideo) ? (img.verifiedPath || "") : ""
-                playing: !root.paused
+                source: (img.renderActive && !root.weActive && img.isGif && !img.isVideo) ? (img.verifiedPath || "") : ""
+                playing: img.renderActive && !root.weActive && !root.paused
+                cache: false
                 visible: img.isGif && !img.isVideo
                 asynchronous: true
 
@@ -376,7 +380,7 @@ Item {
 
                 anchors.fill: parent
                 path: {
-                    if (!img.verifiedPath)
+                    if (!img.renderActive || root.weActive || !img.verifiedPath)
                         return "";
                     if (img.isVideo) {
                         const thumb = Wallpapers.getWallpaperThumb(img.verifiedPath);
@@ -386,6 +390,7 @@ Item {
                 }
 
                 visible: (!img.isVideo && !img.isGif) || (img.isVideo && !img.isPlayerPlaying && videoChannelLoader.status !== Loader.Ready)
+                cache: false
                 asynchronous: true
 
                 onStatusChanged: {
@@ -401,7 +406,7 @@ Item {
                 asynchronous: true
 
                 active: GlobalConfig.aether.features.videoWallpaper && img.isVideo && img.verifiedPath !== "" && img.renderActive
-                source: "VideoWallpaper.qml"
+                source: active ? "VideoWallpaper.qml" : ""
 
                 onLoaded: {
                     if (item && img.verifiedPath !== "") {

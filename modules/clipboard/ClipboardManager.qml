@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import qs.components
 import qs.components.containers
 import qs.services
@@ -46,10 +47,17 @@ Scope {
     }
 
     function close(): void {
+        let closedAny = false;
         for (const screen of Screens.screens) {
             const state = ShellState.forScreen(screen);
-            if (state)
+            if (state?.clipboard) {
                 state.clipboard = false;
+                closedAny = true;
+            }
+        }
+        if (closedAny) {
+            root.cachedItems = [];
+            CUtils.trimMemory();
         }
     }
 
@@ -105,8 +113,11 @@ Scope {
                             root.cachedItems = items;
                         }
                         onCloseRequested: {
-                            if (scope.screenState)
+                            if (scope.screenState) {
                                 scope.screenState.clipboard = false;
+                                root.cachedItems = [];
+                                CUtils.trimMemory();
+                            }
                         }
                         onCardOpacityChanged: root.cardOpacity = content.cardOpacity
                     }

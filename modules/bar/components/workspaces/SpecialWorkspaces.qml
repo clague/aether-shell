@@ -20,10 +20,11 @@ Item {
     readonly property string activeSpecial: activeSpecialWs?.name ?? ""
 
     readonly property bool isHorizontal: Config.bar.position === "top" || Config.bar.position === "bottom"
+    readonly property bool needsFade: view.count > 0 && (startMask.opacity < 1 || endMask.opacity < 1)
 
     // (Removed root-level 'size' property that was causing the 'label is not defined' error)
 
-    layer.enabled: true
+    layer.enabled: root.needsFade
     layer.effect: Mask {
         maskSource: mask
     }
@@ -32,7 +33,7 @@ Item {
         id: mask
 
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: root.needsFade
         visible: false
 
         Rectangle {
@@ -62,6 +63,8 @@ Item {
         }
 
         Rectangle {
+            id: startMask
+
             anchors.top: parent.top
             anchors.bottom: root.isHorizontal ? parent.bottom : undefined
             anchors.left: parent.left
@@ -81,6 +84,8 @@ Item {
         }
 
         Rectangle {
+            id: endMask
+
             anchors.bottom: parent.bottom
             anchors.top: root.isHorizontal ? parent.top : undefined
             anchors.right: parent.right

@@ -203,7 +203,7 @@ Item {
         anchors.fill: parent
         // Removed clip: true from here so the shadow doesn't get cut off
 
-        layer.enabled: Config.background.desktopLyrics.shadow.enabled
+        layer.enabled: root.visible && Config.background.desktopLyrics.shadow.enabled
         layer.effect: MultiEffect {
             shadowEnabled: true
             shadowColor: Colours.palette.m3shadow
@@ -216,7 +216,7 @@ Item {
 
             asynchronous: true
             anchors.fill: parent
-            active: root.blurEnabled && root.wallpaper !== null
+            active: root.visible && root.blurEnabled && root.wallpaper !== null
 
             sourceComponent: MultiEffect {
                 source: ShaderEffectSource {
@@ -241,7 +241,7 @@ Item {
             opacity: Config.background.desktopLyrics.background.opacity
             color: Colours.palette.m3surface
 
-            layer.enabled: root.blurEnabled
+            layer.enabled: root.visible && root.blurEnabled
         }
 
         Loader {
@@ -296,7 +296,7 @@ Item {
             clip: true
             opacity: root.hasLyrics ? 1 : 0
 
-            layer.enabled: true
+            layer.enabled: root.visible && root.hasLyrics
             layer.effect: Mask {
                 maskSource: fadeMask
             }
@@ -310,7 +310,7 @@ Item {
             Rectangle {
                 id: fadeMask
 
-                layer.enabled: true
+                layer.enabled: fadeContainer.layer.enabled
                 visible: false
                 implicitWidth: fadeContainer.width
                 implicitHeight: fadeContainer.height

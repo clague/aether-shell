@@ -29,7 +29,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
     layer.smooth: true
     layer.effect: BicubicLayer {}
 
@@ -48,11 +48,15 @@ Item {
         property var utilities: root.utilities
         property bool active: root.shouldBeActive || root.visible || root.isStreaming
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+        }
+
         function load(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load sidebar content:", component.errorString());
                 return;
@@ -75,6 +79,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.top: parent.top
@@ -97,11 +103,5 @@ Item {
             if (active)
                 load();
         }
-    }
-
-    Timer {
-        interval: 500
-        running: Config.sidebar.enabled
-        onTriggered: content.load()
     }
 }

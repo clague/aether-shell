@@ -477,8 +477,17 @@ StyledListView {
     Component {
         id: calcItem
 
-        CalcItem {
-            list: root
+        Loader {
+            function onClicked(): void {
+                if (item && typeof item.onClicked === "function") // qmllint disable missing-property
+                    item.onClicked(); // qmllint disable missing-property
+            }
+
+            width: root.width
+            height: (item as Item)?.implicitHeight ?? Tokens.sizes.launcher.itemHeight
+            Component.onCompleted: setSource(Qt.resolvedUrl("items/CalcItem.qml"), {
+                list: root
+            })
         }
     }
 

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import qs.components.containers
 import qs.services
 
@@ -62,6 +63,7 @@ Scope {
                 Connections {
                     function onClosed() {
                         loader.active = false;
+                        CUtils.trimMemory();
                     }
 
                     target: surfaceHost.surface
@@ -82,7 +84,10 @@ Scope {
         }
 
         function close(): void {
-            loader.active = false;
+            if (loader.active) {
+                loader.active = false;
+                CUtils.trimMemory();
+            }
         }
 
         target: "screenshoteditor"

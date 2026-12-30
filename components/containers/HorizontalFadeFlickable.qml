@@ -12,6 +12,7 @@ StyledFlickable {
 
     property real leftFadeOpacity: fadeShouldBeActive(true) ? 0 : 1
     property real rightFadeOpacity: fadeShouldBeActive(false) ? 0 : 1
+    readonly property bool needsFade: leftFadeOpacity < 1 || rightFadeOpacity < 1
 
     function fadeShouldBeActive(isStart: bool): bool {
         // When content fits within width, do not fade
@@ -28,7 +29,7 @@ StyledFlickable {
 
     flickableDirection: Flickable.HorizontalFlick
 
-    layer.enabled: true
+    layer.enabled: root.needsFade
     layer.effect: Mask {
         maskSource: mask
 
@@ -37,7 +38,7 @@ StyledFlickable {
 
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: root.needsFade
 
             gradient: Gradient {
                 orientation: Gradient.Horizontal

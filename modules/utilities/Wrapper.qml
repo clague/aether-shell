@@ -54,7 +54,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
     layer.smooth: true
     layer.effect: BicubicLayer {}
 
@@ -107,11 +107,15 @@ Item {
         property matrix4x4 deformMatrix: root.deformMatrix
         property bool active: root.shouldBeActive || root.visible
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+        }
+
         function load(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load utilities content:", component.errorString());
                 return;
@@ -131,6 +135,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.top: parent.top
@@ -150,11 +156,5 @@ Item {
             if (active)
                 load();
         }
-    }
-
-    Timer {
-        interval: 600
-        running: Config.utilities.enabled
-        onTriggered: content.load()
     }
 }

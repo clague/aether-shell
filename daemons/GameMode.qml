@@ -76,11 +76,27 @@ Scope {
         }
     }
 
+    Component.onCompleted: {
+        if (GlobalConfig.utilities.gameMode.autoEnable)
+            root.evaluateAutoEnable();
+    }
+
     Timer {
-        interval: 500
-        repeat: true
-        running: true
+        id: evalTimer
+
+        interval: 150
         onTriggered: root.evaluateAutoEnable()
+    }
+
+    Connections {
+        function onRawEvent(event: HyprlandEvent): void {
+            const name = event.name;
+            if (name === "openwindow" || name === "closewindow" || name === "windowtitlev2" || name === "activewindow" || name === "activewindowv2")
+                evalTimer.restart();
+        }
+
+        enabled: GlobalConfig.utilities.gameMode.autoEnable && GlobalConfig.utilities.gameMode.autoEnableRegexes.length > 0
+        target: Hyprland
     }
 
     Connections {

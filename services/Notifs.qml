@@ -477,6 +477,8 @@ Singleton {
             forceExpand: expanded ? true : false
         });
         root.list = [notif, ...root.list];
+        if (notif.ageMins < 1)
+            ageTimer.interval = 15000;
         return notif;
     }
 
@@ -498,6 +500,25 @@ Singleton {
         }
 
         target: PersistentState
+    }
+
+    Timer {
+        id: ageTimer
+
+        running: root.notClosed.length > 0
+        repeat: true
+        interval: 15000
+        onTriggered: {
+            const now = Date.now();
+            let hasSubMinute = false;
+            const active = root.notClosed;
+            for (let i = 0; i < active.length; i++) {
+                active[i].updateTimeStr(now);
+                if (active[i].ageMins < 1)
+                    hasSubMinute = true;
+            }
+            interval = hasSubMinute ? 15000 : 60000;
+        }
     }
 
     Timer {
@@ -614,6 +635,8 @@ Singleton {
                 sourceWorkspace: sourceToplevel?.workspace?.name ?? ""
             });
             root.list = [comp, ...root.list];
+            if (comp.ageMins < 1)
+                ageTimer.interval = 15000;
             root.trimList();
 
             if (!PersistentState.doNotDisturb && canPopup && notif.appName !== "aether" && !GlobalConfig.audio.sounds.disabledNotifApps.includes(notif.appName))

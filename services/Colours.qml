@@ -153,7 +153,12 @@ Singleton {
         }
     }
 
-    Component.onCompleted: root.requestReloadHyprRules()
+    Component.onCompleted: {
+        root.requestReloadHyprRules();
+        CUtils.watchFile(root.schemePath);
+    }
+
+    onSchemePathChanged: CUtils.watchFile(root.schemePath)
 
     Connections {
         function onConfigReloaded(): void {
@@ -202,21 +207,19 @@ Singleton {
         }
     }
 
-    // The CLI writes scheme.json atomically (temp file + rename), and the watcher stops
-    // delivering after that: the shell then keeps the old palette while the new scheme is
-    // already applied -- colours, borders and this list all disagree with `aether scheme get`.
-    // Reading 3 KB every second and a half cannot go stale, and only a changed file reloads.
-    Timer {
-        interval: 1500
-        repeat: true
-        running: true
-        onTriggered: {
-            if (!CUtils.fileExists(root.schemePath))
+    // The CLI writes scheme.json atomically (temp file + rename), and FileView's watcher stops
+    // delivering after that. CUtils.watchFile watches the parent directory too and re-arms on
+    // replacement, with zero idle polling.
+    Connections {
+        function onWatchedFileChanged(path: string): void {
+            if (path !== root.schemePath || !CUtils.fileExists(root.schemePath))
                 return;
             const data = CUtils.readFile(root.schemePath);
             if (data && data !== root.schemeBytes)
                 schemeFile.reload();
         }
+
+        target: CUtils
     }
 
     Process {

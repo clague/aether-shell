@@ -241,7 +241,7 @@ StyledRect {
             implicitSize: res.width
             color: Qt.alpha(res.shapeColour, 1)
             opacity: res.shapeColour.a
-            layer.enabled: true
+            layer.enabled: fillLoader.active || opacity < 1
         }
 
         Loader {

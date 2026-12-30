@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
@@ -11,10 +10,8 @@ import Aether.Config
 import Aether.State
 import qs.components
 import qs.components.containers
-import qs.components.images
 import qs.services
 import qs.modules.bar
-import qs.modules.overview
 
 StyledWindow {
     id: root
@@ -43,7 +40,7 @@ StyledWindow {
     readonly property real borderThickness: contentItem.Config.border.thickness * (1 - fsTransitionProg)
     readonly property real roundingScale: 1 - fsTransitionProg
     readonly property real borderRounding: (RuntimeState.gameMode && Number(GlobalConfig.utilities.gameMode.options["decoration:rounding"]) === 0 ? 0 : contentItem.Config.border.rounding) * roundingScale
-    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg)
+    readonly property real shadowOpacity: 0.7 * (1 - fsTransitionProg) * Math.max(0, 1 - scrim.opacity * 2)
     readonly property real borderLayoutThickness: hasFullscreen ? 0 : contentItem.Config.border.thickness
 
     property color surfaceColour: Colours.tPalette.m3surface
@@ -179,6 +176,8 @@ StyledWindow {
     }
 
     StyledRect {
+        id: scrim
+
         anchors.fill: parent
         opacity: (root.screenState.session && Config.session.enabled) || panels.popouts.detachedMode !== "" ? 0.5 : 0
         color: Colours.palette.m3scrim
@@ -196,19 +195,14 @@ StyledWindow {
         Config.screen: root.screen.name
         anchors.fill: parent
         opacity: GlobalConfig.appearance.pitchBlack ? 1 : (Colours.transparency.enabled ? Colours.transparency.base : root.surfaceColour.a)
-        layer.enabled: true
-
-        layer.effect: MultiEffect {
-            shadowEnabled: true
-            blurMax: 15
-            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
-        }
 
         BlobGroup {
             id: blobGroup
 
             color: GlobalConfig.appearance.pitchBlack ? "#000000" : root.surfaceColour
             smoothing: root.contentItem.Config.border.smoothing
+            shadowColor: Qt.alpha(Colours.palette.m3shadow, Math.max(0, root.shadowOpacity))
+            shadowBlur: 15
         }
 
         BlobInvertedRect {
@@ -535,15 +529,6 @@ StyledWindow {
         sourceComponent: ScreenCorners {
             radius: Config.border.screenRounding * root.roundingScale
         }
-    }
-
-    // Warm the wallpaper cache at the exact size the OP overview workspace cards draw,
-    // so their desktop background is already available when the overview opens.
-    CachingImage {
-        visible: false
-        width: OverviewState.cardWidth - 2
-        height: OverviewState.cardHeight - 2
-        path: (GlobalConfig.aether.features.overview && GlobalConfig.aether.variants.overview === AetherVariant.Op) ? Wallpapers.getThumbnailPath(Wallpapers.current) : ""
     }
 
     ShellState.ComponentRef {

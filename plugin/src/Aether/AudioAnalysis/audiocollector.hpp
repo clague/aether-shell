@@ -10,8 +10,8 @@
 #include <stop_token>
 #include <thread>
 
+#include "services/service.hpp"
 #include "util/ringbuffer.hpp"
-#include "service.hpp"
 
 namespace aether::shell::services {
 

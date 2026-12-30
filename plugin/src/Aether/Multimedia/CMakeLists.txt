@@ -9,8 +9,8 @@ qml_module(aether-multimedia
         Visual.qml
     LIBRARIES
         Qt::Quick
-        Qt::Multimedia
         Qt::Concurrent
         Qt::Sql
         rgbcx
 )
+target_link_libraries(aether-multimedia PUBLIC aether-util)

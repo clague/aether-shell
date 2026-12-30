@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Polkit 0.1
+import Aether
 import qs.services
 
 Scope {
@@ -54,8 +55,13 @@ Scope {
 
     Connections {
         function onIsActiveChanged() {
-            if (agent.isActive)
+            if (agent.isActive) {
                 root.ensurePolkitDialog();
+            } else if (root.polkitDialog) {
+                root.polkitDialog.destroy();
+                root.polkitDialog = null;
+                CUtils.trimMemory();
+            }
         }
 
         target: agent
@@ -65,8 +71,13 @@ Scope {
     // (SSH_ASKPASS / SUDO_ASKPASS). It shares the module because both answer the same question.
     Connections {
         function onActiveChanged() {
-            if (Askpass.active)
+            if (Askpass.active) {
                 root.ensureAskpassDialog();
+            } else if (root.askpassDialog) {
+                root.askpassDialog.destroy();
+                root.askpassDialog = null;
+                CUtils.trimMemory();
+            }
         }
 
         target: Askpass

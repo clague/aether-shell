@@ -13,6 +13,7 @@
 
 #include <utility>
 
+#include "util/memory.hpp"
 #include "ktxencoder.hpp"
 
 namespace {
@@ -82,12 +83,15 @@ void ImageCacheWorker::storeFile(
     if (QFile::exists(pathFor(key)))
         return;
 
-    const auto image = ktx::readFitted(path, bucket, mode);
-    if (image.isNull()) {
-        qCWarning(lcCache).noquote() << "Failed to decode" << path;
-        return;
+    {
+        const auto image = ktx::readFitted(path, bucket, mode);
+        if (image.isNull()) {
+            qCWarning(lcCache).noquote() << "Failed to decode" << path;
+            return;
+        }
+        store(key, image);
     }
-    store(key, image);
+    util::purgeAllocator();
 }
 
 void ImageCacheWorker::storeImage(
@@ -96,6 +100,7 @@ void ImageCacheWorker::storeImage(
         return;
 
     store(key, ktx::fitted(image, bucket, mode));
+    util::purgeAllocator();
 }
 
 void ImageCacheWorker::store(const QString& key, const QImage& image) {

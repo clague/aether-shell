@@ -36,7 +36,7 @@ Item {
         id: shapeWrapper
 
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: image.layer.enabled || opacity < 1
         opacity: root.fallbackColour.a
 
         MaterialShape {
@@ -48,7 +48,7 @@ Item {
 
             Anim on rotation {
                 running: root.rotate
-                paused: !root.rotate || !Players.active?.isPlaying
+                paused: root.rotate && !Players.active?.isPlaying
                 from: 360
                 to: 0
                 duration: 23500
@@ -100,7 +100,7 @@ Item {
 
         source: Players.getArtUrl(Players.active)
 
-        layer.enabled: true
+        layer.enabled: status === Image.Ready
         layer.effect: Mask {
             maskSource: shapeWrapper
         }

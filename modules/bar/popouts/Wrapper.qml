@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
+import Aether
 import Aether.Config
 import qs.components
 
@@ -128,11 +129,15 @@ Item {
         property var item: null
         property var component: null
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+        }
+
         function ensureLoaded(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load bar popout content:", component.errorString());
                 return;
@@ -147,6 +152,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.fill: parent
@@ -203,6 +210,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.centerIn: parent
@@ -258,6 +267,8 @@ Item {
                 return;
             popout.destroy();
             popout = null;
+            popoutComponent = null;
+            CUtils.trimMemory();
         }
 
         anchors.centerIn: parent
@@ -299,11 +310,5 @@ Item {
             duration: root.animLength
             easing: root.animCurve
         }
-    }
-
-    Timer {
-        interval: 1100
-        running: true
-        onTriggered: content.ensureLoaded()
     }
 }

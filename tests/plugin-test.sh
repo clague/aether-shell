@@ -26,57 +26,68 @@ cd "$ROOT"
 
 BUILD_DIR=${BUILD_DIR:-$ROOT/build}
 SVC=$ROOT/plugin/src/Aether/Services
+QS=$ROOT/plugin/src/Aether/QuickShare
+AA=$ROOT/plugin/src/Aether/AudioAnalysis
 GEN=$BUILD_DIR/plugin/src/Aether/Services
+QS_GEN=$BUILD_DIR/plugin/src/Aether/QuickShare
+AA_GEN=$BUILD_DIR/plugin/src/Aether/AudioAnalysis
 FILTER=${1:-}
 
-if [ ! -f "$GEN/ukey.pb.cc" ]; then
+if [ ! -f "$QS_GEN/ukey.pb.cc" ]; then
     # Passed empty exactly as build.yml does, so a test build never depends on the network
     # or on how the tree is tagged. CMake derives both from the local checkout otherwise.
     echo "building $BUILD_DIR first" >&2
     cmake -B "$BUILD_DIR" -G Ninja -DVERSION= -DGIT_REVISION= >/dev/null 2>&1 || exit 1
-    cmake --build "$BUILD_DIR" --target aether-services >/dev/null 2>&1 || exit 1
+    cmake --build "$BUILD_DIR" --target aether-services aether-quickshare aether-audioanalysis >/dev/null 2>&1 || exit 1
 fi
 
-# moc output is spread over SEVERAL hashed subdirectories -- beattracker's and QuickShare's
-# land in different ones -- so each file is resolved by name rather than by assuming one
-# directory holds them all. Guard on the find result, not on a dirname: `dirname ""` is "."
-# and "." is a directory, so a missing autogen tree would otherwise sail past the check and
-# fail later at the compile with a much worse message.
-AUTOGEN_ROOT=$GEN/aether-services_autogen
+# moc output is spread over SEVERAL hashed subdirectories across the split targets --
+# resolve each file by name rather than assuming one directory holds them all. Guard on
+# the find result, not on a dirname: `dirname ""` is "." and "." is a directory, so a
+# missing autogen tree would otherwise sail past the check and fail later at the compile.
+AUTOGEN_ROOTS=("$GEN/aether-services_autogen" "$QS_GEN/aether-quickshare_autogen" "$AA_GEN/aether-audioanalysis_autogen")
 moc() {
-    local f
-    f=$(find "$AUTOGEN_ROOT" -name "$1" 2>/dev/null | head -1)
-    [ -n "$f" ] || { echo "no $1 under $AUTOGEN_ROOT -- build the tree first" >&2; exit 1; }
+    local f=""
+    for r in "${AUTOGEN_ROOTS[@]}"; do
+        [ -d "$r" ] || continue
+        f=$(find "$r" -name "$1" 2>/dev/null | head -1)
+        [ -n "$f" ] && break
+    done
+    [ -n "$f" ] || { echo "no $1 under autogen roots -- build the tree first" >&2; exit 1; }
     printf '%s' "$f"
 }
-[ -d "$AUTOGEN_ROOT" ] || { echo "no moc output under $GEN -- build the tree first" >&2; exit 1; }
+for r in "${AUTOGEN_ROOTS[@]}"; do
+    [ -d "$r" ] || { echo "no moc output under $r -- build the tree first" >&2; exit 1; }
+done
 # every autogen subdirectory is an include path, since generated headers are spread too
 AUTOGEN_INCLUDES=()
-while IFS= read -r d; do AUTOGEN_INCLUDES+=(-I"$d"); done < <(find "$AUTOGEN_ROOT" -type d)
+for r in "${AUTOGEN_ROOTS[@]}"; do
+    while IFS= read -r d; do AUTOGEN_INCLUDES+=(-I"$d"); done < <(find "$r" -type d)
+done
 
 QTFLAGS=$(pkg-config --cflags --libs Qt6Core Qt6Qml)
 # plugin/include is where upstream now parks util headers (i18n, ringbuffer), next to
 # plugin/src. Both are include paths for the standalone test compilation.
-COMMON=(-std=c++20 -O1 -mno-direct-extern-access -w -fPIC -I"$SVC" -I"$ROOT/plugin/src" -I"$ROOT/plugin/include"
+COMMON=(-std=c++20 -O1 -mno-direct-extern-access -w -fPIC -I"$SVC" -I"$QS" -I"$AA" -I"$ROOT/plugin/src/Aether" -I"$ROOT/plugin/src" -I"$ROOT/plugin/include" -I"$GEN/include"
         "${AUTOGEN_INCLUDES[@]}")
 
 # name : extra sources : extra pkg-config packages
 TESTS=(
-    "ukey2-loopback:$SVC/QuickShare/QuickShareCrypto.cpp $GEN/securemessage.pb.cc $GEN/ukey.pb.cc:protobuf libcrypto"
-    "beat-signal:$SVC/beattracker.cpp $SVC/audioprovider.cpp $SVC/audiocollector.cpp $SVC/service.cpp $(moc moc_beattracker.cpp) $(moc moc_audioprovider.cpp) $(moc moc_audiocollector.cpp) $(moc moc_service.cpp):aubio libpipewire-0.3"
+    "ukey2-loopback:$QS/QuickShareCrypto.cpp $QS_GEN/securemessage.pb.cc $QS_GEN/ukey.pb.cc:protobuf libcrypto"
+    "beat-signal:$AA/beattracker.cpp $AA/audioprovider.cpp $AA/audiocollector.cpp $SVC/service.cpp $(moc moc_beattracker.cpp) $(moc moc_audioprovider.cpp) $(moc moc_audiocollector.cpp) $(moc moc_service.cpp):aubio libpipewire-0.3"
     # mdns-name #includes QuickShareDiscovery.cpp to reach a file-local helper, so the
     # .cpp itself must NOT also be on the command line -- only its moc output.
     "mdns-name:$(moc moc_QuickShareDiscovery.cpp):Qt6DBus Qt6Network"
     # Unique download names: pure path logic, no moc and nothing else needed.
-    "download-name:$ROOT/plugin/src/Aether/Services/filepaths.cpp:Qt6Core"
+    "download-name:$QS/filepaths.cpp:Qt6Core"
     # Config migration: pure file/JSON logic, no QML and no settings framework.
     "config-migrate:$ROOT/plugin/src/Aether/Config/migrate.cpp:Qt6Core"
     # Directory migration: configDir() copies the legacy caelestia tree to aether once.
     "config-dir:$ROOT/plugin/src/Aether/Config/paths.cpp:Qt6Core"
     # payload-frame also #includes its subject, so QuickShareConnection.cpp is absent here
     # too. It drags in the crypto and six generated protobuf units by reference.
-    "payload-frame:$SVC/QuickShare/QuickShareCrypto.cpp $ROOT/plugin/src/Aether/Services/filepaths.cpp $(moc moc_QuickShareConnection.cpp) $GEN/device_to_device_messages.pb.cc $GEN/offline_wire_formats.pb.cc $GEN/securegcm.pb.cc $GEN/securemessage.pb.cc $GEN/ukey.pb.cc $GEN/wire_format.pb.cc:protobuf libcrypto Qt6Network"
-    "quickshare-state:$SVC/QuickShare/QuickShareCrypto.cpp $ROOT/plugin/src/Aether/Services/filepaths.cpp $(moc moc_QuickShareConnection.cpp) $GEN/device_to_device_messages.pb.cc $GEN/offline_wire_formats.pb.cc $GEN/securegcm.pb.cc $GEN/securemessage.pb.cc $GEN/ukey.pb.cc $GEN/wire_format.pb.cc:protobuf libcrypto Qt6Network"
+    "payload-frame:$QS/QuickShareCrypto.cpp $QS/filepaths.cpp $(moc moc_QuickShareConnection.cpp) $QS_GEN/device_to_device_messages.pb.cc $QS_GEN/offline_wire_formats.pb.cc $QS_GEN/securegcm.pb.cc $QS_GEN/securemessage.pb.cc $QS_GEN/ukey.pb.cc $QS_GEN/wire_format.pb.cc:protobuf libcrypto Qt6Network"
+    "quickshare-state:$QS/QuickShareCrypto.cpp $QS/filepaths.cpp $(moc moc_QuickShareConnection.cpp) $QS_GEN/device_to_device_messages.pb.cc $QS_GEN/offline_wire_formats.pb.cc $QS_GEN/securegcm.pb.cc $QS_GEN/securemessage.pb.cc $QS_GEN/ukey.pb.cc $QS_GEN/wire_format.pb.cc:protobuf libcrypto Qt6Network"
     # The Qt platform theme's two pure decisions: scheme.json to QPalette, and which style
     # name to hand Qt. No moc and no service sources.
     "qt-theme:$ROOT/plugin/src/Aether/QtTheme/aetherpalette.cpp $ROOT/plugin/src/Aether/QtTheme/aetherstyle.cpp:Qt6Gui"
@@ -96,7 +107,7 @@ for spec in "${TESTS[@]}"; do
     out=$BUILD_DIR/aether-test-$name
     # shellcheck disable=SC2086,SC2046  # srcs and pkg-config output are flag lists
     if ! g++ "${COMMON[@]}" -o "$out" "$ROOT/tests/$name.cpp" $srcs \
-        -I"$GEN" $QTFLAGS $(pkg-config --cflags --libs $pkgs); then
+        -I"$GEN" -I"$QS_GEN" -I"$AA_GEN" $QTFLAGS $(pkg-config --cflags --libs $pkgs); then
         echo "  $name: BUILD FAILED"
         rc=1
         continue

@@ -11,6 +11,7 @@ StyledListView {
 
     property real topFadeOpacity: fadeShouldBeActive(true) ? 0 : 1
     property real bottomFadeOpacity: fadeShouldBeActive(false) ? 0 : 1
+    readonly property bool needsFade: topFadeOpacity < 1 || bottomFadeOpacity < 1
 
     function fadeShouldBeActive(isStart: bool): bool {
         // When content is smaller than flickable size, hide fade when rebound starts
@@ -25,7 +26,7 @@ StyledListView {
     flickableDirection: Flickable.VerticalFlick
     orientation: ListView.Vertical
 
-    layer.enabled: true
+    layer.enabled: root.needsFade
     layer.effect: Mask {
         maskSource: mask
 
@@ -34,7 +35,7 @@ StyledListView {
 
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: root.needsFade
 
             gradient: Gradient {
                 orientation: Gradient.Vertical

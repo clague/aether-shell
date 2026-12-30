@@ -65,6 +65,11 @@ QtObject {
         }
     }
 
+    function release(): void {
+        items = [];
+        pendingIds = [];
+    }
+
     function reload(): void {
         fetcher.running = true;
     }

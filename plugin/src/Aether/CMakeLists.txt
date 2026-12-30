@@ -3,15 +3,18 @@ qml_module(aether-core
     INCLUDE_PREFIX core
     SOURCES
         cutils.cpp
-        qalculator.cpp
+        layerexclusion.cpp
         requests.cpp
+        shmclock.cpp
+        shmwallpaper.cpp
         toaster.cpp
         circularbuffer.cpp
+        waylandlayershell.cpp
     LIBRARIES
         Qt::Gui
         Qt::Quick
         Qt::Concurrent
-        PkgConfig::Qalculate
+        PkgConfig::WaylandClient
 )
 target_link_libraries(aether-core PUBLIC aether-util)
 
@@ -32,11 +35,15 @@ add_subdirectory(Config)
 add_subdirectory(State)
 add_subdirectory(Models)
 add_subdirectory(Services)
+add_subdirectory(AudioAnalysis)
+add_subdirectory(Calc)
+add_subdirectory(QuickShare)
 add_subdirectory(Blobs)
 add_subdirectory(Images)
 add_subdirectory(I18n)
 add_subdirectory(Editor)
 add_subdirectory(Multimedia)
+add_subdirectory(Video)
 add_subdirectory(Shaders)
 add_subdirectory(Plugins)
 add_subdirectory(QtTheme)

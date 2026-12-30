@@ -55,6 +55,8 @@ class Command:
             args.append("-d")
 
         env = os.environ.copy()
+        env.setdefault("MALLOC_CONF", "narenas:4,dirty_decay_ms:500,muzzy_decay_ms:500")
+        env.setdefault("mesa_glthread", "false")
         if qml_import_path.is_dir():
             existing = env.get("QML2_IMPORT_PATH")
             env["QML2_IMPORT_PATH"] = f"{qml_import_path}:{existing}" if existing else str(qml_import_path)

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import qs.components.containers
 import qs.components.misc
 import qs.services
@@ -16,6 +17,11 @@ Scope {
         property bool closing
         property bool clipboardOnly
         property bool searchMode
+
+        onActiveChanged: {
+            if (!active)
+                CUtils.trimMemory();
+        }
 
         Variants {
             model: Screens.screens

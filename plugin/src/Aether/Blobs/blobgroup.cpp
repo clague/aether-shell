@@ -1,5 +1,7 @@
 #include "blobgroup.hpp"
 
+#include <algorithm>
+
 #include "blobinvertedrect.hpp"
 #include "blobshape.hpp"
 
@@ -48,6 +50,30 @@ void BlobGroup::setCornerFill(bool e) {
         return;
     m_cornerFill = e;
     emit cornerFillChanged();
+    markDirty();
+}
+
+QColor BlobGroup::shadowColor() const {
+    return m_shadowColor;
+}
+
+void BlobGroup::setShadowColor(const QColor& c) {
+    if (m_shadowColor == c)
+        return;
+    m_shadowColor = c;
+    emit shadowColorChanged();
+    markDirty();
+}
+
+qreal BlobGroup::shadowBlur() const {
+    return m_shadowBlur;
+}
+
+void BlobGroup::setShadowBlur(qreal blur) {
+    if (qFuzzyCompare(m_shadowBlur, blur))
+        return;
+    m_shadowBlur = blur;
+    emit shadowBlurChanged();
     markDirty();
 }
 
@@ -104,7 +130,7 @@ void BlobGroup::markShapeDirty(BlobShape* source) {
     source->update();
 
     // Use cached padded rects to find spatial neighbors
-    const float pad = static_cast<float>(m_smoothing) * 2.0f;
+    const float pad = std::max(static_cast<float>(m_smoothing), static_cast<float>(m_shadowBlur) * 2.2f) * 2.0f;
     const QRectF srcRect(static_cast<double>(source->m_cachedPaddedX - pad),
         static_cast<double>(source->m_cachedPaddedY - pad), static_cast<double>(source->m_cachedPaddedW + pad * 2.0f),
         static_cast<double>(source->m_cachedPaddedH + pad * 2.0f));

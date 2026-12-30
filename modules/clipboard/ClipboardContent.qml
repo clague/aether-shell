@@ -490,8 +490,11 @@ Item {
                                     Image {
                                         anchors.fill: parent
                                         anchors.margins: itemDelegate.selected ? 4 : 0
-                                        source: itemDelegate.thumbPath ? `file://${itemDelegate.thumbPath}` : ""
-                                        sourceSize: Qt.size(width, height)
+                                        source: (itemDelegate.thumbPath && width > 0 && height > 0) ? `file://${itemDelegate.thumbPath}` : ""
+                                        sourceSize: {
+                                            const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+                                            return Qt.size(Math.max(1, Math.round(width * dpr)), Math.max(1, Math.round(height * dpr)));
+                                        }
                                         fillMode: itemDelegate.selected ? Image.PreserveAspectFit : Image.PreserveAspectCrop
                                         asynchronous: true
                                         cache: false

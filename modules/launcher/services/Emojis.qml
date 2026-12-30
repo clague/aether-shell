@@ -2,7 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
-import Quickshell.Io
+import Aether
 import Aether.Config
 import qs.utils // qmllint disable unused-imports
 
@@ -13,70 +13,56 @@ QtObject {
     property var frequencies: ({})
     property bool _loaded: false
 
-    property Process reader: Process {
-        running: false
-        command: ["cat", Quickshell.shellPath("cli/aether_cli/data/emojis.txt")]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const result = [];
-                const lines = text.trim().split("\n");
-
-                for (let i = 0; i < lines.length; i++) {
-                    const line = lines[i];
-                    if (!line)
-                        continue;
-
-                    const spaceIdx = line.indexOf(" ");
-                    if (spaceIdx < 0)
-                        continue;
-
-                    const name = line.substring(spaceIdx + 1).trim();
-                    result.push({
-                        id: result.length,
-                        char: line.substring(0, spaceIdx),
-                        name: name,
-                        lower: name.toLowerCase()
-                    });
-                }
-
-                root.items = result;
-                root._loaded = true;
-            }
-        }
-    }
-
-    property Process freqReader: Process {
-        running: false
-        command: ["test", "-f", Paths.config + "emoji-frequencies.json", "&&", "cat", Paths.config + "emoji-frequencies.json", "||", "echo", "{}"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.frequencies = JSON.parse(text) || {};
-                } catch (e) {
-                    root.frequencies = {};
-                }
-            }
-        }
-    }
-
-    property Process freqWriter: Process {
-        running: false
+    function release(): void {
+        items = [];
+        _loaded = false;
     }
 
     function reload(): void {
         if (_loaded)
             return;
-        reader.running = true;
+        const text = CUtils.readFile(Quickshell.shellPath("cli/aether_cli/data/emojis.txt"));
+        const result = [];
+        const lines = text.trim().split("\n");
+
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line)
+                continue;
+
+            const spaceIdx = line.indexOf(" ");
+            if (spaceIdx < 0)
+                continue;
+
+            const name = line.substring(spaceIdx + 1).trim();
+            result.push({
+                id: result.length,
+                char: line.substring(0, spaceIdx),
+                name: name,
+                lower: name.toLowerCase()
+            });
+        }
+
+        root.items = result;
+        root._loaded = true;
         loadFrequencies();
     }
 
     function loadFrequencies(): void {
-        freqReader.running = true;
+        const freqPath = Paths.config + "emoji-frequencies.json";
+        if (!CUtils.fileExists(freqPath)) {
+            root.frequencies = {};
+            return;
+        }
+        try {
+            root.frequencies = JSON.parse(CUtils.readFile(freqPath)) || {};
+        } catch (e) {
+            root.frequencies = {};
+        }
     }
 
     function saveFrequencies(): void {
-        freqWriter.command = ["sh", "-c", 'printf "%s" "$1" > "$2"', "sh", JSON.stringify(frequencies), Paths.config + "emoji-frequencies.json"];
-        freqWriter.running = true;
+        CUtils.writeFile(Paths.config + "emoji-frequencies.json", JSON.stringify(frequencies));
     }
 
     function recordUsage(char: string): void {

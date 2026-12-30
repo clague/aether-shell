@@ -90,7 +90,7 @@ Item {
 
         // Slide this popout as one rasterised texture instead of re-rasterising its text
         // every frame; see T67.
-        layer.enabled: true
+        layer.enabled: root.visible
         layer.smooth: true
         layer.effect: BicubicLayer {}
 

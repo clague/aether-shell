@@ -80,12 +80,12 @@ ShellRoot {
     Loader {
         active: GlobalConfig.background.desktopLyrics.enabled && GlobalConfig.background.desktopLyrics.overlay
 
-        source: "modules/background/DesktopLyricsOverlay.qml"
+        source: active ? "modules/background/DesktopLyricsOverlay.qml" : ""
     }
     Loader {
         active: GlobalConfig.aether.features.badApple && BadApplePlayer.shouldPlay
 
-        source: "modules/background/BadAppleOverlay.qml"
+        source: active ? "modules/background/BadAppleOverlay.qml" : ""
     }
 
     Drawers {}
@@ -100,7 +100,7 @@ ShellRoot {
     Loader {
         active: GlobalConfig.aether.features.overview && GlobalConfig.aether.variants.overview === AetherVariant.Op
 
-        source: "modules/overview/Overview.qml"
+        source: active ? "modules/overview/Overview.qml" : ""
     }
     AreaPicker {}
     ScreenshotEditor {}
@@ -117,17 +117,17 @@ ShellRoot {
     Loader {
         active: Displays.pending
 
-        source: "modules/displays/DisplayConfirm.qml"
+        source: active ? "modules/displays/DisplayConfirm.qml" : ""
     }
     Loader {
         active: Displays.chooser !== null
 
-        source: "modules/displays/DisplayChooser.qml"
+        source: active ? "modules/displays/DisplayChooser.qml" : ""
     }
     Loader {
         active: Displays.profileToApply !== null
 
-        source: "modules/displays/DisplayProfileAsk.qml"
+        source: active ? "modules/displays/DisplayProfileAsk.qml" : ""
     }
     Loader {
         active: GlobalConfig.lock.enabled

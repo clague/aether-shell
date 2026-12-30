@@ -14,11 +14,12 @@ Item {
     id: root
 
     required property NotifData notif
+    readonly property bool needsFade: leftMask.opacity < 1 || rightMask.opacity < 1
 
     Layout.fillWidth: true
     implicitHeight: flickable.contentHeight
 
-    layer.enabled: true
+    layer.enabled: root.needsFade
     layer.smooth: true
     layer.effect: Mask {
         maskSource: gradientMask
@@ -28,7 +29,7 @@ Item {
         id: gradientMask
 
         anchors.fill: parent
-        layer.enabled: true
+        layer.enabled: root.needsFade
         visible: false
 
         Rectangle {
@@ -57,6 +58,8 @@ Item {
         }
 
         Rectangle {
+            id: leftMask
+
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.left: parent.left
@@ -72,6 +75,8 @@ Item {
         }
 
         Rectangle {
+            id: rightMask
+
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             anchors.right: parent.right

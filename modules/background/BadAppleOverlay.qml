@@ -58,12 +58,13 @@ Variants {
 
             ShaderEffect {
                 property variant mask: ShaderEffectSource {
-                    sourceItem: badAppleMaskSource.videoOutput
+                    sourceItem: badAppleMaskSource.item ? badAppleMaskSource.item.videoOutput : null // qmllint disable missing-property
                     hideSource: true
                 }
                 property real videoRatio: {
-                    if (badAppleMaskSource.videoOutput.sourceRect.height > 0)
-                        return badAppleMaskSource.videoOutput.sourceRect.width / badAppleMaskSource.videoOutput.sourceRect.height;
+                    const out = badAppleMaskSource.item ? badAppleMaskSource.item.videoOutput : null; // qmllint disable missing-property
+                    if (out && out.sourceRect.height > 0)
+                        return out.sourceRect.width / out.sourceRect.height;
                     return 16.0 / 9.0;
                 }
                 property real screenRatio: root.width / root.height
@@ -72,12 +73,17 @@ Variants {
             }
         }
 
-        BadAppleVideo {
+        Loader {
             id: badAppleMaskSource
 
-            screenModel: root.screen
+            active: BadApplePlayer.shouldPlay
             anchors.fill: parent
             opacity: 0.0
+            source: active ? "BadAppleVideo.qml" : ""
+            onLoaded: {
+                if (item)
+                    item.screenModel = root.screen; // qmllint disable missing-property
+            }
         }
     }
 }

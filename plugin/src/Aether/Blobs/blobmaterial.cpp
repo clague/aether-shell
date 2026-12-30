@@ -36,7 +36,7 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     Q_UNUSED(oldMaterial);
     auto* mat = static_cast<BlobMaterial*>(newMaterial);
     QByteArray* buf = state.uniformData();
-    Q_ASSERT(buf->size() >= 1440);
+    Q_ASSERT(buf->size() >= 1456);
 
     if (state.isMatrixDirty()) {
         const QMatrix4x4 m = state.combinedMatrix();
@@ -78,7 +78,8 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     // Inverted radius (offset 116)
     memcpy(buf->data() + 116, &mat->m_invertedRadius, 4);
 
-    // Padding at 120-127 (skip)
+    // Shadow blur (offset 120; 124-127 padding)
+    memcpy(buf->data() + 120, &mat->m_shadowBlur, 4);
 
     // Inverted outer (offset 128, 16 bytes)
     memcpy(buf->data() + 128, mat->m_invertedOuter, 16);
@@ -86,11 +87,20 @@ bool BlobMaterialShader::updateUniformData(RenderState& state, QSGMaterial* newM
     // Inverted inner (offset 144, 16 bytes)
     memcpy(buf->data() + 144, mat->m_invertedInner, 16);
 
-    // Rect data (offset 160, each rect = 5 vec4s = 80 bytes)
+    // Shadow color as vec4 (offset 160, 16 bytes)
+    const float shadowColor[4] = {
+        mat->m_shadowColor.redF(),
+        mat->m_shadowColor.greenF(),
+        mat->m_shadowColor.blueF(),
+        mat->m_shadowColor.alphaF(),
+    };
+    memcpy(buf->data() + 160, shadowColor, 16);
+
+    // Rect data (offset 176, each rect = 5 vec4s = 80 bytes)
     const int count = qMin(mat->m_rectCount, k_maxRects);
     for (int i = 0; i < count; ++i) {
         const auto& r = mat->m_rects[i];
-        const int base = 160 + i * 80;
+        const int base = 176 + i * 80;
         // Pack excludeMask into props.x via bit-cast (read in shader with floatBitsToInt)
         float maskAsFloat;
         memcpy(&maskAsFloat, &r.excludeMask, sizeof(float));

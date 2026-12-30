@@ -11,7 +11,12 @@
 #include <qmutex.h>
 #include <qpainter.h>
 #include <qsavefile.h>
+#include <qthread.h>
 #include <qthreadpool.h>
+
+#include <algorithm>
+
+#include "util/memory.hpp"
 
 namespace {
 
@@ -112,6 +117,17 @@ ImageCacher* ImageCacher::instance() {
     return &s_instance;
 }
 
+QThreadPool* ImageCacher::threadPool() {
+    static QThreadPool s_pool;
+    static const bool k_configured = [] {
+        s_pool.setMaxThreadCount(std::clamp(QThread::idealThreadCount() / 4, 2, 4));
+        s_pool.setExpiryTimeout(10000);
+        return true;
+    }();
+    Q_UNUSED(k_configured);
+    return &s_pool;
+}
+
 ImageCacher::ImageCacher(QObject* parent)
     : QObject(parent) {}
 
@@ -130,7 +146,7 @@ void ImageCacher::schedule(const QString& sourcePath, const QString& cachePath, 
         m_inflight.insert(cachePath);
     }
 
-    QThreadPool::globalInstance()->start([this, sourcePath, cachePath, size, fillMode] {
+    ImageCacher::threadPool()->start([this, sourcePath, cachePath, size, fillMode] {
         runJob(sourcePath, cachePath, size, fillMode);
         const QMutexLocker locker(&m_mutex);
         // NOLINTNEXTLINE(clang-analyzer-core.CallAndMessage) m_inflight is a value member, not a pointer
@@ -139,76 +155,80 @@ void ImageCacher::schedule(const QString& sourcePath, const QString& cachePath, 
 }
 
 void ImageCacher::runJob(const QString& sourcePath, const QString& cachePath, const QSize& size, FillMode fillMode) {
-    if (QFile::exists(cachePath)) {
-        return;
+    {
+        if (QFile::exists(cachePath)) {
+            return;
+        }
+
+        Qt::AspectRatioMode scaleMode;
+        switch (fillMode) {
+        case FillMode::Crop:
+            scaleMode = Qt::KeepAspectRatioByExpanding;
+            break;
+        case FillMode::Fit:
+            scaleMode = Qt::KeepAspectRatio;
+            break;
+        case FillMode::Stretch:
+            scaleMode = Qt::IgnoreAspectRatio;
+            break;
+        }
+
+        // Ask the reader for the size we are going to draw, instead of decoding the file whole and
+        // scaling afterwards: thumbnails of an 8K wallpaper would each hold it at 130MB on the way.
+        QImageReader reader(sourcePath);
+        reader.setAutoTransform(true);
+        const auto sourceSize = reader.size();
+        if (sourceSize.isValid() && !sourceSize.isEmpty()) {
+            QSize decodeSize = size;
+            if (fillMode != FillMode::Stretch)
+                decodeSize = sourceSize.scaled(size, scaleMode);
+            if (decodeSize.isValid() && !decodeSize.isEmpty())
+                reader.setScaledSize(decodeSize);
+        }
+
+        QImage image = reader.read();
+        if (image.isNull()) {
+            qCWarning(lcCacher).noquote() << "Failed to decode source" << sourcePath;
+            return;
+        }
+
+        image.convertTo(QImage::Format_ARGB32);
+        image = image.scaled(size, scaleMode, Qt::SmoothTransformation);
+
+        if (image.isNull()) {
+            qCWarning(lcCacher).noquote() << "Failed to scale" << sourcePath;
+            return;
+        }
+
+        QImage canvas;
+        if (fillMode == FillMode::Stretch) {
+            canvas = image;
+        } else {
+            canvas = QImage(size, QImage::Format_ARGB32);
+            canvas.fill(Qt::transparent);
+
+            QPainter painter(&canvas);
+            painter.drawImage((size.width() - image.width()) / 2, (size.height() - image.height()) / 2, image);
+            painter.end();
+        }
+
+        const QString parent = QFileInfo(cachePath).absolutePath();
+        if (!QDir().mkpath(parent)) {
+            qCWarning(lcCacher).noquote() << "Failed to create cache dir" << parent;
+            return;
+        }
+
+        QSaveFile saveFile(cachePath);
+        if (!saveFile.open(QIODevice::WriteOnly) || !canvas.save(&saveFile, "PNG") || !saveFile.commit()) {
+            qCWarning(lcCacher, "Failed to save to %s: %s", qUtf8Printable(cachePath),
+                qUtf8Printable(saveFile.errorString()));
+            return;
+        }
+
+        qCDebug(lcCacher).noquote() << "Saved to" << cachePath;
     }
 
-    Qt::AspectRatioMode scaleMode;
-    switch (fillMode) {
-    case FillMode::Crop:
-        scaleMode = Qt::KeepAspectRatioByExpanding;
-        break;
-    case FillMode::Fit:
-        scaleMode = Qt::KeepAspectRatio;
-        break;
-    case FillMode::Stretch:
-        scaleMode = Qt::IgnoreAspectRatio;
-        break;
-    }
-
-    // Ask the reader for the size we are going to draw, instead of decoding the file whole and
-    // scaling afterwards: thumbnails of an 8K wallpaper would each hold it at 130MB on the way.
-    QImageReader reader(sourcePath);
-    reader.setAutoTransform(true);
-    const auto sourceSize = reader.size();
-    if (sourceSize.isValid() && !sourceSize.isEmpty()) {
-        QSize decodeSize = size;
-        if (fillMode != FillMode::Stretch)
-            decodeSize = sourceSize.scaled(size, scaleMode);
-        if (decodeSize.isValid() && !decodeSize.isEmpty())
-            reader.setScaledSize(decodeSize);
-    }
-
-    QImage image = reader.read();
-    if (image.isNull()) {
-        qCWarning(lcCacher).noquote() << "Failed to decode source" << sourcePath;
-        return;
-    }
-
-    image.convertTo(QImage::Format_ARGB32);
-    image = image.scaled(size, scaleMode, Qt::SmoothTransformation);
-
-    if (image.isNull()) {
-        qCWarning(lcCacher).noquote() << "Failed to scale" << sourcePath;
-        return;
-    }
-
-    QImage canvas;
-    if (fillMode == FillMode::Stretch) {
-        canvas = image;
-    } else {
-        canvas = QImage(size, QImage::Format_ARGB32);
-        canvas.fill(Qt::transparent);
-
-        QPainter painter(&canvas);
-        painter.drawImage((size.width() - image.width()) / 2, (size.height() - image.height()) / 2, image);
-        painter.end();
-    }
-
-    const QString parent = QFileInfo(cachePath).absolutePath();
-    if (!QDir().mkpath(parent)) {
-        qCWarning(lcCacher).noquote() << "Failed to create cache dir" << parent;
-        return;
-    }
-
-    QSaveFile saveFile(cachePath);
-    if (!saveFile.open(QIODevice::WriteOnly) || !canvas.save(&saveFile, "PNG") || !saveFile.commit()) {
-        qCWarning(
-            lcCacher, "Failed to save to %s: %s", qUtf8Printable(cachePath), qUtf8Printable(saveFile.errorString()));
-        return;
-    }
-
-    qCDebug(lcCacher).noquote() << "Saved to" << cachePath;
+    util::purgeAllocator();
 }
 
 } // namespace aether::images

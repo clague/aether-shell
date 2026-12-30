@@ -1,7 +1,6 @@
 pragma Singleton
 
 import QtQuick
-import QtMultimedia
 import Quickshell
 import Quickshell.Bluetooth
 import Quickshell.Io
@@ -9,7 +8,6 @@ import Quickshell.Services.Pipewire
 import Aether
 import Aether.Config
 import Aether.I18n
-import Aether.Services
 import qs.utils
 
 Singleton {
@@ -31,9 +29,6 @@ Singleton {
     readonly property bool sourceMuted: !!source?.audio?.muted
     readonly property real sourceVolume: source?.audio?.volume ?? 0
 
-    readonly property alias cava: cava
-    readonly property alias beatTracker: beatTracker
-
     // --- Routing & Combined Output ---
     property var streamTargets: ({})
 
@@ -47,6 +42,16 @@ Singleton {
     readonly property bool isCombinedSinkActive: combinedSinkNode !== null
     property bool routingStateLoaded: false
     property var audioQueue: []
+    readonly property var soundFiles: ({
+            cameraClick: "camera_click.wav",
+            chargingStarted: "ChargingStarted.wav",
+            effectTick: "Effect_Tick.wav",
+            lock: "Lock.wav",
+            unlock: "Unlock.wav",
+            lowBattery: "LowBattery.wav",
+            videoRecord: "VideoRecord.wav",
+            videoStop: "VideoStop.wav"
+        })
 
     signal routingChanged
 
@@ -416,22 +421,26 @@ Singleton {
         }
     }
 
+    function playWav(relPath: string, vol: real): void {
+        const clamped = Math.max(0, Math.min(1, vol));
+        if (clamped <= 0)
+            return;
+        const fullPath = `${Quickshell.shellDir}/assets/sounds/${relPath}`;
+        Quickshell.execDetached(["pw-play", "--media-role", "Notification", "--volume", clamped.toFixed(3), fullPath]);
+    }
+
     function playSound(name: string, setting: bool): void {
         if (!GlobalConfig.audio.sounds.enabled || !setting)
             return;
-        if (!sounds.active)
-            sounds.active = true;
-        if (sounds.item)
-            sounds.item.play(name);
+        const file = soundFiles[name];
+        if (file)
+            playWav(file, GlobalConfig.audio.sounds.sfxVolume);
     }
 
     function playNotification(): void {
         if (!GlobalConfig.audio.sounds.enabled)
             return;
-        if (!sounds.active)
-            sounds.active = true;
-        if (sounds.item)
-            sounds.item.play("notification");
+        playWav("notifications/" + GlobalConfig.audio.sounds.notificationSound, GlobalConfig.audio.sounds.notificationVolume);
     }
 
     function playCameraClick(): void {
@@ -519,16 +528,6 @@ Singleton {
     // momentarily lag behind the default node.
     PwObjectTracker {
         objects: [root.sink, root.source, ...root.sinks, ...root.sources, ...root.streams].filter(n => n)
-    }
-
-    CavaProvider {
-        id: cava
-
-        bars: GlobalConfig.services.visualiserBars
-    }
-
-    BeatTracker {
-        id: beatTracker
     }
 
     IpcHandler {
@@ -623,95 +622,6 @@ Singleton {
                         combinedSinkMembers: [],
                         sinkVolumeTrims: {}
                     }, null, 2)));
-            }
-        }
-    }
-
-    Loader {
-        id: sounds
-
-        active: false
-
-        sourceComponent: Item {
-            readonly property var soundMap: ({
-                    cameraClick: sfxCameraClick,
-                    chargingStarted: sfxChargingStarted,
-                    effectTick: sfxEffectTick,
-                    lock: sfxLock,
-                    unlock: sfxUnlock,
-                    lowBattery: sfxLowBattery,
-                    videoRecord: sfxVideoRecord,
-                    videoStop: sfxVideoStop,
-                    notification: notificationSound
-                })
-
-            function play(name: string): void {
-                const sfx = soundMap[name];
-                if (sfx)
-                    sfx.play();
-            }
-
-            SoundEffect {
-                id: sfxCameraClick
-
-                source: Qt.resolvedUrl("../assets/sounds/camera_click.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxChargingStarted
-
-                source: Qt.resolvedUrl("../assets/sounds/ChargingStarted.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxEffectTick
-
-                source: Qt.resolvedUrl("../assets/sounds/Effect_Tick.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxLock
-
-                source: Qt.resolvedUrl("../assets/sounds/Lock.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxUnlock
-
-                source: Qt.resolvedUrl("../assets/sounds/Unlock.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxLowBattery
-
-                source: Qt.resolvedUrl("../assets/sounds/LowBattery.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxVideoRecord
-
-                source: Qt.resolvedUrl("../assets/sounds/VideoRecord.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: sfxVideoStop
-
-                source: Qt.resolvedUrl("../assets/sounds/VideoStop.wav")
-                volume: GlobalConfig.audio.sounds.sfxVolume
-            }
-
-            SoundEffect {
-                id: notificationSound
-
-                source: Qt.resolvedUrl("../assets/sounds/notifications/" + GlobalConfig.audio.sounds.notificationSound)
-                volume: GlobalConfig.audio.sounds.notificationVolume
             }
         }
     }

@@ -24,6 +24,7 @@ Item {
         return false;
     }
 
+    visible: repeater.count > 0
     implicitWidth: Tokens.sizes.utilities.toastWidth - Tokens.padding.medium * 2
     implicitHeight: {
         let h = -spacing;
@@ -37,7 +38,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
     layer.smooth: true
     layer.effect: BicubicLayer {}
 

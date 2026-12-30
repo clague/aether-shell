@@ -30,6 +30,7 @@
   libcava,
   fftw,
   pipewire,
+  wayland,
   xkeyboard-config,
   cmake,
   ninja,
@@ -129,7 +130,7 @@
     nativeBuildInputs = [cmake ninja pkg-config fish gettext];
     # qtmultimedia and openssl are find_package requirements in plugin/CMakeLists.txt; without
     # them the plugin configure fails.
-    buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtshadertools qt6.qtmultimedia openssl libqalculate pipewire aubio libcava fftw lm_sensors protobuf];    dontWrapQtApps = true;
+    buildInputs = [qt6.qtbase qt6.qtdeclarative qt6.qtshadertools qt6.qtmultimedia openssl libqalculate pipewire aubio libcava fftw lm_sensors protobuf wayland];    dontWrapQtApps = true;
     cmakeFlags =
       [
         (lib.cmakeFeature "ENABLE_MODULES" "plugin")

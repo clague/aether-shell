@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import Aether
 import Aether.Config
 import qs.components
 import qs.components.effects
@@ -25,7 +26,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
     layer.smooth: true
     layer.effect: BicubicLayer {}
 
@@ -41,11 +42,15 @@ Item {
         property ScreenState screenState: root.screenState
         property bool active: root.shouldBeActive || root.visible
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+        }
+
         function load(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load session content:", component.errorString());
                 return;
@@ -60,6 +65,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.verticalCenter: parent.verticalCenter
@@ -78,11 +85,5 @@ Item {
             if (active)
                 load();
         }
-    }
-
-    Timer {
-        interval: 800
-        running: Config.session.enabled
-        onTriggered: content.load()
     }
 }

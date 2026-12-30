@@ -6,6 +6,8 @@
 #include <qsize.h>
 #include <qstring.h>
 
+class QThreadPool;
+
 namespace aether::images {
 
 class ImageCacher : public QObject {
@@ -19,6 +21,7 @@ public:
     };
 
     static ImageCacher* instance();
+    static QThreadPool* threadPool();
 
     static const QString& cacheDir();
     static QString cachePathFor(const QString& sourcePath, const QSize& size, FillMode fillMode);

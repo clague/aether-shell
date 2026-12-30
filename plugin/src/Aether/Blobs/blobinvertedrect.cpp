@@ -3,6 +3,7 @@
 #include <qsggeometry.h>
 #include <qsgnode.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "blobgroup.hpp"
@@ -57,10 +58,11 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
     }
 
     const auto pad = static_cast<float>(m_group->smoothing());
+    const auto shadowBlur = static_cast<float>(m_group->shadowBlur());
 
     // Compute inner hole boundary in local coords
-    // Inset past the inner border edge by 2x smoothing to cover the blend zone
-    const float inset = pad * 2.0f;
+    // Inset past the inner border edge to cover both the blend zone and shadow falloff
+    const float inset = std::max(pad * 2.0f, shadowBlur * 2.5f);
     const float holeLeft = static_cast<float>(m_borderLeft) + inset;
     const float holeTop = static_cast<float>(m_borderTop) + inset;
     const float holeRight = static_cast<float>(width() - m_borderRight) - inset;
@@ -127,6 +129,8 @@ QSGNode* BlobInvertedRect::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData
     material->m_color = m_group->color();
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
+    material->m_shadowBlur = shadowBlur;
+    material->m_shadowColor = m_group->shadowColor();
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
     memcpy(material->m_invertedInner, m_cachedInvertedInner, sizeof(m_cachedInvertedInner));
 

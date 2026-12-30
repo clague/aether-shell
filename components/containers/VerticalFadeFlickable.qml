@@ -11,6 +11,7 @@ StyledFlickable {
 
     property real topFadeOpacity: fadeShouldBeActive(true) ? 0 : 1
     property real bottomFadeOpacity: fadeShouldBeActive(false) ? 0 : 1
+    readonly property bool needsFade: topFadeOpacity < 1 || bottomFadeOpacity < 1
 
     function fadeShouldBeActive(isStart: bool): bool {
         // Non-scrollable pages still have margins, so visibleArea.heightRatio can be < 1 and
@@ -28,7 +29,7 @@ StyledFlickable {
 
     flickableDirection: Flickable.VerticalFlick
 
-    layer.enabled: true
+    layer.enabled: root.needsFade
     layer.effect: Mask {
         maskSource: mask
 
@@ -37,7 +38,7 @@ StyledFlickable {
 
             anchors.fill: parent
             visible: false
-            layer.enabled: true
+            layer.enabled: root.needsFade
 
             gradient: Gradient {
                 orientation: Gradient.Vertical

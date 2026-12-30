@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Aether
 import Aether.Config
 import qs.components
 
@@ -49,11 +50,15 @@ Item {
         property var panels: root.panels
         property bool active: root.shouldBeActive || root.visible
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("Content.qml");
+        }
+
         function load(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("Content.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load dock content:", component.errorString());
                 return;
@@ -71,6 +76,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.top: parent.top
@@ -110,11 +117,5 @@ Item {
 
             target: content.item
         }
-    }
-
-    Timer {
-        interval: 900
-        running: Config.dock.enabled && GlobalConfig.aether.variants.dock === AetherVariant.Op
-        onTriggered: content.load()
     }
 }

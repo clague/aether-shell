@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import qs.components
 import qs.components.containers
 import qs.services
@@ -25,6 +26,11 @@ Scope {
                 id: loader
 
                 active: scope.screenState?.quicknote ?? false
+
+                onActiveChanged: {
+                    if (!active)
+                        CUtils.trimMemory();
+                }
 
                 StyledWindow {
                     id: win

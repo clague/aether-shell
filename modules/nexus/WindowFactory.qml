@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import Aether
 import Aether.Config
 import Aether.I18n
 import qs.components
@@ -79,6 +80,7 @@ Singleton {
             Component.onDestruction: {
                 if (WindowFactory.current === win)
                     WindowFactory.current = null;
+                CUtils.trimMemory();
             }
 
             implicitWidth: nexus.implicitWidth

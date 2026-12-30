@@ -9,6 +9,7 @@ import Aether.Services
 import Aether.State
 import qs.components
 import qs.services
+import qs.services.cold
 
 Item {
     id: root
@@ -17,7 +18,7 @@ Item {
 
     required property Item wallpaper
 
-    readonly property bool shouldBeActive: Config.background.visualiser.enabled && !(RuntimeState.gameMode && GlobalConfig.utilities.gameMode.disableVisualizer) && (!Config.background.visualiser.autoHide || (Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating) ?? true))
+    readonly property bool shouldBeActive: Config.background.visualiser.enabled && !(RuntimeState.gameMode && GlobalConfig.utilities.gameMode.disableVisualizer) && (!Config.background.visualiser.autoHide || ((Hypr.monitorFor(screen)?.activeWorkspace?.toplevels?.values.every(t => t.lastIpcObject?.floating)) ?? false))
 
     property real offset: shouldBeActive ? 0 : screen.height * 0.2
 
@@ -29,9 +30,9 @@ Item {
 
     readonly property bool rendererGpu: Config.background.visualiser.renderer !== "cpu"
 
-    // The blur is a full-screen wallpaper pass masked by the bars, so it is invisible in
-    // silence and expensive to keep alive. Cava reports zeros when nothing is playing.
-    readonly property bool audioActive: (Audio.cava.values ?? []).some(v => v > 0.01)
+    readonly property bool audioActive: barLoader.item?.audioActive ?? false // qmllint disable missing-property
+
+    readonly property bool blurActive: root.opacity > 0 && Config.background.visualiser.blur && root.audioActive
 
     opacity: shouldBeActive ? 1 : 0
 
@@ -40,7 +41,7 @@ Item {
 
         anchors.fill: parent
 
-        active: root.opacity > 0 && Config.background.visualiser.blur && root.audioActive
+        active: root.blurActive
 
         sourceComponent: MultiEffect {
             source: root.wallpaper
@@ -64,9 +65,11 @@ Item {
 
         anchors.fill: parent
 
-        layer.enabled: true
+        layer.enabled: root.blurActive
 
         Loader {
+            id: barLoader
+
             asynchronous: true
 
             anchors.fill: parent
@@ -78,8 +81,10 @@ Item {
             active: root.opacity > 0
 
             sourceComponent: Item {
+                readonly property bool audioActive: (AudioAnalysis.cava.values ?? []).some(v => v > 0.01)
+
                 ServiceRef {
-                    service: Audio.cava
+                    service: AudioAnalysis.cava
                 }
 
                 VisualiserBars {
@@ -101,7 +106,7 @@ Item {
 
                     visible: Config.background.visualiser.renderer === "cpu"
 
-                    values: Audio.cava.values
+                    values: AudioAnalysis.cava.values
 
                     primaryColor: Qt.alpha(Colours.palette.m3primary, 0.7)
 

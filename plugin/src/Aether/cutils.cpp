@@ -4,6 +4,7 @@
 #include <qdir.h>
 #include <qfile.h>
 #include <qfileinfo.h>
+#include <qfilesystemwatcher.h>
 #include <qfontinfo.h>
 #include <qimagereader.h>
 #include <qjsonarray.h>
@@ -13,6 +14,7 @@
 #include <qlibraryinfo.h>
 #include <qloggingcategory.h>
 #include <qmetaobject.h>
+#include <qpixmapcache.h>
 #include <qpluginloader.h>
 #include <qqmlengine.h>
 #include <qquickitemgrabresult.h>
@@ -24,9 +26,11 @@
 #include <qtconcurrentrun.h>
 #include <qtenvironmentvariables.h>
 #include <qtextstream.h>
+#include <qtimer.h>
 
 #include <utility>
 
+#include "util/memory.hpp"
 #include "util/metaenum.hpp"
 
 namespace {
@@ -38,6 +42,14 @@ Q_LOGGING_CATEGORY(lcCUtils, "aether.cutils", QtInfoMsg)
 namespace aether::shell {
 
 using Qt::StringLiterals::operator""_s;
+
+CUtils::CUtils(QQmlEngine* engine, QObject* parent)
+    : QObject(parent)
+    , m_engine(engine) {}
+
+CUtils* CUtils::create(QQmlEngine* engine, QJSEngine* /*jsEngine*/) {
+    return new CUtils(engine, nullptr);
+}
 
 void CUtils::dependency(const QVariant& value) {
     Q_UNUSED(value);
@@ -428,6 +440,55 @@ QString CUtils::qtVersion() {
 // friends do not create missing parent directories on their own.
 bool CUtils::mkdirp(const QString& path) {
     return QDir().mkpath(path);
+}
+
+void CUtils::trimMemory() {
+    if (!m_trimTimer) {
+        m_trimTimer = new QTimer(this);
+        m_trimTimer->setSingleShot(true);
+        m_trimTimer->setInterval(2000);
+        QObject::connect(m_trimTimer, &QTimer::timeout, this, [this] {
+            if (auto* const engine = m_engine ? m_engine.data() : qmlEngine(this)) {
+                engine->collectGarbage();
+                engine->trimComponentCache();
+            }
+            QPixmapCache::clear();
+            util::purgeAllocator();
+        });
+    }
+    m_trimTimer->start();
+}
+
+void CUtils::watchFile(const QString& path) {
+    const QString absPath = QFileInfo(path).absoluteFilePath();
+    if (absPath.isEmpty())
+        return;
+
+    if (!m_watcher) {
+        m_watcher = new QFileSystemWatcher(this);
+        QObject::connect(m_watcher, &QFileSystemWatcher::fileChanged, this, [this](const QString& changed) {
+            if (QFileInfo::exists(changed) && !m_watcher->files().contains(changed))
+                m_watcher->addPath(changed);
+            emit watchedFileChanged(changed);
+        });
+        QObject::connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, [this](const QString& dir) {
+            for (const QString& file : std::as_const(m_watchedFiles)) {
+                if (QFileInfo(file).absolutePath() != dir)
+                    continue;
+                if (QFileInfo::exists(file) && !m_watcher->files().contains(file))
+                    m_watcher->addPath(file);
+                emit watchedFileChanged(file);
+            }
+        });
+    }
+
+    m_watchedFiles.insert(absPath);
+
+    const QString parentDir = QFileInfo(absPath).absolutePath();
+    if (QFileInfo::exists(parentDir) && !m_watcher->directories().contains(parentDir))
+        m_watcher->addPath(parentDir);
+    if (QFileInfo::exists(absPath) && !m_watcher->files().contains(absPath))
+        m_watcher->addPath(absPath);
 }
 
 } // namespace aether::shell

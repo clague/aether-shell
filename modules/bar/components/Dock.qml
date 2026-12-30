@@ -579,7 +579,6 @@ Item {
                         anchors.fill: icon
                         source: icon.source
                         colour: Colours.palette.m3secondary
-                        layer.enabled: true
                         visible: Config.bar.dock.recolourIcons ?? false
                     }
 

@@ -2,9 +2,11 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Aether
 import Aether.Config
 import qs.components
 import qs.components.effects
+import qs.modules.launcher.services
 
 Item {
     id: root
@@ -31,6 +33,7 @@ Item {
 
     onShouldBeActiveChanged: {
         if (shouldBeActive) {
+            content.load();
             implicitHeight = Qt.binding(() => content.implicitHeight);
             focusTimer.restart();
         } else {
@@ -41,6 +44,8 @@ Item {
     onVisibleChanged: {
         if (visible && shouldBeActive)
             Qt.callLater(() => root.focusSearch());
+        else if (!visible && Config.launcher.enabled)
+            content.releaseCaches();
     }
 
     clip: Config.bar.position === "bottom"
@@ -53,7 +58,7 @@ Item {
 
     // Slide this panel as one rasterised texture instead of re-rasterising its text every
     // frame; see T67.
-    layer.enabled: true
+    layer.enabled: visible
     layer.smooth: true
     layer.effect: BicubicLayer {}
 
@@ -71,6 +76,14 @@ Item {
         }
     }
 
+    Timer {
+        id: prewarmTimer
+
+        interval: 800
+        running: Config.launcher.enabled
+        onTriggered: content.load()
+    }
+
     Item {
         id: content
 
@@ -79,13 +92,17 @@ Item {
         property ScreenState screenState: root.screenState
         property var panels: root.panels
         property real maxHeight: root.maxHeight
-        property bool active: root.shouldBeActive || root.visible
+        property bool launcherEnabled: Config.launcher.enabled
 
-        function load(): void {
-            if (item)
-                return;
+        function ensureComponent(): void {
             if (!component)
                 component = Qt.createComponent("Content.qml");
+        }
+
+        function load(): void {
+            if (item || !launcherEnabled)
+                return;
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load launcher content:", component.errorString());
                 return;
@@ -98,11 +115,19 @@ Item {
             item.maxHeight = Qt.binding(() => content.maxHeight);
         }
 
+        function releaseCaches(): void {
+            Emojis.release();
+            Clipboard.release();
+            CUtils.trimMemory();
+        }
+
         function unload(): void {
             if (!item)
                 return;
             item.destroy();
             item = null;
+            component = null;
+            releaseCaches();
         }
 
         anchors.top: parent.top
@@ -110,22 +135,16 @@ Item {
         implicitWidth: item ? item.implicitWidth : 0
         implicitHeight: item ? item.implicitHeight : 0
 
-        onActiveChanged: {
-            if (active)
-                load();
-            else
+        onLauncherEnabledChanged: {
+            if (!launcherEnabled)
                 unload();
+            else if (root.shouldBeActive)
+                load();
         }
 
         Component.onCompleted: {
-            if (active)
+            if (root.shouldBeActive)
                 load();
         }
-    }
-
-    Timer {
-        interval: 300
-        running: Config.launcher.enabled
-        onTriggered: content.load()
     }
 }

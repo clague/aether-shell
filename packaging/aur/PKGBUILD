@@ -61,6 +61,7 @@ depends=(
     'libxml2'
     'unzip'
     'procps-ng'
+    'wayland'
     'xdg-utils'
     'fontconfig'
 

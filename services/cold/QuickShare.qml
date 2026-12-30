@@ -3,7 +3,7 @@ pragma Singleton
 import QtQuick
 import Aether
 import Aether.Config
-import Aether.Services
+import Aether.QuickShare
 import qs.services
 
 QtObject {

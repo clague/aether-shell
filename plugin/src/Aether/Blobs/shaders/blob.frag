@@ -16,8 +16,10 @@ layout(std140, binding = 0) uniform buf {
     vec4 color;
     int hasInverted;
     float invertedRadius;
+    float shadowBlur;
     vec4 invertedOuter;
     vec4 invertedInner;
+    vec4 shadowColor;
     vec4 rectData[80];
 };
 
@@ -66,12 +68,14 @@ float smaxSharpA(float a, float b, float k) {
 
 void main() {
     vec2 pixel = vec2(paddedX, paddedY) + qt_TexCoord0 * vec2(paddedW, paddedH);
+    float reach = max(smoothFactor, shadowBlur * 2.2);
 
     // Phase 1: compute per-rect SDF, track owner. We can't smin yet because excluded
     // pairs need to skip the smooth blend, which requires pairwise pass below.
     float dArr[16];
     int owner = -2;
     float minDist = 1e10;
+    float rawMin = 1e10;
 
     for (int i = 0; i < rectCount; i++) {
         vec4 rect = rectData[i * 5];         // cx, cy, hw, hh
@@ -84,7 +88,7 @@ void main() {
         vec2 center = rect.xy + props.yz;
 
         // AABB early-out: skip rects far from this pixel
-        vec2 extent = sh.xy + vec2(smoothFactor * 1.5);
+        vec2 extent = sh.xy + vec2(reach * 1.5);
         if (abs(pixel.x - center.x) > extent.x || abs(pixel.y - center.y) > extent.y) {
             dArr[i] = 1e10;
             continue;
@@ -99,10 +103,14 @@ void main() {
 
         // Use pre-computed minimum eigenvalue for SDF correction
         d *= max(props.w, 0.01);
+        float rawD = d;
+        rawMin = min(rawMin, rawD);
 
         // Scale SDF on the axis facing a nearby border to narrow the smin blend zone
         // in that direction only, without reducing k (which would cause sharp edges).
-        if (hasInverted != 0) {
+        float rawShadowSdf = rawMin;
+
+    if (hasInverted != 0) {
             vec2 screenHalf = sh.xy;
 
             float distY0 = (center.y + screenHalf.y) - (invertedInner.y - invertedInner.w);
@@ -144,8 +152,8 @@ void main() {
         }
 
         dArr[i] = d;
-        if (d < smoothFactor && d < minDist) {
-            minDist = d;
+        if (rawD < reach && rawD < minDist) {
+            minDist = rawD;
             owner = i;
         }
     }
@@ -173,6 +181,8 @@ void main() {
             mergedSdf = min(mergedSdf, smin(dArr[i], dArr[j], smoothFactor));
         }
     }
+
+    float rawShadowSdf = rawMin;
 
     if (hasInverted != 0) {
         float dOuter = sdBox(pixel, invertedOuter.xy, invertedOuter.zw) - 1.0;
@@ -251,19 +261,34 @@ void main() {
         float dFrame = smaxSharpA(dOuter, -dInner, kFrame);
 
         mergedSdf = smin(mergedSdf, dFrame, smoothFactor);
-        if (dFrame < minDist) {
+        rawShadowSdf = min(rawMin, dFrame);
+        if (dFrame < reach && dFrame < minDist) {
             owner = -1;
         }
     }
 
-    // Each renderer only outputs pixels it owns, but allow rendering
-    // blend zones to prevent gaps (mergedSdf < smoothFactor means in blend)
+    // Single owner per pixel prevents double-blending overlapping translucent shapes or shadows.
     // myIndex == -1: inverted rect renders border-owned pixels
     // myIndex >= 0: individual rect renders its owned pixels
-    if (owner != myIndex && mergedSdf > smoothFactor)
+    if (owner != myIndex)
         discard;
 
-    float fw = fwidth(mergedSdf);
-    float alpha = 1.0 - smoothstep(-fw, fw, mergedSdf);
-    fragColor = vec4(color.rgb * alpha, alpha) * qt_Opacity;
+    float fw = max(fwidth(mergedSdf), 0.5);
+    float fillMask = 1.0 - smoothstep(-fw, fw, mergedSdf);
+
+    float shadowMask = 0.0;
+    if (shadowBlur > 0.0 && shadowColor.a > 0.0) {
+        // 2D Gaussian half-plane blur: 0.5 * erfc(d / (sqrt(2) * sigma))
+        float shadowSdf = max(min(mergedSdf, rawShadowSdf), 0.0);
+        float sigma = max(shadowBlur * 0.4, 1.0);
+        float x = shadowSdf / (1.41421356 * sigma);
+        float p = 1.0 + x * (0.278393 + x * (0.230389 + x * (0.000972 + x * 0.078108)));
+        float erfcApprox = 1.0 / (p * p * p * p);
+        float cutoff = 1.0 - smoothstep(shadowBlur * 1.5, shadowBlur * 2.1, shadowSdf);
+        shadowMask = 0.5 * erfcApprox * cutoff * shadowColor.a;
+    }
+
+    vec3 outRgb = color.rgb * fillMask + shadowColor.rgb * shadowMask * (1.0 - fillMask);
+    float outAlpha = fillMask + shadowMask * (1.0 - fillMask);
+    fragColor = vec4(outRgb, outAlpha) * qt_Opacity;
 }

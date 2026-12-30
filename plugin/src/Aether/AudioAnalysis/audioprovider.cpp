@@ -3,8 +3,8 @@
 #include <qloggingcategory.h>
 #include <qthread.h>
 
+#include "services/service.hpp"
 #include "audiocollector.hpp"
-#include "service.hpp"
 
 namespace {
 

@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import Quickshell
+import Aether
 import Aether.Config
 import qs.components
 import qs.services
@@ -44,11 +45,15 @@ Item {
         property var item: null
         property var component: null
 
+        function ensureComponent(): void {
+            if (!component)
+                component = Qt.createComponent("WorkspaceOverviewContent.qml");
+        }
+
         function load(): void {
             if (item)
                 return;
-            if (!component)
-                component = Qt.createComponent("WorkspaceOverviewContent.qml");
+            ensureComponent();
             if (component.status !== Component.Ready) {
                 console.warn("Failed to load workspace overview content:", component.errorString());
                 return;
@@ -64,6 +69,8 @@ Item {
                 return;
             item.destroy();
             item = null;
+            component = null;
+            CUtils.trimMemory();
         }
 
         anchors.fill: parent
@@ -79,11 +86,5 @@ Item {
             if (active)
                 load();
         }
-    }
-
-    Timer {
-        interval: 1000
-        running: GlobalConfig.aether.features.overview && GlobalConfig.aether.variants.overview === AetherVariant.Midnight
-        onTriggered: contentLoader.load()
     }
 }

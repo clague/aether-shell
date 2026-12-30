@@ -2,11 +2,18 @@
 
 #include <qlist.h>
 #include <qobject.h>
+#include <qpointer.h>
 #include <qqmlintegration.h>
 #include <qquickitem.h>
+#include <qset.h>
 #include <qsize.h>
 #include <qstringlist.h>
 #include <qvariant.h>
+
+class QFileSystemWatcher;
+class QJSEngine;
+class QQmlEngine;
+class QTimer;
 
 namespace aether::shell {
 
@@ -19,6 +26,10 @@ class CUtils : public QObject {
     Q_PROPERTY(QString qtVersion READ qtVersion CONSTANT)
 
 public:
+    explicit CUtils(QQmlEngine* engine = nullptr, QObject* parent = nullptr);
+
+    static CUtils* create(QQmlEngine* engine, QJSEngine* jsEngine);
+
     // No-op for declaring variable/expression dependencies in QML bindings
     Q_INVOKABLE static void dependency(const QVariant& value);
 
@@ -79,10 +90,22 @@ public:
     [[nodiscard]] static QString version();
     [[nodiscard]] static QString qtVersion();
     Q_INVOKABLE static bool mkdirp(const QString& path);
+    // Debounced JS GC, component cache trim and glibc malloc_trim after heavy unloads.
+    Q_INVOKABLE void trimMemory();
+    // Watch a file (and its parent directory so atomic renames keep delivering updates).
+    Q_INVOKABLE void watchFile(const QString& path);
+
+signals:
+    void watchedFileChanged(const QString& path);
 
 private:
     void saveItemImpl(QQuickItem* target, const QUrl& path, const QRect& rect, const QJSValue& onSaved,
         const QJSValue& onFailed, bool exact);
+
+    QPointer<QQmlEngine> m_engine;
+    QTimer* m_trimTimer = nullptr;
+    QFileSystemWatcher* m_watcher = nullptr;
+    QSet<QString> m_watchedFiles;
 };
 
 } // namespace aether::shell

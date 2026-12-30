@@ -32,13 +32,6 @@ QtObject {
         return Tr.trCtx("%1m", "abbreviated notification age, minutes").arg(ageMins);
     }
 
-    readonly property Timer timeStrTimer: Timer {
-        running: !notif.closed
-        repeat: true
-        interval: 5000
-        onTriggered: notif.updateTimeStr()
-    }
-
     property Notification notification
     property string notificationId
     property string summary
@@ -205,24 +198,11 @@ QtObject {
         target: notif.notification
     }
 
-    function updateTimeStr(): void {
-        const diff = Date.now() - time.getTime();
+    function updateTimeStr(nowMs: real): void {
+        const diff = (nowMs ?? Date.now()) - time.getTime();
         const m = Math.floor(diff / 60000);
-        ageMins = m;
-
-        if (m < 1) {
-            timeStrTimer.interval = 5000;
-        } else {
-            const h = Math.floor(m / 60);
-            const d = Math.floor(h / 24);
-
-            if (d > 0)
-                timeStrTimer.interval = 3600000;
-            else if (h > 0)
-                timeStrTimer.interval = 300000;
-            else
-                timeStrTimer.interval = m < 10 ? 30000 : 60000;
-        }
+        if (m !== ageMins)
+            ageMins = m;
     }
 
     function maybeTriggerDummyImageLoader(): void {
@@ -253,7 +233,10 @@ QtObject {
         }
     }
 
+    onTimeChanged: updateTimeStr(Date.now())
+
     Component.onCompleted: {
+        updateTimeStr(Date.now());
         if (!notification)
             return;
 

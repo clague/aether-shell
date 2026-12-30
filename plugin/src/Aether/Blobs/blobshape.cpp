@@ -186,7 +186,8 @@ void BlobShape::updatePolish() {
     // Ensure all shapes have up-to-date physics (only once per frame)
     m_group->ensurePhysicsUpdated();
 
-    const auto pad = static_cast<float>(m_group->smoothing());
+    const auto pad =
+        std::max(static_cast<float>(m_group->smoothing()), static_cast<float>(m_group->shadowBlur()) * 2.2f);
 
     updatePaddedBounds(pad);
 
@@ -278,9 +279,9 @@ void BlobShape::collectNearbyRects(float pad, QVector<BlobShape*>& rectShapes) {
         if (other->width() <= 0 || other->height() <= 0)
             continue;
 
-        if (isExcluded(other))
-            continue;
-
+        // Keep excluded rects in m_cachedRects so single-owner discard prevents
+        // double-blending overlapping translucent shapes or shadows; excludeMask
+        // already skips smin and corner-fill between excluded pairs.
         const QPointF otherScene = other->mapToScene(QPointF(0, 0));
 
         // An inverted rect smins against every shape, others only against overlapping ones
@@ -483,6 +484,8 @@ QSGNode* BlobShape::updatePaintNode(QSGNode* oldNode, UpdatePaintNodeData* data)
     material->m_color = m_group->color();
     material->m_hasInverted = m_cachedHasInverted ? 1 : 0;
     material->m_invertedRadius = m_cachedInvertedRadius;
+    material->m_shadowBlur = static_cast<float>(m_group->shadowBlur());
+    material->m_shadowColor = m_group->shadowColor();
     memcpy(material->m_invertedOuter, m_cachedInvertedOuter, sizeof(m_cachedInvertedOuter));
     memcpy(material->m_invertedInner, m_cachedInvertedInner, sizeof(m_cachedInvertedInner));
 

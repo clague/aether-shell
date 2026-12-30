@@ -1,18 +1,13 @@
 #pragma once
 
-#include <qmediaplayer.h>
+#include <qimage.h>
 #include <qobject.h>
 #include <qpointer.h>
 #include <qqmlintegration.h>
 #include <qquickitem.h>
 #include <qrect.h>
 #include <qsize.h>
-#include <qtimer.h>
 #include <qurl.h>
-#include <qvariantanimation.h>
-#include <qvideoframe.h>
-
-#include <atomic>
 
 namespace aether::shell::multimedia {
 
@@ -29,14 +24,15 @@ class VisualSource : public QObject {
     // The path to the image (source or a cached file when type is Still), or preview if type is Live.
     // The preview is cleared when the video is ready.
     Q_PROPERTY(QUrl imagePath READ imagePath NOTIFY imagePathChanged)
+    Q_PROPERTY(QUrl videoUrl READ videoUrl NOTIFY sourceChanged)
+    Q_PROPERTY(bool hasPreview READ hasPreview NOTIFY previewStateChanged)
+    Q_PROPERTY(bool previewPending READ previewPending NOTIFY previewStateChanged)
     Q_PROPERTY(QString source READ source WRITE setSource NOTIFY sourceChanged)
     Q_PROPERTY(bool playing READ playing WRITE setPlaying NOTIFY playingChanged)
     // How long a paused video stays loaded, in milliseconds
     Q_PROPERTY(int unloadDelay READ unloadDelay WRITE setUnloadDelay NOTIFY unloadDelayChanged)
     Q_PROPERTY(aether::shell::multimedia::VisualSource::FillMode fillMode READ fillMode WRITE setFillMode NOTIFY
             fillModeChanged)
-    // A QML VideoOutput element from QtMultimedia
-    Q_PROPERTY(QObject* videoOutput READ videoOutput WRITE setVideoOutput NOTIFY videoOutputChanged)
     // A QML item to use for the size of the loaded media
     Q_PROPERTY(QQuickItem* sizeSource READ sizeSource WRITE setSizeSource NOTIFY sizeSourceChanged)
 
@@ -62,6 +58,9 @@ public:
     [[nodiscard]] QSize sourceSize() const;
     [[nodiscard]] QRectF imageRect() const;
     [[nodiscard]] QUrl imagePath() const;
+    [[nodiscard]] QUrl videoUrl() const;
+    [[nodiscard]] bool hasPreview() const;
+    [[nodiscard]] bool previewPending() const;
 
     [[nodiscard]] QString source() const;
     void setSource(const QString& source);
@@ -75,11 +74,10 @@ public:
     [[nodiscard]] FillMode fillMode() const;
     void setFillMode(FillMode fillMode);
 
-    [[nodiscard]] QObject* videoOutput() const;
-    void setVideoOutput(QObject* videoOutput);
-
     [[nodiscard]] QQuickItem* sizeSource() const;
     void setSizeSource(QQuickItem* sizeSource);
+
+    Q_INVOKABLE void handleVideoFrame(const QImage& frame);
 
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -89,11 +87,11 @@ signals:
     void sourceSizeChanged();
     void imageRectChanged();
     void imagePathChanged();
+    void previewStateChanged();
     void sourceChanged();
     void playingChanged();
     void unloadDelayChanged();
     void fillModeChanged();
-    void videoOutputChanged();
     void sizeSourceChanged();
 
 private:
@@ -105,12 +103,6 @@ private:
     void refresh();
     void loadBucket(const QSize& bucket);
     void watchWindow(QQuickWindow* window);
-    void onVideoFrame(const QVideoFrame& frame);
-    void onMediaStatusChanged(QMediaPlayer::MediaStatus status);
-    void syncPlayer();
-    void easeTo(qreal rate);
-    void onEaseFinished();
-    void unload();
     [[nodiscard]] QString localPath() const;
     [[nodiscard]] QUrl rawUrl() const;
     [[nodiscard]] Qt::AspectRatioMode aspectMode() const;
@@ -123,22 +115,15 @@ private:
     QUrl m_imagePath;
     QString m_source;
     bool m_playing = false;
+    int m_unloadDelay = 0;
     FillMode m_fillMode = FillMode::PreserveAspectCrop;
-    QObject* m_videoOutput = nullptr;
     QQuickItem* m_sizeSource = nullptr;
     QString m_key;
     QSize m_bucket;
     QSize m_textureSize;
     QUrl m_preview;
-    qint64 m_position = 0;
-    bool m_loading = false;
-    std::atomic<quint32> m_generation = 0;
     QPointer<QQuickWindow> m_window;
     QMetaObject::Connection m_windowConn;
-    QMetaObject::Connection m_sinkConn;
-    QMediaPlayer m_player;
-    QVariantAnimation m_rateAnim;
-    QTimer m_unloadTimer;
 };
 
 } // namespace aether::shell::multimedia

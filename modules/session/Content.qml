@@ -67,6 +67,11 @@ Column {
             asynchronous: true
             speed: Config.general.sessionGifSpeed
             source: Paths.absolutePath(Config.paths.sessionGif)
+            sourceSize: {
+                const dpr = (QsWindow.window as QsWindow)?.devicePixelRatio ?? 1;
+                const size = Math.max(1, Math.round(Tokens.sizes.session.button * dpr));
+                return Qt.size(size, size);
+            }
             fillMode: AnimatedImage.PreserveAspectFit
         }
     }

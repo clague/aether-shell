@@ -1,7 +1,6 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
-import QtMultimedia
 import Aether.Config
 import Aether.Multimedia
 
@@ -29,12 +28,21 @@ Item {
     VisualSource {
         id: vis
 
-        videoOutput: videoOut.item
         sizeSource: root
     }
 
     Loader {
         id: videoOut
+
+        function ensureVideoComponent(): void {
+            if (!active || sourceComponent)
+                return;
+            const comp = Qt.createComponent("Aether.Video", "LiveVideo");
+            if (comp.status === Component.Ready)
+                sourceComponent = comp;
+            else
+                console.warn("Failed to load Aether.Video/LiveVideo:", comp.errorString());
+        }
 
         x: vis.imageRect.x
         y: vis.imageRect.y
@@ -42,10 +50,59 @@ Item {
         height: vis.imageRect.height
 
         active: vis.type === VisualSource.Live
-        sourceComponent: VideoOutput {
-            fillMode: vis.fillMode
-            endOfStreamPolicy: VideoOutput.KeepLastFrame
+        onActiveChanged: ensureVideoComponent()
+        Component.onCompleted: ensureVideoComponent()
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "source"
+        value: vis.videoUrl
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "playing"
+        value: vis.playing
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "unloadDelay"
+        value: vis.unloadDelay
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "fillMode"
+        value: vis.fillMode
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "hasPreview"
+        value: vis.hasPreview
+    }
+
+    Binding {
+        when: videoOut.item !== null
+        target: videoOut.item
+        property: "previewPending"
+        value: vis.previewPending
+    }
+
+    Connections {
+        function onPreviewFrameCaptured(frame: var): void {
+            vis.handleVideoFrame(frame);
         }
+
+        target: videoOut.item
+        ignoreUnknownSignals: true
     }
 
     Image {

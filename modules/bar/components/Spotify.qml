@@ -8,6 +8,7 @@ import Aether.I18n
 import Aether.Services
 import qs.components
 import qs.services
+import qs.services.cold
 
 StyledRect {
     id: root
@@ -29,7 +30,7 @@ StyledRect {
     radius: Tokens.rounding.full
 
     ServiceRef {
-        service: Config.bar.spotify.showVisualiser ? Audio.cava : null
+        service: Config.bar.spotify.showVisualiser ? AudioAnalysis.cava : null
     }
 
     GridLayout {
@@ -91,7 +92,7 @@ StyledRect {
 
                         required property int index
 
-                        readonly property real cavaVal: (Audio.cava && Audio.cava.values && Audio.cava.values.length > index * 2) ? Audio.cava.values[index * 2] : 0
+                        readonly property real cavaVal: (AudioAnalysis.cava && AudioAnalysis.cava.values && AudioAnalysis.cava.values.length > index * 2) ? AudioAnalysis.cava.values[index * 2] : 0
                         readonly property real rawHeight: root.isPlaying ? Math.max(3, Math.min(18, 3 + cavaVal * 15)) : 3
 
                         property real animHeight: 3

@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Aether
 import Aether.Services
 
 Singleton {
@@ -32,6 +33,11 @@ Singleton {
             props.enabledSince = new Date();
     }
 
+    onEnabledChanged: {
+        if (!enabled)
+            CUtils.trimMemory();
+    }
+
     PersistentProperties {
         id: props
 
@@ -47,13 +53,17 @@ Singleton {
         value: root.preventLidSleep
     }
 
-    IdleInhibitor {
-        enabled: root.enabled
-        window: PanelWindow {
-            implicitWidth: 0
-            implicitHeight: 0
-            color: "transparent"
-            mask: Region {}
+    LazyLoader {
+        active: root.enabled
+
+        IdleInhibitor {
+            enabled: true
+            window: PanelWindow {
+                implicitWidth: 0
+                implicitHeight: 0
+                color: "transparent"
+                mask: Region {}
+            }
         }
     }
 

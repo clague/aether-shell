@@ -40,8 +40,10 @@ public:
     QColor m_color{ 0x44, 0x88, 0xff };
     int m_hasInverted = 0;
     float m_invertedRadius = 0;
+    float m_shadowBlur = 0.0f;
     float m_invertedOuter[4] = {};
     float m_invertedInner[4] = {};
+    QColor m_shadowColor{ Qt::transparent };
     BlobRectData m_rects[k_maxRects] = {};
 };
 

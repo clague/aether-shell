@@ -2,10 +2,14 @@
 
 #include <qfuturewatcher.h>
 #include <qimage.h>
+#include <qimagereader.h>
 #include <qloggingcategory.h>
 #include <qquickitemgrabresult.h>
 #include <qquickwindow.h>
 #include <qtconcurrentrun.h>
+
+#include "util/memory.hpp"
+#include "imagecacher.hpp"
 
 namespace {
 
@@ -145,14 +149,29 @@ void ImageAnalyser::update() {
                 Qt::SingleShotConnection);
             return;
         }
-        QObject::connect(grabResult.data(), &QQuickItemGrabResult::ready, this, [grabResult, this] {
-            m_futureWatcher->setFuture(QtConcurrent::run(&ImageAnalyser::analyse, grabResult->image(), m_rescaleSize));
-        });
+        QObject::connect(
+            grabResult.data(), &QQuickItemGrabResult::ready, this, [grabResult, rescaleSize = m_rescaleSize, this] {
+                m_futureWatcher->setFuture(QtConcurrent::run(aether::images::ImageCacher::threadPool(),
+                    [image = grabResult->image(), rescaleSize](QPromise<AnalyseResult>& promise) {
+                        analyse(promise, image, rescaleSize);
+                        util::purgeAllocator();
+                    }));
+            });
     } else {
-        m_futureWatcher->setFuture(QtConcurrent::run([=, this](QPromise<AnalyseResult>& promise) {
-            const QImage image(m_source);
-            analyse(promise, image, m_rescaleSize);
-        }));
+        m_futureWatcher->setFuture(QtConcurrent::run(aether::images::ImageCacher::threadPool(),
+            [source = m_source, rescaleSize = m_rescaleSize](QPromise<AnalyseResult>& promise) {
+                QImageReader reader(source);
+                reader.setAutoTransform(true);
+                if (rescaleSize > 0) {
+                    const QSize origSize = reader.size();
+                    if (origSize.isValid() && (origSize.width() > rescaleSize || origSize.height() > rescaleSize)) {
+                        reader.setScaledSize(origSize.scaled(rescaleSize, rescaleSize, Qt::KeepAspectRatio));
+                    }
+                }
+                const QImage image = reader.read();
+                analyse(promise, image, rescaleSize);
+                util::purgeAllocator();
+            }));
     }
 }
 

@@ -11,3 +11,4 @@ qml_module(aether-images
         Qt::Quick
         Qt::Concurrent
 )
+target_link_libraries(aether-images PUBLIC aether-util)

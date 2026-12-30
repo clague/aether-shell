@@ -31,7 +31,7 @@ Item {
         shape: GlobalConfig.lock.profilePicShape
         color: Qt.alpha(root.bgColour, 1)
         opacity: root.bgColour.a
-        layer.enabled: true
+        layer.enabled: pfp.ready || opacity < 1
     }
 
     MaterialIcon {
@@ -49,7 +49,7 @@ Item {
         anchors.fill: shape
         source: `${Paths.home}/.face`
 
-        layer.enabled: true
+        layer.enabled: ready
         layer.effect: Mask {
             maskSource: shape
         }

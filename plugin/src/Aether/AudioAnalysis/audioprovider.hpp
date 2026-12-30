@@ -3,7 +3,7 @@
 #include <qqmlintegration.h>
 #include <qtimer.h>
 
-#include "service.hpp"
+#include "services/service.hpp"
 
 namespace aether::shell::services {
 
