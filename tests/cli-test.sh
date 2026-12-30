@@ -34,6 +34,8 @@ cat >"$XDG_CONFIG_HOME/aether/cli.json" <<'JSON'
         "enableNvtop": false,
         "enableHtop": false,
         "enableGtk": false,
+        "enableKvantum": false,
+        "enableKonsole": false,
         "enableWarp": false,
         "enableChromium": false,
         "enableZed": false,
@@ -1299,5 +1301,190 @@ if "$AETHER" screenshot -w 1 -r >"$work/window-region.out" 2>&1; then
 fi
 grep -q "cannot be used together" "$work/window-region.out"
 checks=$((checks + 1))
+
+# Kvantum recoloring: inert without kvantum.kvconfig; when configured, recolors a copy of
+# the base theme into Kvantum/Aether/, backs up kvantum.kvconfig once, remembers the base
+# name across switches, and leaves the original base theme untouched.
+kv_result=$(python3 - "$ROOT" "$work/kv-test" <<'PY'
+import os, sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1] + "/cli")
+base_tmp = Path(sys.argv[2])
+cfg = base_tmp / "config"
+state = base_tmp / "state"
+os.environ["XDG_CONFIG_HOME"] = str(cfg)
+os.environ["XDG_STATE_HOME"] = str(state)
+
+import aether_cli.utils.paths as paths
+import aether_cli.utils.kvantum as kv
+
+paths.config_dir = cfg
+paths.c_state_dir = state / "aether"
+kv.config_dir = cfg
+kv.c_state_dir = state / "aether"
+
+dark_colours = {
+    "background": "130d09", "onBackground": "f7e2d3",
+    "surface": "130d09", "onSurface": "f7e2d3", "onSurfaceVariant": "baa89b",
+    "surfaceContainerLowest": "000000", "surfaceContainerLow": "19120c",
+    "surfaceContainer": "211811", "surfaceContainerHigh": "271e16",
+    "surfaceContainerHighest": "2f241a",
+    "outline": "837267", "outlineVariant": "53453b",
+    "primary": "f2bc90", "onPrimary": "5c3816",
+    "primaryContainer": "714a27", "onPrimaryContainer": "ffddc4",
+    "secondary": "e3c0a5", "secondaryContainer": "4e3723",
+    "tertiary": "fffadf", "error": "f97758",
+}
+light_colours = {
+    "background": "fff8f5", "onBackground": "1d1612",
+    "surface": "fff8f5", "onSurface": "1d1612", "onSurfaceVariant": "53453b",
+    "surfaceContainerLowest": "ffffff", "surfaceContainerLow": "faf0ea",
+    "surfaceContainer": "f4e7df", "surfaceContainerHigh": "eee0d6",
+    "surfaceContainerHighest": "e8d9ce",
+    "outline": "837267", "outlineVariant": "d7c3b5",
+    "primary": "8c4f1d", "onPrimary": "ffffff",
+    "primaryContainer": "ffddc4", "onPrimaryContainer": "321700",
+    "secondary": "715641", "secondaryContainer": "ffdcc2",
+    "tertiary": "65612a", "error": "ba1a1a",
+}
+
+# 1. Inert when Kvantum is not configured
+kv.apply_kvantum(dark_colours, "dark")
+assert not (cfg / "Kvantum").exists(), "should not create Kvantum dir"
+
+# 2. Seed a sample Kvantum base theme
+base_dir = cfg / "Kvantum" / "SampleDark"
+base_dir.mkdir(parents=True)
+orig_kv = """[GeneralColors]
+window.color=#1c202f
+base.color=#151d2b
+highlight.color=#008080
+text.color=#d3dae3
+highlight.text.color=#ffffff
+disabled.text.color=#586379
+link.visited.color=#008080
+
+[PanelButtonTool]
+text.normal.color=#d3dae3
+text.disabled.color=#d3dae374
+text.toggle.color=#e8f0fa
+"""
+orig_svg = """<svg>
+<rect fill="#000000"/>
+<rect fill="#1c202f"/>
+<rect fill="#008080"/>
+<rect fill="#4e51ac"/>
+<rect fill="#d3dae3"/>
+</svg>
+"""
+(base_dir / "SampleDark.kvconfig").write_text(orig_kv)
+(base_dir / "SampleDark.svg").write_text(orig_svg)
+kv_conf = cfg / "Kvantum" / "kvantum.kvconfig"
+kv_conf.write_text("[General]\ntheme=SampleDark\n")
+
+# 3. First apply (dark)
+kv.apply_kvantum(dark_colours, "dark")
+assert "theme=Aether" in kv_conf.read_text()
+assert "theme=SampleDark" in (cfg / "Kvantum" / "kvantum.kvconfig.aether.bak").read_text()
+assert (state / "aether" / "kvantum-base.txt").read_text().strip() == "SampleDark"
+
+out_kv = (cfg / "Kvantum" / "Aether" / "Aether.kvconfig").read_text()
+assert "window.color=#130d09" in out_kv, out_kv
+assert "highlight.color=#714a27" in out_kv, out_kv
+assert "highlight.text.color=#ffddc4" in out_kv, out_kv
+assert "text.disabled.color=#83726774" in out_kv, out_kv
+assert "text.toggle.color=#ffddc4" in out_kv, out_kv
+
+out_svg = (cfg / "Kvantum" / "Aether" / "Aether.svg").read_text()
+assert "#000000" in out_svg, out_svg
+assert "#008080" not in out_svg, out_svg
+assert "#1c202f" not in out_svg, out_svg
+assert "#130d09" in out_svg, out_svg
+assert (base_dir / "SampleDark.kvconfig").read_text() == orig_kv
+assert (base_dir / "SampleDark.svg").read_text() == orig_svg
+
+# 4. Second apply (light) still uses remembered SampleDark base
+kv.apply_kvantum(light_colours, "light")
+assert (state / "aether" / "kvantum-base.txt").read_text().strip() == "SampleDark"
+out_kv_light = (cfg / "Kvantum" / "Aether" / "Aether.kvconfig").read_text()
+assert "window.color=#fff8f5" in out_kv_light, out_kv_light
+assert "text.color=#1d1612" in out_kv_light, out_kv_light
+assert "highlight.color=#ffddc4" in out_kv_light, out_kv_light
+assert "highlight.text.color=#321700" in out_kv_light, out_kv_light
+print("kvantum-ok")
+PY
+)
+check "kvantum recoloring syncs config and SVG from base theme" "kvantum-ok" "$kv_result"
+
+konsole_result=$(python3 - "$ROOT" "$work/konsole-test" <<'PY'
+import json, sys
+from pathlib import Path
+
+sys.path.insert(0, sys.argv[1] + "/cli")
+base_tmp = Path(sys.argv[2])
+cfg_tmp = base_tmp / "config"
+data_tmp = base_tmp / "data"
+
+import aether_cli.utils.kvantum as kv
+import aether_cli.utils.paths as paths
+import aether_cli.utils.theme as theme
+
+paths.config_dir = cfg_tmp
+kv.config_dir = cfg_tmp
+theme.config_dir = cfg_tmp
+theme.data_dir = data_tmp
+theme.get_config = lambda: json.loads((cfg_tmp / "aether" / "cli.json").read_text()) if (cfg_tmp / "aether" / "cli.json").is_file() else {}
+
+colours = {
+    "background": "130d09", "onBackground": "f7e2d3",
+    "surface": "130d09", "onSurface": "f7e2d3", "onSurfaceVariant": "baa89b",
+    "surfaceContainerLow": "19120c", "surfaceContainer": "211811",
+    "primary": "f2bc90",
+    "term0": "353433", "term1": "e37100", "term2": "ffc075", "term3": "ffe0c7",
+    "term4": "b9ab66", "term5": "ee9464", "term6": "f6c06e", "term7": "ecd4c1",
+    "term8": "b29f91", "term9": "ff8a29", "term10": "ffd6aa", "term11": "fff2e8",
+    "term12": "d8bd92", "term13": "fcac80", "term14": "ffd49a", "term15": "ffffff",
+}
+
+# 1. Default fallback without Kvantum or shell.json transparency
+theme.apply_konsole(colours)
+path = data_tmp / "konsole" / "Aether.colorscheme"
+assert path.is_file()
+content = path.read_text()
+assert "[Background]\nColor=19,13,9" in content, content
+assert "[Foreground]\nColor=247,226,211" in content, content
+assert "Description=Aether" in content
+assert "Opacity=1\n" in content, content
+assert "Blur=false\n" in content, content
+for i in range(8):
+    assert f"[Color{i}]\n" in content
+    assert f"[Color{i}Faint]\n" in content
+    assert f"[Color{i}Intense]\n" in content
+
+# 2. Fallback to shell.json appearance.transparency.base when Kvantum is absent
+(cfg_tmp / "aether").mkdir(parents=True, exist_ok=True)
+(cfg_tmp / "aether" / "shell.json").write_text(json.dumps({"appearance": {"transparency": {"enabled": True, "base": 0.8118}}}))
+theme.apply_konsole(colours)
+assert "Opacity=0.81\n" in path.read_text(), path.read_text()
+
+# 3. Kvantum translucent_windows + reduce_window_opacity wins over shell.json
+kv_dir = cfg_tmp / "Kvantum" / "Aether"
+kv_dir.mkdir(parents=True, exist_ok=True)
+(cfg_tmp / "Kvantum" / "kvantum.kvconfig").write_text("[General]\ntheme=Aether\n")
+(kv_dir / "Aether.kvconfig").write_text("[%General]\ntranslucent_windows=true\nreduce_window_opacity=25\n")
+theme.apply_konsole(colours)
+assert "Opacity=0.75\n" in path.read_text(), path.read_text()
+
+# 4. Explicit cli.json theme.konsoleOpacity / konsoleBlur wins over all
+(cfg_tmp / "aether" / "cli.json").write_text(json.dumps({"theme": {"konsoleOpacity": 0.9, "konsoleBlur": True}}))
+theme.apply_konsole(colours)
+override_text = path.read_text()
+assert "Opacity=0.9\n" in override_text, override_text
+assert "Blur=true\n" in override_text, override_text
+print("konsole-ok")
+PY
+)
+check "konsole colorscheme syncs opacity from Kvantum, shell.json, or cli.json" "konsole-ok" "$konsole_result"
 
 printf 'PASS: %d check(s)\n' "$checks"

@@ -10,6 +10,8 @@ from pathlib import Path
 
 from aether_cli.utils.colour import get_dynamic_colours
 from aether_cli.utils.io import error, failures, log_exception, reset_failures, warn
+from aether_cli.utils.kvantum import apply_kvantum as _apply_kvantum
+from aether_cli.utils.kvantum import get_kvantum_window_opacity
 from aether_cli.utils.paths import (
     atomic_write,
     atomic_write_user,
@@ -482,6 +484,119 @@ def apply_gtk(
     sync_papirus_colors(colours["primary"])
 
 
+def _hex_to_rgb_tuple(hex_color: str) -> tuple[int, int, int]:
+    h = hex_color.lstrip("#")[:6]
+    return int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+
+
+def _konsole_rgb(hex_color: str) -> str:
+    r, g, b = _hex_to_rgb_tuple(hex_color)
+    return f"{r},{g},{b}"
+
+
+def _blend_hex(fg: str, bg: str, ratio: float) -> str:
+    r1, g1, b1 = _hex_to_rgb_tuple(fg)
+    r2, g2, b2 = _hex_to_rgb_tuple(bg)
+    r = int(round(r1 + (r2 - r1) * ratio))
+    g = int(round(g1 + (g2 - g1) * ratio))
+    b = int(round(b1 + (b2 - b1) * ratio))
+    return f"{r:02x}{g:02x}{b:02x}"
+
+
+def gen_konsole(
+    colours: dict[str, str], opacity: str = "1", blur: str = "false"
+) -> str:
+    bg = colours.get("surface") or colours["background"]
+    bg_faint = colours.get("surfaceContainerLow") or bg
+    bg_intense = colours.get("surfaceContainer") or bg
+    fg = colours.get("onSurface") or colours["onBackground"]
+    fg_faint = colours.get("onSurfaceVariant") or fg
+    fg_intense = colours.get("primary") or fg
+
+    sections = [
+        f"[Background]\nColor={_konsole_rgb(bg)}",
+        f"[BackgroundFaint]\nColor={_konsole_rgb(bg_faint)}",
+        f"[BackgroundIntense]\nColor={_konsole_rgb(bg_intense)}",
+    ]
+
+    for i in range(8):
+        normal = colours[f"term{i}"]
+        faint = _blend_hex(normal, bg, 0.35)
+        intense = colours[f"term{i + 8}"]
+        sections.extend(
+            [
+                f"[Color{i}]\nColor={_konsole_rgb(normal)}",
+                f"[Color{i}Faint]\nColor={_konsole_rgb(faint)}",
+                f"[Color{i}Intense]\nColor={_konsole_rgb(intense)}",
+            ]
+        )
+
+    sections.extend(
+        [
+            f"[Foreground]\nColor={_konsole_rgb(fg)}",
+            f"[ForegroundFaint]\nColor={_konsole_rgb(fg_faint)}",
+            f"[ForegroundIntense]\nColor={_konsole_rgb(fg_intense)}",
+            (
+                "[General]\n"
+                "Anchor=0.5,0.5\n"
+                f"Blur={blur}\n"
+                "ColorRandomization=false\n"
+                "Description=Aether\n"
+                "FillStyle=Tile\n"
+                f"Opacity={opacity}\n"
+                "Wallpaper=\n"
+                "WallpaperFlipType=NoFlip\n"
+                "WallpaperOpacity=1"
+            ),
+        ]
+    )
+
+    return "\n\n".join(sections) + "\n"
+
+
+def _resolve_konsole_prefs() -> tuple[str, str]:
+    cfg = get_config().get("theme", {})
+
+    if (explicit_opacity := cfg.get("konsoleOpacity")) is not None:
+        try:
+            opacity = f"{float(explicit_opacity):g}"
+        except (TypeError, ValueError):
+            opacity = "1"
+    elif (kv_opacity := get_kvantum_window_opacity()) is not None:
+        opacity = f"{kv_opacity:g}"
+    else:
+        opacity = "1"
+        shell_cfg = config_dir / "aether/shell.json"
+        try:
+            shell_data = json.loads(shell_cfg.read_text())
+            transparency = shell_data.get("appearance", {}).get("transparency", {})
+            if transparency.get("enabled") and isinstance(
+                transparency.get("base"), (int, float)
+            ):
+                opacity = f"{round(float(transparency['base']), 2):g}"
+        except (OSError, json.JSONDecodeError, ValueError):
+            pass
+
+    if (explicit_blur := cfg.get("konsoleBlur")) is not None:
+        blur = "true" if bool(explicit_blur) else "false"
+    else:
+        blur = "false"
+
+    return opacity, blur
+
+
+@log_exception
+def apply_konsole(colours: dict[str, str]) -> None:
+    path = data_dir / "konsole/Aether.colorscheme"
+    opacity, blur = _resolve_konsole_prefs()
+    atomic_write(path, gen_konsole(colours, opacity=opacity, blur=blur))
+
+
+@log_exception
+def apply_kvantum(colours: dict[str, str], mode: str) -> None:
+    _apply_kvantum(colours, mode)
+
+
 @log_exception
 def apply_warp(colours: dict[str, str], mode: str) -> None:
     warp_mode = "darker" if mode == "dark" else "lighter"
@@ -605,6 +720,10 @@ def apply_colours(colours: dict[str, str], mode: str) -> bool:
         icon_theme = cfg.get(f"iconTheme{mode.capitalize()}") or cfg.get("iconTheme")
         if check("enableGtk"):
             apply_gtk(colours, mode, icon_theme)
+        if check("enableKvantum") and check("enableQt"):
+            apply_kvantum(colours, mode)
+        if check("enableKonsole"):
+            apply_konsole(colours)
         if check("enableWarp"):
             apply_warp(colours, mode)
         if check("enableChromium"):
